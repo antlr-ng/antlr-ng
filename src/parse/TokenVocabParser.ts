@@ -105,6 +105,8 @@ export class TokenVocabParser {
             if (this.outputDirectory) {
                 name = this.outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
                 if (fileSystem.existsSync(name)) {
+                    this.checkCopiedVocabFile(name, vocabName);
+
                     return fileSystem.readFileSync(name, "utf8").toString();
                 }
             }
@@ -137,5 +139,27 @@ export class TokenVocabParser {
         }
 
         return "";
+    }
+
+    /**
+     * Reports a vocabulary in the output directory which another grammar of this build copied there from its folder,
+     * if this grammar's folder contains a vocabulary with the same name. The grammar would use the wrong vocabulary.
+     *
+     * @param fileName The path of the vocabulary in the output directory.
+     * @param vocabName The value of the tokenVocab option.
+     */
+    private checkCopiedVocabFile(fileName: string, vocabName: string): void {
+        const copiedFrom = this.g.tool.copiedVocabFiles.get(fileName);
+        const grammarDir = dirname(this.g.fileName);
+        if (copiedFrom === undefined || !grammarDir) {
+            return;
+        }
+
+        const ownFile = grammarDir + "/" + vocabName + Constants.VocabFileExtension;
+        if (ownFile !== copiedFrom && fileSystem.existsSync(ownFile)) {
+            const option = this.g.ast.getOptionAST("tokenVocab");
+            this.g.tool.errorManager.grammarError(IssueCode.ConflictingVocabFiles, this.g.fileName,
+                option?.token ?? null, fileName, copiedFrom, ownFile);
+        }
     }
 }

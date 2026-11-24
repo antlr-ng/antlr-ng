@@ -95,6 +95,9 @@
   directory only. The dependency list has a line for the copy, e.g. `out/L.tokens : src/L.tokens`. In the output
   directory, a path-qualified vocabulary (e.g. `tokenVocab = 'sub/L'`) is used and copied without its folder
   (`out/L.tokens`), like generated vocabularies.
+- Grammar names must be unique in a build. A second grammar with the same name (in another folder) is reported as
+  an error; before, it was silently ignored. Likewise, a grammar whose folder has a `tokenVocab` file is reported if
+  another grammar of the build copied a different vocabulary with the same name to the output directory.
 - `generateBaseListener` and `generateBaseVisitor` now only take effect for targets which have base classes
   (`wantsBaseListener`/`wantsBaseVisitor` of the target generator). The TypeScript and Python 3 generators wrote empty
   base listener and visitor files before.

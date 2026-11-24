@@ -140,6 +140,8 @@ export enum IssueCode {
     // Appended here to keep the numbers of the other issues stable.
     NoTargetGenerators,
     CannotCreateTargetGenerator,
+    DuplicateGrammarName,
+    ConflictingVocabFiles,
 }
 
 export interface IssueDetails {
@@ -611,6 +613,15 @@ export const issueTypes = new Map<IssueCode, IssueDetails>([
     }],
     [IssueCode.CannotCreateTargetGenerator, {
         message: "no configured target generator supports the language <arg> (configured: <arg2>)",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.DuplicateGrammarName, {
+        message: "grammar <arg> is already defined in <arg2>; grammar names must be unique in a build",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.ConflictingVocabFiles, {
+        message: "tokens file <arg> was copied from <arg2> in this build, but the grammar's folder contains " +
+            "<arg3>; vocabularies copied to one output directory must have different names",
         severity: IssueSeverity.Error
     }],
 ]);
