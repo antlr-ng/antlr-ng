@@ -6,7 +6,7 @@
 import { Token } from "antlr4ng";
 
 import { Constants } from "../Constants.js";
-import { dirname } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { IGrammar } from "../types.js";
 import { fileSystem } from "../tool-parameters.js";
@@ -100,9 +100,10 @@ export class TokenVocabParser {
             }
 
             // We did not find the vocab file in the lib directory, so we need to look for it in the output directory
-            // which is where .tokens files are generated (in the base, not relative to the input location.)
+            // which is where .tokens files are generated (in the base, not relative to the input location.) The
+            // folder of a path-qualified vocabulary is not used there, as for generated and copied vocabularies.
             if (this.outputDirectory) {
-                name = this.outputDirectory + "/" + vocabName + Constants.VocabFileExtension;
+                name = this.outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
                 if (fileSystem.existsSync(name)) {
                     return fileSystem.readFileSync(name, "utf8").toString();
                 }

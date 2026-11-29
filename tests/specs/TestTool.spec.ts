@@ -14,6 +14,7 @@ import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "
 import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
 import { GoTargetGenerator } from "../../src/default-target-generators/GoTargetGenerator.js";
 import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TokenVocabParser } from "../../src/parse/TokenVocabParser.js";
 import { BuildDependencyGenerator } from "../../src/tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "../../src/tool/ErrorManager.js";
 import { Issue } from "../../src/tool/Issue.js";
@@ -149,7 +150,7 @@ describe("Tool coverage", () => {
             }
         });
 
-        it("keeps the relative path of a copied vocabulary", () => {
+        it("copies a path-qualified vocabulary to the output directory itself", () => {
             const dir = generateRandomFilename("/tmp/deps-");
             fileSystem.mkdirSync(dir + "/src/sub", { recursive: true });
             try {
@@ -163,16 +164,24 @@ describe("Tool coverage", () => {
                     generators: [tsGenerator],
                 });
 
+                // Like generated vocabularies, the copy has no sub folder.
                 expect(new Tool().generate(config)).toBe(true);
-                expect(fileSystem.readFileSync(dir + "/out/sub/V.tokens", "utf8")).toBe("ID=1\n");
-                expect(fileSystem.existsSync(dir + "/out/V.tokens")).toBe(false);
+                expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
+                expect(fileSystem.existsSync(dir + "/out/sub")).toBe(false);
 
-                // The dependency list names the same file.
+                // The tool uses the copy from now on, and the dependency list names it.
                 const tool = new Tool();
                 const g = tool.loadGrammar(dir + "/src/P.g4");
+                const parser = new TokenVocabParser(g, dir + "/out", config.lib);
+                expect(parser.load().get("ID")).toBe(1);
+                expect(parser.sourceVocabFile).toBeUndefined();
+
                 const generator = new BuildDependencyGenerator(tool, g, config.generationOptions, tsGenerator,
                     config.lib);
-                expect(generator.getNonImportDependenciesFileList()).toEqual([dir + "/out/sub/V.tokens"]);
+                expect(generator.getDependencies().split("\n").slice(0, 2)).toEqual([
+                    `${dir}/src/P.g4: ${dir}/out/V.tokens`,
+                    `${dir}/out/V.tokens : ${dir}/src/sub/V.tokens`,
+                ]);
             } finally {
                 fileSystem.rmSync(dir, { recursive: true, force: true });
             }
@@ -202,6 +211,37 @@ describe("Tool coverage", () => {
                 expect(queue.errors.map((e) => { return e.code; })).toContain(IssueCode.CannotWriteFile);
                 expect(queue.errors.map((e) => { return e.code; })).not.toContain(IssueCode.InternalError);
             } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("generates no files if the vocabulary cannot be copied", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src", { recursive: true });
+            const writeFileSync = fileSystem.writeFileSync.bind(fileSystem) as typeof fileSystem.writeFileSync;
+            const write = vi.spyOn(fileSystem, "writeFileSync").mockImplementation(
+                (...args: Parameters<typeof writeFileSync>) => {
+                    if (args[0] === dir + "/out/V.tokens") {
+                        throw new Error("disk full");
+                    }
+
+                    writeFileSync(...args);
+                });
+
+            try {
+                fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                const tool = new Tool();
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/src/P.g4"],
+                    lib: dir + "/lib",
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(false);
+                expect(fileSystem.readdirSync(dir + "/out")).toEqual([]);
+            } finally {
+                write.mockRestore();
                 fileSystem.rmSync(dir, { recursive: true, force: true });
             }
         });

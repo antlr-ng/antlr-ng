@@ -12,7 +12,7 @@ import { OutputModelController } from "./OutputModelController.js";
 import { ParserFactory } from "./ParserFactory.js";
 
 import type { IGenerationOptions } from "../config/config.js";
-import { dirname } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { convertArrayToString } from "../support/helpers.js";
 import { fileSystem } from "../tool-parameters.js";
 import { DOTGenerator } from "../tool/DOTGenerator.js";
@@ -210,12 +210,13 @@ export class CodeGenerator {
             return;
         }
 
-        // The copy keeps the relative path of the vocabulary (e.g. `tokenVocab = 'sub/V'` is copied to
-        // `out/sub/V.tokens`), where the vocabulary lookup and the dependency list expect it.
-        const target = this.generationOptions.outputDirectory + "/" + vocabName + Constants.VocabFileExtension;
+        // Like generated vocabularies, the copy is written to the output directory itself, without the folder of a
+        // path-qualified vocabulary (e.g. `tokenVocab = 'sub/V'` is copied to `out/V.tokens`).
+        const outputDirectory = this.generationOptions.outputDirectory;
+        const target = outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
         try {
             if (!fileSystem.existsSync(target)) {
-                fileSystem.mkdirSync(dirname(target), { recursive: true });
+                fileSystem.mkdirSync(outputDirectory, { recursive: true });
                 fileSystem.writeFileSync(target, fileSystem.readFileSync(source, "utf8").toString(),
                     { encoding: "utf8" });
             }

@@ -9,7 +9,7 @@ import { Constants } from "../Constants.js";
 import { Tool } from "../Tool.js";
 import { CodeGenerator } from "../codegen/CodeGenerator.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
-import { dirname } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { GrammarType } from "../support/GrammarType.js";
 import { isTokenName } from "../support/helpers.js";
 import { fileSystem } from "../tool-parameters.js";
@@ -164,8 +164,7 @@ export class BuildDependencyGenerator {
         // Handle token vocabulary loads.
         const tokenVocab = this.g.getOptionString("tokenVocab");
         if (tokenVocab !== undefined) {
-            files.push(this.groomQualifiedFileName(this.getVocabDirectory(tokenVocab),
-                tokenVocab + Constants.VocabFileExtension));
+            files.push(this.getVocabFile(tokenVocab));
         }
 
         return files;
@@ -213,22 +212,33 @@ export class BuildDependencyGenerator {
     }
 
     /**
-     * Determines the folder of a token vocabulary file, like `TokenVocabParser.getImportedVocabFile` does. A
-     * vocabulary in the lib directory (or the current directory without one) is used from there. Otherwise the tool
-     * uses the one in the output directory: it was generated there in this build or before, or the tool copies it
-     * there from the grammar's folder.
+     * Determines the token vocabulary file, like `TokenVocabParser.getImportedVocabFile` does. A vocabulary in the lib
+     * directory (or the current directory without one) is used from there. Otherwise the tool uses the one in the
+     * output directory: it was generated there in this build or before, or the tool copies it there from the
+     * grammar's folder.
      *
      * @param vocabName The value of the tokenVocab option.
      *
-     * @returns The folder that contains (or will contain) the vocabulary file.
+     * @returns The path of the vocabulary file (escaped for make).
      */
-    private getVocabDirectory(vocabName: string): string {
-        const libDir = this.libDir ?? ".";
-        if (fileSystem.existsSync(libDir + "/" + vocabName + Constants.VocabFileExtension)) {
-            return libDir;
+    private getVocabFile(vocabName: string): string {
+        if (!this.isVocabInOutputDirectory(vocabName)) {
+            return this.groomQualifiedFileName(this.libDir ?? ".", vocabName + Constants.VocabFileExtension);
         }
 
-        return this.generator.getOutputDirectory(this.g.fileName);
+        // The output directory has no sub folders for path-qualified vocabularies.
+        return this.getOutputFile(basename(vocabName) + Constants.VocabFileExtension);
+    }
+
+    /**
+     * @param vocabName The value of the tokenVocab option.
+     *
+     * @returns True if the tool uses the vocabulary from the output directory, i.e. it is not in the lib directory.
+     */
+    private isVocabInOutputDirectory(vocabName: string): boolean {
+        const libDir = this.libDir ?? ".";
+
+        return !fileSystem.existsSync(libDir + "/" + vocabName + Constants.VocabFileExtension);
     }
 
     /**
@@ -242,9 +252,9 @@ export class BuildDependencyGenerator {
             return undefined;
         }
 
-        const vocabDir = this.getVocabDirectory(vocabName);
         const fileName = vocabName + Constants.VocabFileExtension;
-        if (vocabDir !== this.generator.getOutputDirectory(this.g.fileName) || vocabDir === grammarDir
+        if (!this.isVocabInOutputDirectory(vocabName)
+            || this.generator.getOutputDirectory(this.g.fileName) === grammarDir
             || !fileSystem.existsSync(grammarDir + "/" + fileName)) {
             return undefined;
         }

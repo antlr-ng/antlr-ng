@@ -92,7 +92,9 @@
   fails after listing the dependencies because of the missing output directory.
 - When generating code, a `tokenVocab` file which is only in the grammar's folder is copied to the output
   directory (if there is no vocabulary with that name yet), so the tool uses vocabularies from the lib or the output
-  directory only. The dependency list has a line for the copy, e.g. `out/L.tokens : src/L.tokens`.
+  directory only. The dependency list has a line for the copy, e.g. `out/L.tokens : src/L.tokens`. In the output
+  directory, a path-qualified vocabulary (e.g. `tokenVocab = 'sub/L'`) is used and copied without its folder
+  (`out/L.tokens`), like generated vocabularies.
 - `generateBaseListener` and `generateBaseVisitor` now only take effect for targets which have base classes
   (`wantsBaseListener`/`wantsBaseVisitor` of the target generator). The TypeScript and Python 3 generators wrote empty
   base listener and visitor files before.
