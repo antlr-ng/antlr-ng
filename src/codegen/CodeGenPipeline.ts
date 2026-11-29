@@ -17,7 +17,11 @@ export class CodeGenPipeline {
     }
 
     public process(): void {
+        const errorsBeforeCopy = this.g.tool.errorManager.errors;
         this.codeGenerator.copySourceVocabFile();
+        if (this.g.tool.errorManager.errors > errorsBeforeCopy) {
+            return;
+        }
 
         // When target code generation is disabled, only language-agnostic artifacts are written.
         if (this.g.isCodeGenerationDisabled()) {
