@@ -12,7 +12,7 @@ import { OutputModelController } from "./OutputModelController.js";
 import { ParserFactory } from "./ParserFactory.js";
 
 import type { IGenerationOptions } from "../config/config.js";
-import { dirname } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { convertArrayToString } from "../support/helpers.js";
 import { fileSystem } from "../tool-parameters.js";
 import { DOTGenerator } from "../tool/DOTGenerator.js";
@@ -218,6 +218,36 @@ export class CodeGenerator {
         if (fileName) {
             const tokenVocabSerialization = this.getTokenVocabOutput();
             this.writeFile(tokenVocabSerialization, fileName);
+        }
+    }
+
+    /**
+     * Copies the token vocabulary file that the grammar loaded from its folder to the output directory, unless there
+     * is one already. From then on the tool and build tools use that copy (see `BuildDependencyGenerator`).
+     */
+    public copySourceVocabFile(): void {
+        const source = this.g.sourceVocabFile;
+        const vocabName = this.g.getOptionString("tokenVocab");
+        if (source === undefined || vocabName === undefined || !this.generationOptions.outputDirectory) {
+            return;
+        }
+
+        // Like generated vocabularies, the copy is written to the output directory itself, without the folder of a
+        // path-qualified vocabulary (e.g. `tokenVocab = 'sub/V'` is copied to `out/V.tokens`).
+        const outputDirectory = this.generationOptions.outputDirectory;
+        const target = outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
+        try {
+            if (!fileSystem.existsSync(target)) {
+                fileSystem.mkdirSync(outputDirectory, { recursive: true });
+                fileSystem.writeFileSync(target, fileSystem.readFileSync(source, "utf8").toString(),
+                    { encoding: "utf8" });
+            }
+        } catch (cause) {
+            if (cause instanceof Error) {
+                this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, target);
+            } else {
+                throw cause;
+            }
         }
     }
 

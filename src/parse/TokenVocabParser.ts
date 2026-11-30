@@ -6,7 +6,7 @@
 import { Token } from "antlr4ng";
 
 import { Constants } from "../Constants.js";
-import { dirname } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { IGrammar } from "../types.js";
 import { fileSystem } from "../tool-parameters.js";
@@ -14,6 +14,12 @@ import { fileSystem } from "../tool-parameters.js";
 const linePattern = /\s*(?<tokenID>\w+|'(\\'|[^'])*')\s*=\s*(?<tokenTypeS>\d*)/;
 
 export class TokenVocabParser {
+    /**
+     * The path of the vocab file, if it was found in the grammar's folder. Code generation copies it to the output
+     * directory.
+     */
+    public sourceVocabFile?: string;
+
     protected readonly g: IGrammar;
 
     public constructor(g: IGrammar, private outputDirectory: string, private libDirectory?: string) {
@@ -75,6 +81,10 @@ export class TokenVocabParser {
      * so that they ALWAYS are generated in the base output directory, which means the current directory for the
      * command line tool if there was no output directory specified.
      *
+     * A vocab file found only in the grammar's folder is copied to the output directory by the code generation (see
+     * `sourceVocabFile`). The tool therefore uses a vocab file from the lib directory or from the output directory, and
+     * build tools can depend on that file.
+     *
      * @returns The content of the vocab file.
      */
     public getImportedVocabFile(): string {
@@ -90,19 +100,22 @@ export class TokenVocabParser {
             }
 
             // We did not find the vocab file in the lib directory, so we need to look for it in the output directory
-            // which is where .tokens files are generated (in the base, not relative to the input location.)
+            // which is where .tokens files are generated (in the base, not relative to the input location.) The
+            // folder of a path-qualified vocabulary is not used there, as for generated and copied vocabularies.
             if (this.outputDirectory) {
-                name = this.outputDirectory + "/" + vocabName + Constants.VocabFileExtension;
+                name = this.outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
                 if (fileSystem.existsSync(name)) {
                     return fileSystem.readFileSync(name, "utf8").toString();
                 }
             }
 
-            // Still not found? Use the grammar's soruce folder then.
+            // Still not found? Use the grammar's source folder then.
             name = dirname(this.g.fileName);
             if (name) {
                 name = name + "/" + vocabName + Constants.VocabFileExtension;
                 if (fileSystem.existsSync(name)) {
+                    this.sourceVocabFile = name;
+
                     return fileSystem.readFileSync(name, "utf8").toString();
                 }
             }

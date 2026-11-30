@@ -14,6 +14,7 @@ import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "
 import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
 import { GoTargetGenerator } from "../../src/default-target-generators/GoTargetGenerator.js";
 import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TokenVocabParser } from "../../src/parse/TokenVocabParser.js";
 import { BuildDependencyGenerator } from "../../src/tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "../../src/tool/ErrorManager.js";
 import { Issue } from "../../src/tool/Issue.js";
@@ -81,14 +82,23 @@ describe("Tool coverage", () => {
                 // Not generated yet (e.g. by the lexer of a lexer/parser pair in the same build): the vocabulary
                 // will be in the output directory.
                 expect(generator.getNonImportDependenciesFileList()).toEqual([`${out}/Other.tokens`]);
+                expect(generator.getDependencies().split("\n")[0]).toBe(
+                    `${escaped(source)}/Dep.g4: ${out}/Other.tokens`);
 
-                // Otherwise the folders are searched in the order of the tool: lib, output and grammar folder.
+                // A vocabulary in the grammar's folder is copied to the output directory, where the tool reads it.
+                // An existing copy (or a generated vocabulary) in the output directory takes precedence.
                 fileSystem.writeFileSync(`${source}/Other.tokens`, "A=1\n");
-                expect(generator.getNonImportDependenciesFileList()).toEqual([`${escaped(source)}/Other.tokens`]);
+                expect(generator.getNonImportDependenciesFileList()).toEqual([`${out}/Other.tokens`]);
+                expect(generator.getDependencies().split("\n").slice(0, 2)).toEqual([
+                    `${escaped(source)}/Dep.g4: ${out}/Other.tokens`,
+                    `${out}/Other.tokens : ${escaped(source)}/Other.tokens`,
+                ]);
 
+                fileSystem.rmSync(`${source}/Other.tokens`);
                 fileSystem.writeFileSync(`${out}/Other.tokens`, "A=1\n");
                 expect(generator.getNonImportDependenciesFileList()).toEqual([`${out}/Other.tokens`]);
 
+                // The lib directory comes first.
                 fileSystem.writeFileSync(`${lib}/Other.tokens`, "A=1\n");
                 expect(generator.getNonImportDependenciesFileList()).toEqual([`${escaped(lib)}/Other.tokens`]);
 
@@ -101,6 +111,137 @@ describe("Tool coverage", () => {
                     `${out}/Dep.tokens : ${escaped(source)}/Dep.g4`,
                 ]);
             } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("copies a vocabulary from the grammar's folder to the output directory when generating code", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
+                const grammar = "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n";
+                fileSystem.writeFileSync(dir + "/src/P.g4", grammar);
+                const config = defineConfig({
+                    grammarFiles: [dir + "/src/P.g4"],
+                    lib: dir + "/lib",
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                });
+
+                // Processing without code generation (e.g. for an interpreter) writes nothing.
+                const g = new Grammar(grammar);
+                g.fileName = dir + "/src/P.g4";
+                g.tool.process(g, config, false);
+                expect(g.tool.getNumErrors()).toBe(0);
+                expect(fileSystem.existsSync(dir + "/out/V.tokens")).toBe(false);
+
+                const tool = new Tool();
+                expect(tool.generate(config)).toBe(true);
+                expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
+                expect(fileSystem.existsSync(dir + "/out/P.ts")).toBe(true);
+
+                // An existing vocabulary in the output directory is kept.
+                fileSystem.writeFileSync(dir + "/out/V.tokens", "ID=1\nOTHER=2\n");
+                expect(new Tool().generate(config)).toBe(true);
+                expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\nOTHER=2\n");
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("copies a path-qualified vocabulary to the output directory itself", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src/sub", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/src/sub/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = 'sub/V'; }\na : ID ;\n");
+                const config = defineConfig({
+                    grammarFiles: [dir + "/src/P.g4"],
+                    lib: dir + "/lib",
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                });
+
+                // Like generated vocabularies, the copy has no sub folder.
+                expect(new Tool().generate(config)).toBe(true);
+                expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
+                expect(fileSystem.existsSync(dir + "/out/sub")).toBe(false);
+
+                // The tool uses the copy from now on, and the dependency list names it.
+                const tool = new Tool();
+                const g = tool.loadGrammar(dir + "/src/P.g4");
+                const parser = new TokenVocabParser(g, dir + "/out", config.lib);
+                expect(parser.load().get("ID")).toBe(1);
+                expect(parser.sourceVocabFile).toBeUndefined();
+
+                const generator = new BuildDependencyGenerator(tool, g, config.generationOptions, tsGenerator,
+                    config.lib);
+                expect(generator.getDependencies().split("\n").slice(0, 2)).toEqual([
+                    `${dir}/src/P.g4: ${dir}/out/V.tokens`,
+                    `${dir}/out/V.tokens : ${dir}/src/sub/V.tokens`,
+                ]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("reports a vocabulary which cannot be copied", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+
+                // The parent of the output directory is a file, so the directory cannot be created.
+                fileSystem.writeFileSync(dir + "/file", "");
+                const config = defineConfig({
+                    grammarFiles: [dir + "/src/P.g4"],
+                    lib: dir + "/lib",
+                    generationOptions: { outputDirectory: dir + "/file/out" },
+                    generators: [tsGenerator],
+                });
+
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(config)).toBe(false);
+                expect(queue.errors.map((e) => { return e.code; })).toContain(IssueCode.CannotWriteFile);
+                expect(queue.errors.map((e) => { return e.code; })).not.toContain(IssueCode.InternalError);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("generates no files if the vocabulary cannot be copied", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src", { recursive: true });
+            const writeFileSync = fileSystem.writeFileSync.bind(fileSystem) as typeof fileSystem.writeFileSync;
+            const write = vi.spyOn(fileSystem, "writeFileSync").mockImplementation(
+                (...args: Parameters<typeof writeFileSync>) => {
+                    if (args[0] === dir + "/out/V.tokens") {
+                        throw new Error("disk full");
+                    }
+
+                    writeFileSync(...args);
+                });
+
+            try {
+                fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                const tool = new Tool();
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/src/P.g4"],
+                    lib: dir + "/lib",
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(false);
+                expect(fileSystem.readdirSync(dir + "/out")).toEqual([]);
+            } finally {
+                write.mockRestore();
                 fileSystem.rmSync(dir, { recursive: true, force: true });
             }
         });
