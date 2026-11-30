@@ -4,7 +4,7 @@ After installing <span class="antlrng">antlr-ng</span> (see [Getting Started](/g
 
 ## TestRig (aka grun)
 
-The TestRig command (aliased with grun, which stands for "grammar run") takes a generated parser and executes it with a given input. Since this tool runs in Node.js, the target language for the generated grammar must be `TypeScript` or `JavaScript`.
+The TestRig command (aliased with grun, which stands for "grammar run") takes a generated parser and executes it with a given input. Since this tool runs in Node.js, the target language for the generated grammar must be `TypeScript`.
 
 Just like the <span class="antlrng">antlr-ng</span> tool also TestRig/grun is available globally.
 

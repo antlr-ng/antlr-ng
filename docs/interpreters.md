@@ -12,14 +12,13 @@ Since interpreters don't use generated parsers + lexers they cannot execute any 
 
 ## TypeScript Interpreter Setup
 
-The grammars must be processed before the interpreters can be created, because processing builds the ATNs the interpreters run on. The ATN is built for a target generator, so the configuration needs one, even though no code is generated.
+The grammars must be processed before the interpreters can be created, because processing builds the ATNs the interpreters run on. No code is generated, so the configuration needs no target generator.
 
 ```typescript
 import { defineConfig, LexerGrammar, Grammar } from "antlr-ng";
-import { TypeScriptTargetGenerator } from "antlr-ng-generators";
 import { CharStream, CommonTokenStream } from "antlr4ng";
 
-const configuration = defineConfig({ generators: [new TypeScriptTargetGenerator()] });
+const configuration = defineConfig({});
 
 const lg = new LexerGrammar(
     "lexer grammar L;\n" +
@@ -41,9 +40,6 @@ const t = parser.parse(g.rules.get("s")!.index);
 
 console.log(t.toStringTree(parser)); // (s a b a c)
 ```
-
-> [!NOTE]
-> The default target generators will be published as a separate package. `antlr-ng-generators` is the proposed name; it is not published yet.
 
 ## Non-TypeScript Target Interpreter Setup
 
