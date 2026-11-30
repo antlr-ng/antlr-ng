@@ -49,6 +49,12 @@ export class Tool implements ITool {
 
     public toolConfiguration: IToolConfiguration;
 
+    /**
+     * The token vocabulary files which the code generation copied to the output directory in the current build,
+     * mapped to the file they were copied from (see `CodeGenerator.copySourceVocabFile`).
+     */
+    public readonly copiedVocabFiles = new Map<string, string>();
+
     private readonly logMgr = new LogManager();
     /** Imported grammars, keyed by their normalized file path. */
     private readonly importedGrammars = new Map<string, Grammar>();
@@ -66,6 +72,7 @@ export class Tool implements ITool {
 
             // Reset and (re)configure the error manager.
             this.errorManager.configure(this.toolConfiguration.messageFormatOptions);
+            this.copiedVocabFiles.clear();
 
             if (this.toolConfiguration.grammarFiles.length === 0) {
                 this.errorManager.toolError(IssueCode.NoGrammarsFound);
@@ -275,6 +282,9 @@ export class Tool implements ITool {
     public sortGrammarByTokenVocab(fileNames: string[]): GrammarRootAST[] {
         const g = new Graph();
         const roots = new Array<GrammarRootAST>();
+
+        // Grammars with the same name would overwrite each other's generated files, so a name must be unique.
+        const grammarFiles = new Map<string, string>();
         for (const fileName of fileNames) {
             let root: GrammarRootAST | undefined;
             try {
@@ -288,9 +298,24 @@ export class Tool implements ITool {
                 continue;
             }
 
-            roots.push(root);
             root.fileName = fileName;
             const grammarName = root.getGrammarName()!;
+            const otherFile = grammarFiles.get(grammarName);
+            if (otherFile === fileName) {
+                // The same file is listed twice.
+                continue;
+            }
+
+            if (otherFile !== undefined) {
+                const nameNode = root.children[0] as GrammarAST;
+                this.errorManager.grammarError(IssueCode.DuplicateGrammarName, fileName, nameNode.token ?? null,
+                    grammarName, otherFile);
+
+                continue;
+            }
+
+            grammarFiles.set(grammarName, fileName);
+            roots.push(root);
 
             const tokenVocabNode = Tool.findOptionValueAST(root, "tokenVocab");
 
