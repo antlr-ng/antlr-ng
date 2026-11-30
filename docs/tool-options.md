@@ -52,6 +52,7 @@ interface IToolConfiguration {
     forceAtn: boolean;
     log: boolean;
     lib: string;
+    grammarOptions: Record<string, string>;
 }
 ```
 
@@ -63,7 +64,13 @@ The grammar files to process. Only list files that belong together, e.g. a lexer
 
 The target generators that produce the code. Each grammar is processed once for each generator, so a single run can produce, for example, a TypeScript and a Java parser. All generators write to the same output directory. Files which are the same for all targets (`.tokens`, `.interp`) are written once per generator, with the same content.
 
-The tool reports an error if no generator is configured. This is also true for the `language = None` grammar option (see [below](#generating-no-code)), because the generator determines how the grammar is analyzed.
+The grammar option `language` selects which of the configured generators generate a grammar. Without it, all of them do. With it, only the generators whose language matches the value generate the grammar (case is ignored, and a generator can accept other names too, like `C++` for `Cpp`). For example, `options { language = Cpp; }` with a TypeScript and a C++ generator configured generates only C++ code. A language that no configured generator supports is reported as an error, and the grammar is not generated:
+
+```
+error(111): grammars/E.g4:2:21: no configured target generator supports the language Foo (configured: TypeScript, Cpp)
+```
+
+A grammar with `language = None` needs no generator (see [below](#generating-no-code)). For all other grammars the tool reports an error if no generator is configured. `generateDependencies` also needs a generator, since only the generator knows the names of the files it writes.
 
 See [Writing a Target Generator](/customizing-code-generation) for how to adjust a generator or write your own.
 
@@ -80,7 +87,22 @@ See [Writing a Target Generator](/customizing-code-generation) for how to adjust
 | `generateInterpreterData` | `false` | Generate interpreter data files (`.interp`). See [Interpreters](/interpreters). |
 | `package` | `""` | A package or namespace for the generated code. How it is used depends on the target. For example, the Java generator writes a `package` statement, the C# generator a namespace. Some targets ignore it. |
 | `atn` | `false` | Write a DOT graph file for the ATN of each rule (`<grammar>.<rule>.dot`). |
-| `generateDependencies` | `false` | Instead of generating code, print the files each grammar reads and writes, one per line. Build tools can use this to find out when to regenerate. |
+| `generateDependencies` | `false` | Instead of generating code, print the files each grammar reads and writes, in the format of make rules (see [below](#dependencies)). Build tools can use this to find out when to regenerate. |
+
+#### Dependencies
+
+With `generateDependencies`, the tool prints one line per generated file, with the grammar it is generated from, e.g. for a lexer grammar `L` and a parser grammar `P` that uses its tokens:
+
+```
+out/L.ts : src/L.g4
+out/L.tokens : src/L.g4
+out/L.interp : src/L.g4
+src/P.g4: out/L.tokens
+out/P.ts : src/P.g4
+...
+```
+
+A grammar which reads other files (imported grammars and the `tokenVocab` file) gets a line like `src/P.g4: out/L.tokens src/Base.g4`. If the `tokenVocab` file is only in the grammar's folder, the tool copies it to the output directory when it generates code (see [`tokenVocab`](/options#tokenvocab)), and the list has a line for the copy, e.g. `out/L.tokens : src/L.tokens`. Spaces in paths are escaped with a backslash.
 
 ### `messageFormatOptions`
 
@@ -115,16 +137,20 @@ Write a log file with internal processing details to the current working directo
 
 A folder to search for grammars imported by name (`import B;`) and for `.tokens` files. An import can also name the grammar file by its path, as a string literal: `import '../shared/B.g4';`. The path is relative to the importing grammar (or absolute), so no search is done and this folder is not used. A file that is imported more than once, also through other imported grammars, is loaded only once.
 
+### `grammarOptions` (`undefined`)
+
+Grammar options which override the options in all grammars, e.g. `{ superClass: "MyBaseParser" }`. This is what `-D` did on the command line.
+
 ## Generating No Code
 
-The grammar option `language` no longer selects the target language; the configured generators do that. The only value that still has an effect is `None`: with `options { language = None; }` in a grammar, <span className="antlrng">antlr-ng</span> processes it and writes the interpreter data and token files, but no code.
+With `options { language = None; }` in a grammar, <span className="antlrng">antlr-ng</span> processes it and writes the interpreter data and token files, but no code. No generator is needed for such a grammar.
 
 ## Command Line Options
 
-The command line options from version 1 are still accepted when no configuration file is given, but they are deprecated. Since there is no option to select a target generator, a run without a configuration file currently stops with this error:
+The command line options from version 1 are still accepted when no configuration file is given, but they are deprecated. The generator is chosen with `-Dlanguage`, from the default generators: TypeScript if it is not given, and none for `None`. An unknown language is reported as an error. Like in version 1, a run generates a listener (unless `-l false`), the base listener and visitor for targets which have them, the interpreter data files, and for C++ the header files.
 
-```
-fatal(110): no target generators configured; use a config file which lists at least one generator
+```bash
+npx antlr-ng -Dlanguage=Cpp -o generated grammars/MyGrammar.g4
 ```
 
 Here is how the old options map to the configuration:
@@ -143,7 +169,7 @@ Here is how the old options map to the configuration:
 | `-f`, `--force-atn` | `forceAtn` |
 | `--log` | `log` |
 | `--lib` | `lib` |
-| `-Dlanguage=<target>` | `generators` |
-| `-D<option>=<value>` | No replacement. Set grammar options in the grammar. |
-| `-e`, `--encoding` | No replacement. Grammar files are read as UTF-8. |
-| `--exact-output-dir` | No replacement. Output always goes directly into the output directory. |
+| `-Dlanguage=<target>` | `generators` (and the `language` grammar option, see `generators` above) |
+| `-D<option>=<value>` | `grammarOptions` |
+| `-e`, `--encoding` | No replacement. Grammar files are read as UTF-8; other encodings are reported as an error. |
+| `--exact-output-dir` | No replacement. Output always goes directly into the output directory; the option is ignored with a warning. |

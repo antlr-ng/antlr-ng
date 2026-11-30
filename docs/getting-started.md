@@ -75,14 +75,13 @@ Errors and warnings are printed to the console. `tool.getNumErrors()` returns th
 
 ### Processing Grammar Objects
 
-A grammar object can also be created directly from a grammar string. `process` checks the grammar and builds its ATN. The ATN is built for a target generator, so the configuration needs one even when no code is generated. With `false` as the last argument nothing is written.
+A grammar object can also be created directly from a grammar string. `process` checks the grammar and builds its ATN. With `false` as the last argument no code is generated and nothing is written, so the configuration needs no target generator.
 
 ```typescript
 import { CharStream, CommonTokenStream, type ParseTree } from "antlr4ng";
 import { defineConfig, Grammar, LexerGrammar } from "antlr-ng";
-import { TypeScriptTargetGenerator } from "antlr-ng-generators";
 
-const configuration = defineConfig({ generators: [new TypeScriptTargetGenerator()] });
+const configuration = defineConfig({});
 
 // A helper function to execute the parser interpreter using grammar objects.
 const testInterp = (lg: LexerGrammar, g: Grammar, startRule: string, input: string,

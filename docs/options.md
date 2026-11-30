@@ -27,9 +27,9 @@ class HiParser extends XX {
 
 ### `language`
 
-In ANTLR4 and <span className="antlrng">antlr-ng</span> 1.x this option selected the target language. Since version 2.0 the target generators in the [configuration](/tool-options) determine the generated languages, and other values of this option are ignored.
+In ANTLR4 and <span className="antlrng">antlr-ng</span> 1.x this option selected the target language. Since version 2.0 the code is produced by the target generators in the [configuration](/tool-options). The option selects which of them generate the grammar: only the generators for this language (case is ignored), instead of all configured generators. A language that no configured generator supports is reported as an error.
 
-The only value with an effect is `None`. It processes the grammar and writes the interpreter data and token files, but no code:
+The value `None` processes the grammar and writes the interpreter data and token files, but no code. No generator is needed for it:
 
 ```antlr
 grammar Expr;
@@ -39,6 +39,8 @@ options { language = None; }
 ### `tokenVocab`
 
 ANTLR assigns token type numbers to the tokens as it encounters them in a file. To use different token type values, such as with a separate lexer, use this option to have <span className="antlrng">antlr-ng</span> pull in the `tokens` file. <span className="antlrng">antlr-ng</span> generates a `tokens` file from each grammar.
+
+The `tokens` file is searched for in the `lib` folder, then in the output directory (where the lexer grammar's generated `tokens` file is), and then in the folder of the grammar. A file found in the grammar's folder is copied to the output directory when code is generated, so the generated code and the build use the same file. A path in the value, e.g. `tokenVocab = 'sub/SomeLexer'`, is used for the `lib` folder and the grammar's folder. In the output directory the file has no folder (`SomeLexer.tokens`), like the generated `tokens` files.
 
 ```antlr
 lexer grammar SomeLexer;
