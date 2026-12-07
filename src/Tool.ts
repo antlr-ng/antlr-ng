@@ -50,8 +50,8 @@ export class Tool implements ITool {
     public toolConfiguration: IToolConfiguration;
 
     /**
-     * The token vocabulary files which the code generation copied to the output directory in the current build,
-     * mapped to the file they were copied from (see `CodeGenerator.copySourceVocabFile`).
+     * The token vocabulary files which the code generation copied to the output directory in the current build, keyed
+     * by their canonical path and mapped to the file they were copied from (see `CodeGenerator.copySourceVocabFile`).
      */
     public readonly copiedVocabFiles = new Map<string, string>();
 

@@ -254,12 +254,12 @@ describe("Tool coverage", () => {
                 fileSystem.writeFileSync(dir + "/a/T.g4", "grammar T;\na : 'a' ;\n");
                 fileSystem.writeFileSync(dir + "/b/T.g4", "grammar T;\nb : 'b' ;\n");
                 const config = defineConfig({
-                    grammarFiles: [dir + "/a/T.g4", dir + "/b/T.g4", dir + "/a/T.g4"],
+                    grammarFiles: [dir + "/a/T.g4", dir + "/b/T.g4", dir + "/a/T.g4", dir + "/b/../a/./T.g4"],
                     generationOptions: { outputDirectory: dir + "/out" },
                     generators: [tsGenerator],
                 });
 
-                // The file listed twice is no duplicate, the grammar in another folder is.
+                // The file listed twice (also with another spelling) is no duplicate, the grammar in another folder is.
                 const tool = new Tool();
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
@@ -312,6 +312,63 @@ describe("Tool coverage", () => {
                     `folder contains ${dir}/b/V.tokens; ` +
                     "vocabularies copied to one output directory must have different names",
                 ]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("reports a copied vocabulary which is found in the lib directory", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/a", { recursive: true });
+            fileSystem.mkdirSync(dir + "/b", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/a/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/a/P.g4", "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                fileSystem.writeFileSync(dir + "/b/V.tokens", "NUM=1\n");
+                fileSystem.writeFileSync(dir + "/b/Q.g4",
+                    "parser grammar Q;\noptions { tokenVocab = V; }\nb : NUM ;\n");
+
+                // The lib and the output directory are the same folder (both are "." by default), so the copy of
+                // a/V.tokens is found in the lib directory.
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/a/P.g4", dir + "/b/Q.g4"],
+                    lib: dir + "/out",
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(false);
+                expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
+                    `error(${IssueCode.ConflictingVocabFiles}): ${dir}/b/Q.g4:2:23: tokens file ` +
+                    `${dir}/out/V.tokens was copied from ${dir}/a/V.tokens in this build, but the grammar's ` +
+                    `folder contains ${dir}/b/V.tokens; ` +
+                    "vocabularies copied to one output directory must have different names",
+                ]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("accepts vocabulary paths which name the same file", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                fileSystem.writeFileSync(dir + "/src/Q.g4",
+                    "parser grammar Q;\noptions { tokenVocab = './V'; }\nb : ID ;\n");
+
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/src/P.g4", dir + "/src/Q.g4"],
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(true);
+                expect(queue.errors).toEqual([]);
             } finally {
                 fileSystem.rmSync(dir, { recursive: true, force: true });
             }

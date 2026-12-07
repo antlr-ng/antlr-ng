@@ -96,6 +96,9 @@ export class TokenVocabParser {
         try {
             let name = (this.libDirectory ?? ".") + "/" + vocabName + Constants.VocabFileExtension;
             if (fileSystem.existsSync(name)) {
+                // The lib directory can be the output directory (both are "." by default), so this can be a copy too.
+                this.checkCopiedVocabFile(name, vocabName);
+
                 return fileSystem.readFileSync(name, "utf8").toString();
             }
 
@@ -143,22 +146,24 @@ export class TokenVocabParser {
 
     /**
      * Reports a vocabulary in the output directory which another grammar of this build copied there from its folder,
-     * if this grammar's folder contains a vocabulary with the same name. The grammar would use the wrong vocabulary.
+     * if this grammar's folder contains a different vocabulary with the same name. The grammar would use the wrong
+     * vocabulary. Paths are compared by their canonical form, so different spellings of the same file are no conflict.
      *
-     * @param fileName The path of the vocabulary in the output directory.
+     * @param fileName The path of the vocabulary that was found in the lib or the output directory.
      * @param vocabName The value of the tokenVocab option.
      */
     private checkCopiedVocabFile(fileName: string, vocabName: string): void {
-        const copiedFrom = this.g.tool.copiedVocabFiles.get(fileName);
+        const tool = this.g.tool;
+        const copiedFrom = tool.copiedVocabFiles.get(tool.getCanonicalPath(fileName));
         const grammarDir = dirname(this.g.fileName);
         if (copiedFrom === undefined || !grammarDir) {
             return;
         }
 
         const ownFile = grammarDir + "/" + vocabName + Constants.VocabFileExtension;
-        if (ownFile !== copiedFrom && fileSystem.existsSync(ownFile)) {
+        if (fileSystem.existsSync(ownFile) && tool.getCanonicalPath(ownFile) !== tool.getCanonicalPath(copiedFrom)) {
             const option = this.g.ast.getOptionAST("tokenVocab");
-            this.g.tool.errorManager.grammarError(IssueCode.ConflictingVocabFiles, this.g.fileName,
+            tool.errorManager.grammarError(IssueCode.ConflictingVocabFiles, this.g.fileName,
                 option?.token ?? null, fileName, copiedFrom, ownFile);
         }
     }
