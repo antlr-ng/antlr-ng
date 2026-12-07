@@ -301,7 +301,8 @@ export class Tool implements ITool {
             root.fileName = fileName;
             const grammarName = root.getGrammarName()!;
             const otherFile = grammarFiles.get(grammarName);
-            if (otherFile === fileName) {
+            if (otherFile !== undefined &&
+                this.getCanonicalPath(otherFile) === this.getCanonicalPath(fileName)) {
                 // The same file is listed twice.
                 continue;
             }
