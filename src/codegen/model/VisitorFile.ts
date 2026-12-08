@@ -22,7 +22,7 @@ export class VisitorFile extends OutputFile {
      */
     public visitorLabelRuleNames = new Map<string, string>();
 
-    public header: Action;
+    public header!: Action;
 
     public namedActions: Map<string, Action>;
 

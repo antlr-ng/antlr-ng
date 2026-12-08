@@ -178,7 +178,7 @@ export class UnicodeGenerator {
             this.writer.write(`    public static ${element.toUpperCase()} = ${i};\n`);
 
             // Block ranges always contain only one entry.
-            const content = await import(`${target}/ranges.js`) as IDataFileContent;
+            const content = await import(`${target}/ranges.mjs`) as IDataFileContent;
 
             ranges.set(`UnicodeBlockConstants.${element.toUpperCase()}`,
                 `[0x${this.numberToHex(content.default[0].begin)}, ` +
@@ -390,7 +390,7 @@ export class UnicodeGenerator {
             }
 
             this.writer.write(`set = new IntervalSet();\n`);
-            const set = await this.intervalSetFromImport(`${target}/ranges.js`);
+            const set = await this.intervalSetFromImport(`${target}/ranges.mjs`);
             let counter = 0;
             for (const range of set) {
                 this.writer.write(`set.addRange(0x${this.numberToHex(range.start)}, ` +

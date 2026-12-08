@@ -9,8 +9,11 @@ import { CharSupport } from "../misc/CharSupport.js";
 import type { CommonTree } from "../tree/CommonTree.js";
 import { Character } from "./Character.js";
 
-/** A generic constructor type. */
-export type Constructor<T = unknown> = new (...args: unknown[]) => T;
+/**
+ * A generic constructor type. The parameters are `never`, so that a constructor with any parameter list stays
+ * assignable (with `unknown[]` the parameter types would have to match exactly).
+ */
+export type Constructor<T = unknown> = new (...args: never[]) => T;
 
 /** Allows to access members of the given object using an index signature. */
 export type IndexedObject<T extends object> = T & Record<string, unknown>;

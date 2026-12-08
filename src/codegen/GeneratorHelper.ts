@@ -107,7 +107,7 @@ export class GeneratorHelper {
 
         for (let i = 0; i < s.length;) {
             const c = s.codePointAt(i)!;
-            const escaped = (c <= Character.MAX_VALUE) ? this.getTargetCharValueEscape()?.get(Number(c)) : undefined;
+            const escaped = (c <= Character.MAX_VALUE) ? this.getTargetCharValueEscape()?.get(c) : undefined;
             if (c !== 0x27 && escaped) { // Don't escape single quotes in strings for Java.
                 result += escaped;
             } else if (this.shouldUseUnicodeEscapeForCodePointInDoubleQuotedString(c)) {
@@ -283,8 +283,8 @@ export class GeneratorHelper {
 
     protected static escapeCodePoint(codePoint: number): string {
         if (Character.isSupplementaryCodePoint(codePoint)) {
-            return "\\u" + Number(Character.highSurrogate(codePoint)).toString(16).toUpperCase().padStart(4, "0") +
-                "\\u" + Number(Character.lowSurrogate(codePoint)).toString(16).toUpperCase().padStart(4, "0");
+            return "\\u" + Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0") +
+                "\\u" + Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0");
         } else {
             return "\\u" + codePoint.toString(16).padStart(4, "0");
         }

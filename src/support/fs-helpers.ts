@@ -4,8 +4,10 @@
  */
 
 import * as nodeFs from "fs";
-import type { IDirent } from "memfs/lib/node/types/misc.js";
 import type { IFs } from "memfs";
+
+/** A directory entry as returned by memfs' `readdirSync` with `withFileTypes`. */
+type IDirent = InstanceType<IFs["Dirent"]>;
 
 export const basename = (path: string, ext?: string): string => {
     const parts = path.split(/[\\/]/);
@@ -172,7 +174,7 @@ export const copyFolderFromMemFs = (fs: IFs, source: string, target: string, rec
     const entries = fs.readdirSync(source, { withFileTypes: true, encoding: "utf-8" }) as IDirent[];
     for (const entry of entries) {
         const name = entry.name.toString();
-        if (name.toString().startsWith(".")) {
+        if (name.startsWith(".")) {
             continue;
         }
 

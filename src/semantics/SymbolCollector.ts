@@ -40,7 +40,7 @@ export class SymbolCollector extends GrammarTreeVisitor {
     // context
     public currentRule: Rule | null = null;
 
-    /** Track action name node in @parser::members {...} or @members {...} */
+    /** Track action name node in `@parser::members {...}` or `@members {...}` */
     public readonly namedActions = new Array<GrammarAST>();
 
     public constructor(g: Grammar) {

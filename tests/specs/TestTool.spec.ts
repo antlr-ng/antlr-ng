@@ -218,7 +218,7 @@ describe("Tool coverage", () => {
         it("generates no files if the vocabulary cannot be copied", () => {
             const dir = generateRandomFilename("/tmp/deps-");
             fileSystem.mkdirSync(dir + "/src", { recursive: true });
-            const writeFileSync = fileSystem.writeFileSync.bind(fileSystem) as typeof fileSystem.writeFileSync;
+            const writeFileSync = fileSystem.writeFileSync.bind(fileSystem);
             const write = vi.spyOn(fileSystem, "writeFileSync").mockImplementation(
                 (...args: Parameters<typeof writeFileSync>) => {
                     if (args[0] === dir + "/out/V.tokens") {
@@ -233,12 +233,18 @@ describe("Tool coverage", () => {
                 fileSystem.writeFileSync(dir + "/src/P.g4",
                     "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
                 const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
                 expect(tool.generate(defineConfig({
                     grammarFiles: [dir + "/src/P.g4"],
                     lib: dir + "/lib",
                     generationOptions: { outputDirectory: dir + "/out" },
                     generators: [tsGenerator],
                 }))).toBe(false);
+                expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
+                    `error(${IssueCode.CannotWriteFile}): <unknown>::: cannot write file ${dir}/out/V.tokens: ` +
+                    "disk full",
+                ]);
                 expect(fileSystem.readdirSync(dir + "/out")).toEqual([]);
             } finally {
                 write.mockRestore();

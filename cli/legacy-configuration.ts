@@ -73,7 +73,7 @@ const selectGenerator = (language: string | undefined): ITargetGenerator | undef
  *
  * @returns The tool configuration.
  *
- * @throws Error if a parameter is not supported.
+ * @throws {Error} If a parameter is not supported.
  */
 export const createLegacyConfiguration = (parameters: IToolParameters): IToolConfiguration => {
     // Grammar files are always read as UTF-8.

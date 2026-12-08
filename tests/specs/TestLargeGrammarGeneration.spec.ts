@@ -34,7 +34,7 @@ const render = async (language: string): Promise<Record<string, number | string>
     } catch (e) {
         const error = e as Error & { code?: number, signal?: string, stderr?: string; };
         throw new Error(`Rendering ${language} failed (exit code ${error.code}, signal ${error.signal}):\n` +
-            `${error.stderr}`);
+            `${error.stderr}`, { cause: e });
     }
 };
 

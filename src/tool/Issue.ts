@@ -79,9 +79,7 @@ export class Issue {
         let result = this.formatOptions.messageFormat;
         const locationTemplate = this.formatOptions.locationFormat;
 
-        let location = "";
-
-        location = locationTemplate.replace("<file>", this.params.fileName ?? "<unknown>");
+        let location = locationTemplate.replace("<file>", this.params.fileName ?? "<unknown>");
 
         if (this.params.line !== -1) {
             location = location.replace("<line>", String(this.params.line));

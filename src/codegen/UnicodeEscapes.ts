@@ -13,7 +13,7 @@ import { Character } from "../support/Character.js";
 export class UnicodeEscapes {
     public static escapeCodePoint(codePoint: number, language: string): string {
         let introducer = "\\u";
-        let text = "";
+        let text: string;
 
         switch (language) {
             case "PHP": {
@@ -44,9 +44,9 @@ export class UnicodeEscapes {
             default: {
                 if (Character.isSupplementaryCodePoint(codePoint)) {
                     return introducer +
-                        Number(Character.highSurrogate(codePoint)).toString(16).toUpperCase().padStart(4, "0") +
+                        Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0") +
                         introducer +
-                        Number(Character.lowSurrogate(codePoint)).toString(16).toUpperCase().padStart(4, "0");
+                        Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0");
                 } else {
                     text = codePoint.toString(16).padStart(4, "0");
                 }

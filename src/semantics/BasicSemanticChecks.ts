@@ -64,13 +64,13 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
     public checkAssocElementOption = true;
 
     /** This field is used for reporting the {@link IssueCode.ModeWithoutRules} error when necessary. */
-    protected nonFragmentRuleCount: number;
+    protected nonFragmentRuleCount!: number;
 
     /**
      * This is `true` from the time {@link discoverLexerRule} is called for a lexer rule with the `fragment` modifier
      * until {@link exitLexerRule} is called.
      */
-    private inFragmentRule: boolean;
+    private inFragmentRule!: boolean;
 
     /** Value of caseInsensitive option (false if not defined) */
     private grammarCaseInsensitive = false;

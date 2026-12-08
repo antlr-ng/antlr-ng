@@ -13,8 +13,8 @@ import { GrammarASTWithOptions } from "./GrammarASTWithOptions.js";
 export class ActionAST extends GrammarASTWithOptions {
     public override readonly astType: string = "ActionAST";
 
-    public resolver: IAttributeResolver;
-    public chunks: Token[];
+    public resolver!: IAttributeResolver;
+    public chunks!: Token[];
 
     // Alt, rule, grammar space
     protected scope: GrammarAST | null = null; // useful for ANTLR IDE developers

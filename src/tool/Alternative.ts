@@ -18,7 +18,7 @@ import type { TerminalAST } from "./ast/TerminalAST.js";
 
 /** An outermost alternative for a rule.  We don't track inner alternatives. */
 export class Alternative implements IAttributeResolver, IAlternative {
-    public ast: AltAST;
+    public ast!: AltAST;
 
     /** Token IDs, string literals in this alt. */
     public readonly tokenRefs = new Map<string, TerminalAST[]>();
@@ -160,7 +160,7 @@ export class Alternative implements IAttributeResolver, IAlternative {
         }
 
         const anyLabelDef = this.getAnyLabelDef(x);
-        if (anyLabelDef && anyLabelDef.type === LabelType.RuleLabel) {
+        if (anyLabelDef?.type === LabelType.RuleLabel) {
             return this.rule.g.getRule(anyLabelDef.element.getText());
         }
 

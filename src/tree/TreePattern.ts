@@ -7,7 +7,7 @@ import { CommonTree } from "./CommonTree.js";
 
 /** When using %label:TOKENNAME in a tree for parse(), we must track the label. */
 export class TreePattern extends CommonTree {
-    public label: string;
-    public hasTextArg: boolean;
+    public label!: string;
+    public hasTextArg!: boolean;
 
 };

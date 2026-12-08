@@ -16,7 +16,7 @@ export class SemPred extends Action {
      *
      * `{pred}?<fail='message'>`
      */
-    public msg: string;
+    public msg!: string;
 
     /** The predicate string with <code>{</code> and <code>}?</code> stripped from the ends. */
     public predicate: string;

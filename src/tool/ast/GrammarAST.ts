@@ -21,12 +21,12 @@ export class GrammarAST extends CommonTree implements IGrammarAST {
     public readonly astType: string = "GrammarAST";
 
     /** For process AST nodes from imported grammars. */
-    public g: Grammar;
+    public g!: Grammar;
 
     /** If we build an ATN, we make AST node point at left edge of ATN construct */
     public atnState?: ATNState;
 
-    public textOverride: string;
+    public textOverride!: string;
 
     public constructor(nodeOrToken?: GrammarAST | Token);
     public constructor(type: number, t?: Token, text?: string);
@@ -97,7 +97,7 @@ export class GrammarAST extends CommonTree implements IGrammarAST {
     }
 
     public getNodeWithTokenIndex(index: number): GrammarAST | null {
-        if (this.token && this.token.tokenIndex === index) {
+        if (this.token?.tokenIndex === index) {
             return this;
         }
 
@@ -226,8 +226,8 @@ export class GrammarAST extends CommonTree implements IGrammarAST {
         }
 
         // Walk all children of root.
-        this.children.forEach((child: GrammarAST) => {
-            child.doGetNodesWithTypePreorderDFS(nodes, types);
+        this.children.forEach((child) => {
+            (child as GrammarAST).doGetNodesWithTypePreorderDFS(nodes, types);
         });
     }
 }

@@ -103,7 +103,7 @@ export class CharSupport {
     public static getStringFromGrammarStringLiteral(literal: string, grammar?: Grammar,
         position?: IPosition): string | null {
 
-        let reported = false;
+        let reported: boolean;
 
         const reportError = (invalid: string, offset: number) => {
             reported = true;

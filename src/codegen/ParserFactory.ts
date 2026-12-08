@@ -16,7 +16,6 @@ import type { ActionAST } from "../tool/ast/ActionAST.js";
 import type { BlockAST } from "../tool/ast/BlockAST.js";
 import type { GrammarAST } from "../tool/ast/GrammarAST.js";
 import type { IQuantifierAST } from "../tool/ast/IQuantifierAST.js";
-import type { TerminalAST } from "../tool/ast/TerminalAST.js";
 import type { CodeGenerator } from "./CodeGenerator.js";
 import type { IOutputModelFactory } from "./IOutputModelFactory.js";
 import type { OutputModelController } from "./OutputModelController.js";
@@ -56,7 +55,7 @@ import { TokenDecl } from "./model/decl/TokenDecl.js";
 import { TokenListDecl } from "./model/decl/TokenListDecl.js";
 
 export class ParserFactory implements IOutputModelFactory {
-    public controller: OutputModelController;
+    public controller!: OutputModelController;
 
     public constructor(private gen: CodeGenerator, public grammar: Grammar, private forceAtn?: boolean) { }
 
@@ -134,7 +133,7 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public tokenRef(id: GrammarAST, labelAST: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null> {
-        const matchOp = new MatchToken(this, id as TerminalAST);
+        const matchOp = new MatchToken(this, id);
 
         return [matchOp, this.addTokenLabels(id, matchOp, labelAST)];
     }

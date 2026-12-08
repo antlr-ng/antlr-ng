@@ -13,6 +13,10 @@
         "lib": [
             "ESNext",
         ],
+        "strict": true,
+        "types": [
+            "node",
+        ],
         "noImplicitAny": true,
         "strictNullChecks": true,
         "preserveConstEnums": true,

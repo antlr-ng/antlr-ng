@@ -14,7 +14,7 @@ export class ParserFile extends OutputFile {
     public accessLevel?: string;
     public grammarName: string;
 
-    public parser: Parser;
+    public parser!: Parser;
 
     public namedActions: Map<string, Action>;
 

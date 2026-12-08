@@ -47,7 +47,7 @@ const initializedGenerators = new WeakSet<ITargetGenerator>();
 export class Tool implements ITool {
     public readonly errorManager = new ErrorManager();
 
-    public toolConfiguration: IToolConfiguration;
+    public toolConfiguration!: IToolConfiguration;
 
     /**
      * The token vocabulary files which the code generation copied to the output directory in the current build, keyed
@@ -553,7 +553,8 @@ export class Tool implements ITool {
             if (!fileSystem.existsSync(candidate)) {
                 const libDirectory = this.toolConfiguration.lib;
                 if (libDirectory) {
-                    candidate = libDirectory + "/" + fileName;
+                    // memfs resolves relative paths against its own root, so make the lib folder absolute here.
+                    candidate = resolvePath(process.cwd(), `${libDirectory}/${fileName}`);
                     if (!fileSystem.existsSync(candidate)) {
                         return undefined;
                     }

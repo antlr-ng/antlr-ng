@@ -102,13 +102,123 @@ import { UnicodeEscapes } from "./UnicodeEscapes.js";
 export type NamedActions = Map<string, Action>;
 
 /** The constructor type of OutputModelObject class. Used in the class-to-method maps. */
-type OutputModelObjectConstructor = new (...args: unknown[]) => OutputModelObject;
+type OutputModelObjectConstructor = new (...args: never[]) => OutputModelObject;
 
-/** The signature format of source op render methods. */
-type SourceOpRenderFunction = (rcOp: SrcOp) => Lines;
+/**
+ * Renders a single model object. The concrete model type is erased in the dispatch maps, because a map has only one
+ * value type for all keys (see {@link buildRendererMap}).
+ */
+type Renderer = (model: OutputModelObject) => Lines;
 
-/** The signature format of action chunk render methods. */
-type ActionChunkRenderFunction = (action: ActionChunk) => Lines;
+/**
+ * Every model class which produces an action chunk, with the type of its instances. Only used to check that the
+ * renderer registry is complete and types each renderer with the class it renders.
+ */
+interface ActionChunkTypes {
+    ActionText: ActionText;
+    ArgRef: ArgRef;
+    ListLabelRef: ListLabelRef;
+    LocalRef: LocalRef;
+    NonLocalAttrRef: NonLocalAttrRef;
+    QRetValueRef: QRetValueRef;
+    RetValueRef: RetValueRef;
+    RulePropertyRef: RulePropertyRef;
+    RulePropertyRefCtx: RulePropertyRefCtx;
+    RulePropertyRefParser: RulePropertyRefParser;
+    RulePropertyRefStart: RulePropertyRefStart;
+    RulePropertyRefStop: RulePropertyRefStop;
+    RulePropertyRefText: RulePropertyRefText;
+    SetAttr: SetAttr;
+    SetNonLocalAttr: SetNonLocalAttr;
+    ThisRulePropertyRefCtx: ThisRulePropertyRefCtx;
+    ThisRulePropertyRefParser: ThisRulePropertyRefParser;
+    ThisRulePropertyRefStart: ThisRulePropertyRefStart;
+    ThisRulePropertyRefStop: ThisRulePropertyRefStop;
+    ThisRulePropertyRefText: ThisRulePropertyRefText;
+    TokenPropertyRefChannel: TokenPropertyRefChannel;
+    TokenPropertyRefIndex: TokenPropertyRefIndex;
+    TokenPropertyRefInt: TokenPropertyRefInt;
+    TokenPropertyRefLine: TokenPropertyRefLine;
+    TokenPropertyRefPos: TokenPropertyRefPos;
+    TokenPropertyRefText: TokenPropertyRefText;
+    TokenPropertyRefType: TokenPropertyRefType;
+    TokenRef: TokenRef;
+}
+
+/** The same as {@link ActionChunkTypes}, for the model classes which produce source ops. */
+interface SourceOpTypes {
+    AddToLabelList: AddToLabelList;
+    AttributeDecl: AttributeDecl;
+    CaptureNextToken: CaptureNextToken;
+    CaptureNextTokenType: CaptureNextTokenType;
+    CodeBlockForAlt: CodeBlockForAlt;
+    CodeBlockForOuterMostAlt: CodeBlockForOuterMostAlt;
+    ContextRuleGetterDecl: ContextRuleGetterDecl;
+    ContextRuleListGetterDecl: ContextRuleListGetterDecl;
+    ContextRuleListIndexedGetterDecl: ContextRuleListIndexedGetterDecl;
+    ContextTokenGetterDecl: ContextTokenGetterDecl;
+    ContextTokenListGetterDecl: ContextTokenListGetterDecl;
+    ContextTokenListIndexedGetterDecl: ContextTokenListIndexedGetterDecl;
+    ExceptionClause: ExceptionClause;
+    LL1AltBlock: LL1AltBlock;
+    LL1OptionalBlock: LL1OptionalBlock;
+    LL1OptionalBlockSingleAlt: LL1OptionalBlockSingleAlt;
+    LL1StarBlockSingleAlt: LL1StarBlockSingleAlt;
+    LL1PlusBlockSingleAlt: LL1PlusBlockSingleAlt;
+    MatchToken: MatchToken;
+    MatchSet: MatchSet;
+    MatchNotSet: MatchNotSet;
+    RuleContextDecl: RuleContextDecl;
+    RuleContextListDecl: RuleContextListDecl;
+    StructDecl: StructDecl;
+    TestSetInline: TestSetInline;
+    TokenDecl: TokenDecl;
+    TokenTypeDecl: TokenTypeDecl;
+    TokenListDecl: TokenListDecl;
+    ThrowNoViableAlt: ThrowNoViableAlt;
+    Wildcard: Wildcard;
+    StarBlock: StarBlock;
+    PlusBlock: PlusBlock;
+    OptionalBlock: OptionalBlock;
+    AltBlock: AltBlock;
+    InvokeRule: InvokeRule;
+    SemPred: SemPred;
+    Action: Action;
+}
+
+/** Pairs each model class of a types interface with the method which renders its instances. */
+type RendererRegistry<TModels extends { [K in keyof TModels]: OutputModelObject }> = {
+    [K in keyof TModels]: {
+        /** The model class. */
+        ctor: new (...args: never[]) => TModels[K];
+
+        /** Renders an instance of that class. */
+        render: (model: TModels[K]) => Lines;
+    };
+};
+
+/**
+ * Builds the class-to-renderer dispatch map from a registry which pairs each model class with its render method, so
+ * that a missing entry, a class which does not match its key and a renderer for another class are compile errors.
+ *
+ * The cast is the only place where the per-class renderer type is erased: a map has a single value type for all keys,
+ * so `(model: ActionText) => Lines` cannot be expressed for one key and `(model: ArgRef) => Lines` for another. The
+ * dispatch looks an entry up by the instance's exact class, so a renderer is only called with the class it was
+ * registered for.
+ *
+ * @param registry The model classes with their render methods.
+ *
+ * @returns The dispatch map, keyed by model class.
+ */
+const buildRendererMap = <TModels extends { [K in keyof TModels]: OutputModelObject }>(
+    registry: RendererRegistry<TModels>): Map<OutputModelObjectConstructor, Renderer> => {
+    const result = new Map<OutputModelObjectConstructor, Renderer>();
+    for (const key of Object.keys(registry) as Array<keyof TModels>) {
+        result.set(registry[key].ctor, registry[key].render as Renderer);
+    }
+
+    return result;
+};
 
 /** Flags used when rendering a collection. */
 export interface IRenderCollectionOptions {
@@ -421,22 +531,22 @@ export abstract class GeneratorBase implements ITargetGenerator {
     };
 
     /** Maps lexer call commands (those with parameters) to methods which render that command. */
-    private lexerCallCommandMap: Map<string, (arg: string) => Lines>;
+    private lexerCallCommandMap!: Map<string, (arg: string) => Lines>;
 
     /**
      * Maps lexer commands (those without parameters) to methods which render that command.
      * Separating both maps allows for quick tests of missing or invalid parameters.
      */
-    private lexerCommandMap: Map<string, (arg: string) => Lines>;
+    private lexerCommandMap!: Map<string, (arg: string) => Lines>;
 
-    private actionMap: Map<OutputModelObjectConstructor, ActionChunkRenderFunction>;
+    private actionMap!: Map<OutputModelObjectConstructor, Renderer>;
 
     /**
      * Code blocks are at the heart of code generation. This map allows easy lookup of the correct render method for a
      * specific output model code object, named a `SrcOp`. Source ops are code snippets that are put together
      * to form the final code.
      */
-    private srcOpMap: Map<OutputModelObjectConstructor, SourceOpRenderFunction>;
+    private srcOpMap!: Map<OutputModelObjectConstructor, Renderer>;
 
     /**
      * Constructs a new renderer instance.
@@ -494,7 +604,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
 
         for (let i = 0; i < s.length;) {
             const c = s.codePointAt(i)!;
-            const escaped = (c <= Character.MAX_VALUE) ? this.charValueEscapeMap.get(Number(c)) : undefined;
+            const escaped = (c <= Character.MAX_VALUE) ? this.charValueEscapeMap.get(c) : undefined;
             if (c !== 0x27 && escaped) { // Don't escape single quotes in strings for Java.
                 // XXX: remove any special handling for a particular language here.
                 result += escaped;
@@ -996,8 +1106,8 @@ export abstract class GeneratorBase implements ITargetGenerator {
 
     protected escapeCodePoint(codePoint: number): string {
         if (Character.isSupplementaryCodePoint(codePoint)) {
-            return "\\u" + Number(Character.highSurrogate(codePoint)).toString(16).toUpperCase().padStart(4, "0") +
-                "\\u" + Number(Character.lowSurrogate(codePoint)).toString(16).toUpperCase().padStart(4, "0");
+            return "\\u" + Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0") +
+                "\\u" + Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0");
         } else {
             return "\\u" + codePoint.toString(16).padStart(4, "0");
         }
@@ -1119,83 +1229,102 @@ export abstract class GeneratorBase implements ITargetGenerator {
         return grammarName + type + extension;
     }
 
-    private fillActionMap(): Map<OutputModelObjectConstructor, ActionChunkRenderFunction> {
-        const actionMap = new Map<OutputModelObjectConstructor, ActionChunkRenderFunction>([
-            [ActionText, this.renderActionText],
-            [ArgRef, this.renderArgRef],
-            [ListLabelRef, this.renderListLabelRef],
-            [LocalRef, this.renderLocalRef],
-            [NonLocalAttrRef, this.renderNonLocalAttrRef],
-            [QRetValueRef, this.renderQRetValueRef],
-            [RetValueRef, this.renderRetValueRef],
-            [RulePropertyRef, this.renderRulePropertyRef],
-            [RulePropertyRefCtx, this.renderRulePropertyRefCtx],
-            [RulePropertyRefParser, this.renderRulePropertyRefParser],
-            [RulePropertyRefStart, this.renderRulePropertyRefStart],
-            [RulePropertyRefStop, this.renderRulePropertyRefStop],
-            [RulePropertyRefText, this.renderRulePropertyRefText],
-            [SetAttr, this.renderSetAttr],
-            [SetNonLocalAttr, this.renderSetNonLocalAttr],
-            [ThisRulePropertyRefCtx, this.renderThisRulePropertyRefCtx],
-            [ThisRulePropertyRefParser, this.renderThisRulePropertyRefParser],
-            [ThisRulePropertyRefStart, this.renderThisRulePropertyRefStart],
-            [ThisRulePropertyRefStop, this.renderThisRulePropertyRefStop],
-            [ThisRulePropertyRefText, this.renderThisRulePropertyRefText],
-            [TokenPropertyRefChannel, this.renderTokenPropertyRefChannel],
-            [TokenPropertyRefIndex, this.renderTokenPropertyRefIndex],
-            [TokenPropertyRefInt, this.renderTokenPropertyRefInt],
-            [TokenPropertyRefLine, this.renderTokenPropertyRefLine],
-            [TokenPropertyRefPos, this.renderTokenPropertyRefPos],
-            [TokenPropertyRefText, this.renderTokenPropertyRefText],
-            [TokenPropertyRefType, this.renderTokenPropertyRefType],
-            [TokenRef, this.renderTokenRef],
-        ]);
-
-        return actionMap;
+    private fillActionMap(): Map<OutputModelObjectConstructor, Renderer> {
+        // The types record makes sure that every action chunk class has a renderer.
+        return buildRendererMap<ActionChunkTypes>({
+            ActionText: { ctor: ActionText, render: this.renderActionText },
+            ArgRef: { ctor: ArgRef, render: this.renderArgRef },
+            ListLabelRef: { ctor: ListLabelRef, render: this.renderListLabelRef },
+            LocalRef: { ctor: LocalRef, render: this.renderLocalRef },
+            NonLocalAttrRef: { ctor: NonLocalAttrRef, render: this.renderNonLocalAttrRef },
+            QRetValueRef: { ctor: QRetValueRef, render: this.renderQRetValueRef },
+            RetValueRef: { ctor: RetValueRef, render: this.renderRetValueRef },
+            RulePropertyRef: { ctor: RulePropertyRef, render: this.renderRulePropertyRef },
+            RulePropertyRefCtx: { ctor: RulePropertyRefCtx, render: this.renderRulePropertyRefCtx },
+            RulePropertyRefParser: { ctor: RulePropertyRefParser, render: this.renderRulePropertyRefParser },
+            RulePropertyRefStart: { ctor: RulePropertyRefStart, render: this.renderRulePropertyRefStart },
+            RulePropertyRefStop: { ctor: RulePropertyRefStop, render: this.renderRulePropertyRefStop },
+            RulePropertyRefText: { ctor: RulePropertyRefText, render: this.renderRulePropertyRefText },
+            SetAttr: { ctor: SetAttr, render: this.renderSetAttr },
+            SetNonLocalAttr: { ctor: SetNonLocalAttr, render: this.renderSetNonLocalAttr },
+            ThisRulePropertyRefCtx: { ctor: ThisRulePropertyRefCtx, render: this.renderThisRulePropertyRefCtx },
+            ThisRulePropertyRefParser: {
+                ctor: ThisRulePropertyRefParser,
+                render: this.renderThisRulePropertyRefParser,
+            },
+            ThisRulePropertyRefStart: { ctor: ThisRulePropertyRefStart, render: this.renderThisRulePropertyRefStart },
+            ThisRulePropertyRefStop: { ctor: ThisRulePropertyRefStop, render: this.renderThisRulePropertyRefStop },
+            ThisRulePropertyRefText: { ctor: ThisRulePropertyRefText, render: this.renderThisRulePropertyRefText },
+            TokenPropertyRefChannel: { ctor: TokenPropertyRefChannel, render: this.renderTokenPropertyRefChannel },
+            TokenPropertyRefIndex: { ctor: TokenPropertyRefIndex, render: this.renderTokenPropertyRefIndex },
+            TokenPropertyRefInt: { ctor: TokenPropertyRefInt, render: this.renderTokenPropertyRefInt },
+            TokenPropertyRefLine: { ctor: TokenPropertyRefLine, render: this.renderTokenPropertyRefLine },
+            TokenPropertyRefPos: { ctor: TokenPropertyRefPos, render: this.renderTokenPropertyRefPos },
+            TokenPropertyRefText: { ctor: TokenPropertyRefText, render: this.renderTokenPropertyRefText },
+            TokenPropertyRefType: { ctor: TokenPropertyRefType, render: this.renderTokenPropertyRefType },
+            TokenRef: { ctor: TokenRef, render: this.renderTokenRef },
+        });
     }
 
-    private fillSrcOpMap(): Map<OutputModelObjectConstructor, SourceOpRenderFunction> {
-        const srcOpMap = new Map<OutputModelObjectConstructor, SourceOpRenderFunction>([
-            [AddToLabelList, this.renderAddToLabelList],
-            [AttributeDecl, this.renderAttributeDecl],
-            [CaptureNextToken, this.renderCaptureNextToken],
-            [CaptureNextTokenType, this.renderCaptureNextTokenType],
-            [CodeBlockForAlt, this.renderCodeBlockForAlt],
-            [CodeBlockForOuterMostAlt, this.renderCodeBlockForOuterMostAlt],
-            [ContextRuleGetterDecl, this.renderContextRuleGetterDecl],
-            [ContextRuleListGetterDecl, this.renderContextRuleListGetterDecl],
-            [ContextTokenGetterDecl, this.renderContextTokenGetterDecl],
-            [ContextTokenListGetterDecl, this.renderContextTokenListGetterDecl],
-            [ContextTokenListIndexedGetterDecl, this.renderContextTokenListIndexedGetterDecl],
-            [ExceptionClause, this.renderExceptionClause],
-            [LL1AltBlock, this.renderLL1AltBlock],
-            [LL1OptionalBlock, this.renderLL1OptionalBlock],
-            [LL1OptionalBlockSingleAlt, this.renderLL1OptionalBlockSingleAlt],
-            [LL1StarBlockSingleAlt, this.renderLL1StarBlockSingleAlt],
-            [LL1PlusBlockSingleAlt, this.renderLL1PlusBlockSingleAlt],
-            [MatchToken, this.renderMatchToken],
-            [MatchSet, this.renderMatchSet],
-            [MatchNotSet, this.renderMatchNotSet],
-            [RuleContextDecl, this.renderRuleContextDecl],
-            [RuleContextListDecl, this.renderRuleContextListDecl],
-            [StructDecl, this.renderStructDecl],
-            [TestSetInline, this.renderTestSetInline],
-            [TokenDecl, this.renderTokenDecl],
-            [TokenTypeDecl, this.renderTokenTypeDecl],
-            [TokenListDecl, this.renderTokenListDecl],
-            [ThrowNoViableAlt, this.renderThrowNoViableAlt],
-            [Wildcard, this.renderWildcard],
-            [ContextRuleListIndexedGetterDecl, this.renderContextRuleListIndexedGetterDecl],
-            [StarBlock, this.renderStarBlock],
-            [PlusBlock, this.renderPlusBlock],
-            [OptionalBlock, this.renderOptionalBlock],
-            [AltBlock, this.renderAltBlock],
-            [InvokeRule, this.renderInvokeRule],
-            [SemPred, this.renderSemPred],
-            [Action, this.renderAction],
-        ]);
-
-        return srcOpMap;
+    private fillSrcOpMap(): Map<OutputModelObjectConstructor, Renderer> {
+        // The types record makes sure that every source op class has a renderer.
+        return buildRendererMap<SourceOpTypes>({
+            AddToLabelList: { ctor: AddToLabelList, render: this.renderAddToLabelList },
+            AttributeDecl: { ctor: AttributeDecl, render: this.renderAttributeDecl },
+            CaptureNextToken: { ctor: CaptureNextToken, render: this.renderCaptureNextToken },
+            CaptureNextTokenType: { ctor: CaptureNextTokenType, render: this.renderCaptureNextTokenType },
+            CodeBlockForAlt: { ctor: CodeBlockForAlt, render: this.renderCodeBlockForAlt },
+            CodeBlockForOuterMostAlt: {
+                ctor: CodeBlockForOuterMostAlt,
+                render: this.renderCodeBlockForOuterMostAlt,
+            },
+            ContextRuleGetterDecl: { ctor: ContextRuleGetterDecl, render: this.renderContextRuleGetterDecl },
+            ContextRuleListGetterDecl: {
+                ctor: ContextRuleListGetterDecl,
+                render: this.renderContextRuleListGetterDecl,
+            },
+            ContextRuleListIndexedGetterDecl: {
+                ctor: ContextRuleListIndexedGetterDecl,
+                render: this.renderContextRuleListIndexedGetterDecl,
+            },
+            ContextTokenGetterDecl: { ctor: ContextTokenGetterDecl, render: this.renderContextTokenGetterDecl },
+            ContextTokenListGetterDecl: {
+                ctor: ContextTokenListGetterDecl,
+                render: this.renderContextTokenListGetterDecl,
+            },
+            ContextTokenListIndexedGetterDecl: {
+                ctor: ContextTokenListIndexedGetterDecl,
+                render: this.renderContextTokenListIndexedGetterDecl,
+            },
+            ExceptionClause: { ctor: ExceptionClause, render: this.renderExceptionClause },
+            LL1AltBlock: { ctor: LL1AltBlock, render: this.renderLL1AltBlock },
+            LL1OptionalBlock: { ctor: LL1OptionalBlock, render: this.renderLL1OptionalBlock },
+            LL1OptionalBlockSingleAlt: {
+                ctor: LL1OptionalBlockSingleAlt,
+                render: this.renderLL1OptionalBlockSingleAlt,
+            },
+            LL1StarBlockSingleAlt: { ctor: LL1StarBlockSingleAlt, render: this.renderLL1StarBlockSingleAlt },
+            LL1PlusBlockSingleAlt: { ctor: LL1PlusBlockSingleAlt, render: this.renderLL1PlusBlockSingleAlt },
+            MatchToken: { ctor: MatchToken, render: this.renderMatchToken },
+            MatchSet: { ctor: MatchSet, render: this.renderMatchSet },
+            MatchNotSet: { ctor: MatchNotSet, render: this.renderMatchNotSet },
+            RuleContextDecl: { ctor: RuleContextDecl, render: this.renderRuleContextDecl },
+            RuleContextListDecl: { ctor: RuleContextListDecl, render: this.renderRuleContextListDecl },
+            StructDecl: { ctor: StructDecl, render: this.renderStructDecl },
+            TestSetInline: { ctor: TestSetInline, render: this.renderTestSetInline },
+            TokenDecl: { ctor: TokenDecl, render: this.renderTokenDecl },
+            TokenTypeDecl: { ctor: TokenTypeDecl, render: this.renderTokenTypeDecl },
+            TokenListDecl: { ctor: TokenListDecl, render: this.renderTokenListDecl },
+            ThrowNoViableAlt: { ctor: ThrowNoViableAlt, render: this.renderThrowNoViableAlt },
+            Wildcard: { ctor: Wildcard, render: this.renderWildcard },
+            StarBlock: { ctor: StarBlock, render: this.renderStarBlock },
+            PlusBlock: { ctor: PlusBlock, render: this.renderPlusBlock },
+            OptionalBlock: { ctor: OptionalBlock, render: this.renderOptionalBlock },
+            AltBlock: { ctor: AltBlock, render: this.renderAltBlock },
+            InvokeRule: { ctor: InvokeRule, render: this.renderInvokeRule },
+            SemPred: { ctor: SemPred, render: this.renderSemPred },
+            Action: { ctor: Action, render: this.renderAction },
+        });
     }
 
     private fillLexerCommandMap(): Map<string, () => Lines> {

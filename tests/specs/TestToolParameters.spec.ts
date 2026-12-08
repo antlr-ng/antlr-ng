@@ -126,7 +126,7 @@ describe("Tool parameters coverage", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => { /**/ });
         const exit = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
             throw new Error(`exit ${code}`);
-        }) as (code?: number) => never);
+        }));
 
         try {
             expect(() => {

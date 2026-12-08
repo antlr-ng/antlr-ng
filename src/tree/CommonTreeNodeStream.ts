@@ -10,7 +10,7 @@ import { TreeIterator } from "./TreeIterator.js";
 
 export class CommonTreeNodeStream {
     /** If this tree (root) was created from a {@link TokenStream}, track it. */
-    public tokens: TokenStream;
+    public tokens!: TokenStream;
 
     /** Pull nodes from which tree? */
     private root: CommonTree;
@@ -33,7 +33,7 @@ export class CommonTreeNodeStream {
     private data: CommonTree[] = [];
 
     /** This is the `LT(-1)` element for the first element in {@link data}. */
-    private prevElement: CommonTree | null;
+    private prevElement!: CommonTree | null;
 
     /** Track object returned by nextElement upon end of stream. */
     private eof: CommonTree | null = null;
@@ -202,7 +202,7 @@ export class CommonTreeNodeStream {
 
         if (this.level === 0 && t.isNil()) { // if nil root, scarf nil, DOWN
             this.hasNilRoot = true;
-            t = this.iterator.nextTree()!; // t is now DOWN, so get first real node next
+            this.iterator.nextTree(); // t is now DOWN, so get first real node next
             this.level++;
             t = this.iterator.nextTree()!;
         }

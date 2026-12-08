@@ -13,7 +13,7 @@ import { GrammarAST } from "./ast/GrammarAST.js";
 export class LabelElementPair {
     public label: GrammarAST;
     public element: GrammarAST;
-    public type: LabelType;
+    public type!: LabelType;
 
     private static readonly tokenTypeForTokens = new BitSet();
 

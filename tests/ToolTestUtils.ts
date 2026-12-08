@@ -358,7 +358,7 @@ export class ToolTestUtils {
     public static async captureTerminalOutput(func: () => Promise<void>): Promise<ICapturedOutput> {
         const log = console.log;
         const error = console.error;
-        const write = void process.stdout.write;
+        const write = process.stdout.write; // eslint-disable-line @typescript-eslint/unbound-method
 
         const result: ICapturedOutput = {
             output: "",
@@ -385,7 +385,6 @@ export class ToolTestUtils {
             console.log = log;
             console.error = error;
 
-            // @ts-expect-error, need to restore the original function.
             process.stdout.write = write;
         }
 
@@ -426,7 +425,7 @@ export class ToolTestUtils {
         if (typeof method === "function") {
             return method.call(obj);
         } else {
-            throw new Error(`Method ${String(methodName)} is not a function`);
+            throw new Error(`Method ${methodName} is not a function`);
         }
     };
 
@@ -434,8 +433,8 @@ export class ToolTestUtils {
      * Executes the recognizer for the given run options and returns the error queue. This must happen on the
      * physical file system, to allow tsx to transpile the sources.
      *
-     * @param runOptions Everthing needed to run the recognizer.
-     * @param workDir The pyhsical working directory to use.
+     * @param runOptions Everything needed to run the recognizer.
+     * @param workDir The physical working directory to use.
      *
      * @returns The error queue.
      */

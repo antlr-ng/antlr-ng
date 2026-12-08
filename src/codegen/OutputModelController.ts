@@ -53,11 +53,11 @@ export class OutputModelController {
     /** Who does the work? */
     public readonly factory: IOutputModelFactory;
 
-    public currentBlock: CodeBlock;
-    public currentOuterMostAlt: Alternative;
+    public currentBlock!: CodeBlock;
+    public currentOuterMostAlt!: Alternative;
 
     /** While walking code in rules, this is set to the tree walker that triggers actions. */
-    private walker: SourceGenTriggers;
+    private walker!: SourceGenTriggers;
 
     private currentRuleStack = new Array<RuleFunction>();
 
@@ -143,7 +143,7 @@ export class OutputModelController {
         ruleFunction.fillNamedActions(this.factory, r);
 
         if (r instanceof LeftRecursiveRule) {
-            this.buildLeftRecursiveRuleFunction(parser, r, ruleFunction as LeftRecursiveRuleFunction);
+            this.buildLeftRecursiveRuleFunction(parser, r, ruleFunction);
         } else {
             this.buildNormalRuleFunction(r, ruleFunction);
         }

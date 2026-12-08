@@ -3,7 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-/* eslint-disable jsdoc/require-param, jsdoc/require-returns */
+/* eslint-disable jsdoc/require-param */
 
 import { Token } from "antlr4ng";
 
@@ -340,7 +340,7 @@ export class SymbolChecks {
                 return altAST.altLabel.toString();
             } else {
                 if (altAST.leftRecursiveAltInfo) {
-                    return altAST.leftRecursiveAltInfo.altLabel!.toString();
+                    return altAST.leftRecursiveAltInfo.altLabel!;
                 } else {
                     return this.findAltLabelName(label.parent);
                 }
@@ -381,7 +381,11 @@ export class SymbolChecks {
     }
 
     /**
-     * {@return} list of simple string literals for rule {@param rule}
+     * Collects the simple string literals of the given rule.
+     *
+     * @param rule The rule to check.
+     *
+     * @returns The list of simple string literals.
      */
     private getSingleTokenValues(rule: Rule): string[] {
         const values: string[] = [];

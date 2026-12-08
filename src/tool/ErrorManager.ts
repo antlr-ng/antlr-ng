@@ -30,7 +30,7 @@ export class ErrorManager {
     public errorTypes = new Set<IssueCode>();
 
     private listeners = new Array<ToolListener>();
-    private formatOptions: IToolMessageOptions;
+    private formatOptions!: IToolMessageOptions;
 
     private longMessages = false;
     private warningsAreErrors = false;

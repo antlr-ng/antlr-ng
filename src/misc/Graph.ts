@@ -24,7 +24,7 @@ export class Graph {
         }
 
         public toString(): string {
-            return String(this.payload);
+            return this.payload;
         }
     };
 

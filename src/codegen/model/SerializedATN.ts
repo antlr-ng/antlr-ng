@@ -13,7 +13,7 @@ import { OutputModelObject } from "./OutputModelObject.js";
  * representation (e.g. Java, which uses 16-bit char encoded string literals) convert the list while rendering.
  */
 export class SerializedATN extends OutputModelObject {
-    public readonly serialized: number[];
+    public readonly serialized!: number[];
 
     public constructor(factory: IOutputModelFactory, atn?: ATN) {
         super(factory);

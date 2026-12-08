@@ -8,7 +8,7 @@ import { IOutputModelFactory } from "../../IOutputModelFactory.js";
 
 export class RuleContextDecl extends Decl {
     public ctxName: string;
-    public isImplicit: boolean;
+    public isImplicit!: boolean;
 
     public constructor(factory: IOutputModelFactory, name: string, ctxName: string) {
         super(factory, name);

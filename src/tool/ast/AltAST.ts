@@ -15,7 +15,7 @@ import { GrammarASTWithOptions } from "./GrammarASTWithOptions.js";
 export class AltAST extends GrammarASTWithOptions {
     public override readonly astType: string = "AltAST";
 
-    public alt: Alternative;
+    public alt!: Alternative;
 
     /** If we transformed this alt from a left-recursive one, need info on it */
     public leftRecursiveAltInfo?: ILeftRecursiveRuleAltInfo;

@@ -59,8 +59,7 @@ export class DOTGenerator {
                 const edge = s.transitions[i];
                 if (edge instanceof RuleTransition) {
                     // Don't jump to other rules, but display edge to follow node.
-                    let label = "";
-                    label = "<" + ruleNames[edge.ruleIndex];
+                    let label = "<" + ruleNames[edge.ruleIndex];
                     if ((edge.target as RuleStartState).isLeftRecursiveRule) {
                         label += `[${edge.precedence}]`;
                     }
@@ -99,7 +98,7 @@ export class DOTGenerator {
                     edges.push(this.renderEpsilonEdge(src, this.getEdgeLabel(edge.toString()), target, arrowhead,
                         transitionIndex, loopback));
                 } else if (edge instanceof AtomTransition) {
-                    let label = edge.labelValue.toString();
+                    let label: string;
                     if (isLexer) {
                         if (edge.labelValue === Token.EOF) {
                             label = "EOF";
@@ -112,7 +111,7 @@ export class DOTGenerator {
 
                     edges.push(this.renderEdge(src, transitionIndex, target, label, arrowhead));
                 } else if (edge instanceof SetTransition) {
-                    let label = edge.label.toString();
+                    let label: string;
                     if (isLexer) {
                         label = edge.label.toString(true);
                     } else {
@@ -125,7 +124,7 @@ export class DOTGenerator {
 
                     edges.push(this.renderEdge(src, transitionIndex, target, this.getEdgeLabel(label), arrowhead));
                 } else if (edge instanceof RangeTransition) {
-                    let label = edge.label.toString();
+                    let label: string;
                     if (isLexer) {
                         label = edge.toString();
                     } else {

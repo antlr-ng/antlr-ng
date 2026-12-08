@@ -41,15 +41,15 @@ export class RuleFunction extends OutputModelObject {
     public readonly name: string;
     public readonly escapedName: string;
     public readonly modifiers: string[];
-    public ctxType: string;
+    public ctxType!: string;
     public readonly ruleLabels: Set<string> | null = null;
     public readonly tokenLabels: Set<string>;
     public readonly startState: ATNState;
     public readonly index: number;
     public readonly altToContext: AltLabelStructDecl[];
-    public hasLookaheadBlock: boolean;
+    public hasLookaheadBlock!: boolean;
 
-    public code: SrcOp[];
+    public code!: SrcOp[];
 
     public readonly locals = new Map<string, TokenTypeDecl>();
 

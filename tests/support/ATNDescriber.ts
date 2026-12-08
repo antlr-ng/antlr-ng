@@ -218,13 +218,13 @@ export class ATNDescriber {
                 }
 
                 default: {
-                    if (Character.UnicodeBlock.of(Number(t)) === Character.UnicodeBlock.BASIC_LATIN &&
-                        !Character.isISOControl(Number(t))) {
-                        return "'" + Character.toString(Number(t)) + "'";
+                    if (Character.UnicodeBlock.of(t) === Character.UnicodeBlock.BASIC_LATIN &&
+                        !Character.isISOControl(t)) {
+                        return "'" + Character.toString(t) + "'";
                     }
                     // turn on the bit above max "\uFFFF" value so that we pad with zeros
                     // then only take last 4 digits
-                    const hex = Number(t | 0x10000).toString(16).toUpperCase().substring(1, 5);
+                    const hex = (t | 0x10000).toString(16).toUpperCase().substring(1, 5);
                     const unicodeStr = "'\\u" + hex + "'";
 
                     return unicodeStr;

@@ -14,12 +14,12 @@ import { IGrammarASTVisitor } from "./IGrammarASTVisitor.js";
 
 /** This is the root node for a grammar (for the top level grammarSpec rule). */
 export class GrammarRootAST extends GrammarASTWithOptions implements IGrammarRootAST {
-    public grammarType: GrammarType;
+    public grammarType!: GrammarType;
     public hasErrors = false; // TODO: This is not set anywhere.
 
     /** Track stream used to create this tree */
     public readonly tokenStream: TokenStream;
-    public fileName: string;
+    public fileName!: string;
 
     public toolConfiguration?: IToolConfiguration;
 

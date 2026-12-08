@@ -97,7 +97,7 @@ describe("TestBufferedTokenStream", () => {
             t = tokens.LT(i)!;
         }
         tokens.LT(i++); // push it past end
-        tokens.LT(i++);
+        tokens.LT(i);
 
         const result = tokens.getText();
         const expecting = "x = 3 * 0 + 2 * 0;";

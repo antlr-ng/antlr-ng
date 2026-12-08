@@ -16,8 +16,8 @@ import type { GrammarAST } from "./ast/GrammarAST.js";
  */
 export class AttributeDict {
 
-    public name: string;
-    public ast: GrammarAST;
+    public name!: string;
+    public ast!: GrammarAST;
     public type?: DictType;
 
     /** The list of {@link IAttribute} objects. */

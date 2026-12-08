@@ -75,7 +75,7 @@ export class Rule implements IAttributeResolver, IComparable, IRule {
     public alt: Alternative[] = [];
 
     /** All rules have unique index 0..n - 1. */
-    public index: number;
+    public index!: number;
 
     /** If lexer; 0..n-1 for n actions in a rule. */
     public actionIndex = -1;

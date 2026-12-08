@@ -132,17 +132,17 @@ export class Interpreter {
 
         if (interpreterOptions.grammars.length === 1) {
             // Must be a combined grammar.
-            const grammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8") as string;
+            const grammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8");
             g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], grammarContent, undefined,
                 listener);
             g.tool.process(g, parameters, false);
         } else {
-            const lexerGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[1], "utf8") as string;
+            const lexerGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[1], "utf8");
             lg = new LexerGrammar(lexerGrammarContent);
             lg.tool.errorManager.addListener(listener);
             lg.tool.process(lg, parameters, false);
 
-            const parserGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8") as string;
+            const parserGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8");
             g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], parserGrammarContent, lg,
                 listener);
             g.tool.process(g, parameters, false);

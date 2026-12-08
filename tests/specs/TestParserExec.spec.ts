@@ -53,7 +53,7 @@ tsGenerator.setUp();
  *  the remaining input to match.
  */
 // Need to run the sequentially, as they use console output for verification.
-describe.sequential("TestParserExec", () => {
+describe("TestParserExec", { concurrent: false }, () => {
     /**
      * This is a regression test for antlr/antlr4#588 "ClassCastException during
      * semantic predicate handling".

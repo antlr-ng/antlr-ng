@@ -284,7 +284,7 @@ describe("TestPredictionGuard", () => {
             });
 
             const parse = (input: string, reportPreviousError = false):
-            { predictions: number; diagnostics: string[]; } => {
+                { predictions: number; diagnostics: string[]; } => {
                 diagnostics.length = 0;
                 predictSpy.mockClear();
 

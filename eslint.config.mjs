@@ -8,7 +8,6 @@ import tslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 import jsdoc from "eslint-plugin-jsdoc";
 import preferArrow from "eslint-plugin-prefer-arrow";
-import importPlugin from "eslint-plugin-import";
 
 export default tslint.config(
     eslint.configs.recommended,
@@ -24,7 +23,6 @@ export default tslint.config(
             "@stylistic": stylistic,
             "jsdoc": jsdoc,
             "prefer-arrow": preferArrow,
-            "import": importPlugin,
         },
         languageOptions: {
             parser: tslint.parser,
@@ -75,7 +73,7 @@ export default tslint.config(
                 "double",
                 {
                     "avoidEscape": true,
-                    "allowTemplateLiterals": true
+                    "allowTemplateLiterals": "always"
                 }
             ],
             "@stylistic/indent": [
@@ -230,6 +228,9 @@ export default tslint.config(
             ],
             "@typescript-eslint/restrict-template-expressions": "off",
             "@typescript-eslint/restrict-plus-operands": "off", // TODO: re-enable this rule
+            // Structural typing is used deliberately (e.g. AST nodes are passed as compatible objects), so requiring
+            // every value to come from the class constructor does not fit this code base.
+            "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
             "@typescript-eslint/no-unnecessary-condition": ["error", { "allowConstantLoopConditions": true }],
             "@typescript-eslint/no-extraneous-class": "off",
             "@typescript-eslint/array-type": ["error", { "default": "array-simple" }],

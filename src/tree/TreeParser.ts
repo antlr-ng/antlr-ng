@@ -52,7 +52,7 @@ export class TreeParser {
         this.failed = false;
 
         let lookAhead = this.input.lookaheadType(1);
-        if (lookAhead && lookAhead.children.length === 0) {
+        if (lookAhead?.children.length === 0) {
             // Not subtree - consume 1 node and return.
             this.input.consume();
 

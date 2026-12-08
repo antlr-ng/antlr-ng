@@ -10,8 +10,8 @@ import { CodeBlockForAlt } from "./CodeBlockForAlt.js";
 import { SrcOp } from "./SrcOp.js";
 
 export class Loop extends Choice {
-    public blockStartStateNumber: number;
-    public loopBackStateNumber: number;
+    public blockStartStateNumber!: number;
+    public loopBackStateNumber!: number;
     public readonly exitAlt: number;
 
     public iteration: SrcOp[] = [];

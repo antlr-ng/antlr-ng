@@ -15,10 +15,10 @@ import { SrcOp } from "./SrcOp.js";
 export abstract class LL1Loop extends Choice {
 
     /** The state associated wih the (A|B|...) block not loopback, which is super.stateNumber */
-    public blockStartStateNumber: number;
-    public loopBackStateNumber: number;
+    public blockStartStateNumber = -1;
+    public loopBackStateNumber = -1;
 
-    public loopExpr: SrcOp | null;
+    public loopExpr: SrcOp | null = null;
 
     public iteration: SrcOp[] = [];
 

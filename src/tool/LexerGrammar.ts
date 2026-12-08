@@ -11,7 +11,7 @@ import { Grammar } from "./Grammar.js";
 
 export class LexerGrammar extends Grammar implements ILexerGrammar {
     /** The grammar from which this lexer grammar was derived (if implicit). */
-    public implicitLexerOwner: Grammar;
+    public implicitLexerOwner!: Grammar;
 
     /** DEFAULT_MODE rules are added first due to grammar syntax order. */
     public modes = new Map<string, IRule[]>();

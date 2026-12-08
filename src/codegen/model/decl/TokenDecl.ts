@@ -8,7 +8,7 @@ import { Decl } from "./Decl.js";
 
 /** x=ID or implicit _tID label */
 export class TokenDecl extends Decl {
-    public isImplicit: boolean;
+    public isImplicit!: boolean;
 
     public constructor(factory: IOutputModelFactory, varName: string) {
         super(factory, varName);

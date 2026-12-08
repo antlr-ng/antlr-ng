@@ -20,7 +20,7 @@ export class TreePatternLexer {
     private currentPosition = -1;
 
     /** Current char */
-    private c: number;
+    private c!: number;
 
     /** The input pattern as a sequence of code points. */
     private input: Uint16Array;

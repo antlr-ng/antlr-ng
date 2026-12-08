@@ -124,7 +124,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
      */
     public originalTokenStream: TokenStream;
 
-    public fileName: string;
+    public fileName!: string;
 
     /**
      * Was this parser grammar created from a COMBINED grammar? If so, this is what we extracted.
@@ -143,7 +143,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
     /** All rules defined in this specific grammar, not imported. Also does not include lexical rules if combined. */
     public rules = new Map<string, Rule>();
 
-    public decisionLookahead: IntervalSet[][];
+    public decisionLookahead!: IntervalSet[][];
 
     public tool: ITool;
 
@@ -289,7 +289,8 @@ export class Grammar implements IGrammar, IAttributeResolver {
 
     public static forFile<T extends Grammar>(c: Constructor<T>, fileName: string, grammarText: string,
         tokenVocabSource?: Grammar, listener?: ToolListener): T {
-        const grammar = new c(grammarText, tokenVocabSource);
+        const ctor = c as new (text: string, source?: Grammar) => T;
+        const grammar = new ctor(grammarText, tokenVocabSource);
 
         grammar.fileName = fileName;
         grammar.tool = ClassFactory.createTool();

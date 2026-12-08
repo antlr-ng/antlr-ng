@@ -14,8 +14,8 @@ export class LeftRecursiveRule extends Rule {
     /** Did we delete any labels on direct left-recur refs? Points at ID of ^(= ID el) */
     public leftRecursiveRuleRefLabels = new Array<[GrammarAST, string | undefined]>();
 
-    public recPrimaryAlts: ILeftRecursiveRuleAltInfo[];
-    public recOpAlts: Map<number, ILeftRecursiveRuleAltInfo>;
+    public recPrimaryAlts!: ILeftRecursiveRuleAltInfo[];
+    public recOpAlts!: Map<number, ILeftRecursiveRuleAltInfo>;
 
     private originalAST: RuleAST;
 

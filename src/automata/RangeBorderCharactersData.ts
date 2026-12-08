@@ -40,7 +40,7 @@ export class RangeBorderCharactersData {
                     grammar.fileName, tree.token!,
                     String.fromCodePoint(from),
                     String.fromCodePoint(to),
-                    notImpliedCharacters.toString()
+                    notImpliedCharacters
                 );
             }
         }

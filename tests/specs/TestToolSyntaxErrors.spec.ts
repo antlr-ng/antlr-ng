@@ -18,13 +18,11 @@ import { ToolTestUtils } from "../ToolTestUtils.js";
 describe("TestToolSyntaxErrors", () => {
     const testData = [
         // INPUT
-        "grammar A;\n" +
-        "",
+        "grammar A;\n",
         // YIELDS
         "error(" + IssueCode.NoRules + "): A.g4::: grammar A has no rules\n",
 
-        "lexer grammar A;\n" +
-        "",
+        "lexer grammar A;\n",
         "error(" + IssueCode.NoRules + "): A.g4::: grammar A has no rules\n",
 
         "A;",

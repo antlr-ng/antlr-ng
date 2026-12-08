@@ -14,6 +14,10 @@
         "isolatedModules": false,
         "allowSyntheticDefaultImports": true,
         "strictNullChecks": true,
+        "strict": true,
+        "types": [
+            "node",
+        ],
         "skipLibCheck": true,
     },
     "include": [

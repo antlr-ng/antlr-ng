@@ -57,8 +57,7 @@ describe("TestBasicSemanticErrors", () => {
         const grammar =
             "grammar T;\n" +
             "ss : op=('=' | '+=' | expr) EOF;\n" +
-            "expr : '=' '=';\n" +
-            "";
+            "expr : '=' '=';\n";
 
         const expected =
             "error(" + IssueCode.LabelBlockNotASet + "): T.g4:2:5: label op assigned to a block which " +

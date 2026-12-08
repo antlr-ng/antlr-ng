@@ -27,7 +27,7 @@ const testParameters = defineConfig({
 });
 
 // Need to run the sequentially, as they use console output for verification.
-describe.sequential("TestLexerActions", () => {
+describe("TestLexerActions", { concurrent: false }, () => {
     // ----- ACTIONS --------------------------------------------------------
 
     it("testActionExecutedInDFA", async () => {

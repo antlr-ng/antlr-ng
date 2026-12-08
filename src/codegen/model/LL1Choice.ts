@@ -11,7 +11,7 @@ import type { ITokenInfo } from "./ITokenInfo.js";
 
 export abstract class LL1Choice extends Choice {
     /** Token names for each alt 0..n-1 */
-    public altLook: ITokenInfo[][];
+    public altLook!: ITokenInfo[][];
 
     public constructor(factory: IOutputModelFactory, blkAST: GrammarAST,
         alts: CodeBlockForAlt[]) {

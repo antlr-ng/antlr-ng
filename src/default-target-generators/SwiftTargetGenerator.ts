@@ -5,7 +5,7 @@
 
 // Swift target generator - based on the Swift.stg template of ANTLR4.
 
-// cspell: ignore associatedtype deinit typealias nonmutating castdown precpred sempred
+// cspell: ignore associatedtype deinit typealias nonmutating castdown precpred sempred _prevctx discardable Labelref
 
 import {
     antlrVersion, type CodePoint, GeneratorBase, type GrammarASTWithOptions, type IGenerationOptions,

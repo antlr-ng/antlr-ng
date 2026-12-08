@@ -13,8 +13,8 @@ import type { Grammar } from "../tool/index.js";
 
 /** An ATN walker that knows how to dump them to serialized strings. */
 export class ATNPrinter {
-    private work: ATNState[];
-    private marked: HashSet<ATNState>;
+    private work!: ATNState[];
+    private marked!: HashSet<ATNState>;
 
     public constructor(private g: Grammar, private start: ATNState) { }
 

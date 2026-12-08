@@ -10,7 +10,7 @@ import {
 } from "antlr4ng";
 
 import { ClassFactory } from "../ClassFactory.js";
-import type { Constructor } from "../support/helpers.js";
+
 import type { IGrammar, IGrammarParserInterpreter } from "../types.js";
 import { GrammarInterpreterRuleContext } from "./GrammarInterpreterRuleContext.js";
 import { LeftRecursiveRule } from "./LeftRecursiveRule.js";
@@ -25,7 +25,7 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
      */
     protected readonly g: IGrammar;
 
-    protected decisionStatesThatSetOuterAltNumInContext: BitSet;
+    protected decisionStatesThatSetOuterAltNumInContext!: BitSet;
 
     /**
      * We want to stop and track the first error but we cannot bail out like {@link BailErrorStrategy} as consume()
@@ -248,11 +248,13 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
         let parser: ParserInterpreter;
         if (originalParser instanceof ParserInterpreter) {
             try {
-                const ctor = originalParser.constructor as Constructor<ParserInterpreter>;
+                const ctor = originalParser.constructor as
+                    new (g: IGrammar, atn: ATN, tokens: TokenStream) => ParserInterpreter;
                 parser = new ctor(g, originalParser.atn, originalParser.tokenStream);
             } catch (e) {
                 if (e instanceof Error) {
-                    throw new Error("can't create parser to match incoming " + originalParser.constructor.name);
+                    const message = "can't create parser to match incoming " + originalParser.constructor.name;
+                    throw new Error(message, { cause: e });
                 } else {
                     throw e;
                 }

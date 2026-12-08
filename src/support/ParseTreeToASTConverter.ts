@@ -55,7 +55,7 @@ export class ParseTreeToASTConverter {
      * @returns The generated AST.
      */
     public static convertGrammarSpecToAST(grammarSpec: GrammarSpecContext, tokens: TokenStream): GrammarRootAST {
-        let name = "";
+        let name: string;
         let type: GrammarType;
         if (grammarSpec.grammarDecl().grammarType().LEXER() !== null) {
             name = "LEXER_GRAMMAR";
@@ -976,7 +976,8 @@ export class ParseTreeToASTConverter {
 
         token.tokenIndex = sourceToken.tokenIndex;
 
-        const ast = new c(token);
+        const ctor = c as new (token: Token) => T;
+        const ast = new ctor(token);
 
         if (ref instanceof ParserRuleContext) {
             ast.stopIndex = ref.stop!.tokenIndex;

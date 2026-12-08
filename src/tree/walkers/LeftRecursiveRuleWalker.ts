@@ -18,13 +18,14 @@ import { TreeParser } from "../TreeParser.js";
 import { isRuleModifier } from "./GrammarTreeVisitor.js";
 
 /* eslint-disable @typescript-eslint/no-unnecessary-condition */
+/* cspell: ignore RULEMODIFIERS */
 
 /** Find left-recursive rules */
 export class LeftRecursiveRuleWalker extends TreeParser {
-    protected numAlts: number;
-    protected ruleName: string;
+    protected numAlts!: number;
+    protected ruleName!: string;
 
-    private currentOuterAltNumber: number;
+    private currentOuterAltNumber!: number;
 
     // A list of token types used for lookahead checks.
     private readonly singleAtomLookaheadValues = [
@@ -784,8 +785,8 @@ export class LeftRecursiveRuleWalker extends TreeParser {
             }
 
             while (true) {
-                const lookahed = this.input.lookahead(1);
-                if (lookahed === ANTLRv4Lexer.ASSIGN || lookahed === ANTLRv4Lexer.ID) {
+                const lookahead = this.input.lookahead(1);
+                if (lookahead === ANTLRv4Lexer.ASSIGN || lookahead === ANTLRv4Lexer.ID) {
                     this.elementOption();
                     if (this.failed) {
                         return;
@@ -1682,7 +1683,7 @@ export class LeftRecursiveRuleWalker extends TreeParser {
     }
 
     private atom(): void {
-        let alt = 8;
+        let alt: number;
 
         const matchesLookahead = (lookahead: number): boolean => {
             return (lookahead >= Constants.Up && lookahead <= ANTLRv4Lexer.ACTION)

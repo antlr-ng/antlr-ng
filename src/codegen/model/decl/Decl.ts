@@ -19,10 +19,10 @@ export class Decl extends SrcOp {
     public readonly decl?: string;
 
     /** If local var (not in RuleContext struct). */
-    public isLocal: boolean;
+    public isLocal = false;
 
     /** Which context contains us? set by addDecl. */
-    public ctx: StructDecl;
+    public ctx!: StructDecl;
 
     public constructor(factory: IOutputModelFactory, name: string, decl?: string) {
         super(factory);

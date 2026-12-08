@@ -51,7 +51,7 @@ export class CodeGenerator {
     /**
      * @returns The generator for the target code.
      *
-     * @throws Error if no generator was given.
+     * @throws {Error} If no generator was given.
      */
     public get targetGenerator(): ITargetGenerator {
         if (!this.generator) {
@@ -163,11 +163,16 @@ export class CodeGenerator {
         content += "atn:\n";
         content += convertArrayToString(serializedATN);
 
+        let fileName = "";
         try {
-            const fileName = this.getOutputFile(g, g.name + ".interp");
+            fileName = this.getOutputFile(g, g.name + ".interp");
             fileSystem.writeFileSync(fileName, content);
-        } catch (ioe) {
-            this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, ioe as Error);
+        } catch (cause) {
+            if (cause instanceof Error) {
+                this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName, cause.message);
+            } else {
+                throw cause;
+            }
         }
     }
 
@@ -185,14 +190,18 @@ export class CodeGenerator {
 
         for (const ig of grammars) {
             for (const r of ig.rules.values()) {
+                let fileName = "";
                 try {
                     const dot = dotGenerator.getDOTFromState(g.atn!.ruleToStartState[r.index]!, g.isLexer());
                     const name = r.g.name + "." + r.name;
-                    const fileName = this.getOutputFile(g, name + ".dot");
+                    fileName = this.getOutputFile(g, name + ".dot");
                     fileSystem.writeFileSync(fileName, dot);
-                } catch (ioe) {
-                    this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, ioe as Error);
-                    throw ioe;
+                } catch (cause) {
+                    if (cause instanceof Error) {
+                        this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName, cause.message);
+                    }
+
+                    throw cause;
                 }
             }
         }
@@ -254,7 +263,7 @@ export class CodeGenerator {
             }
         } catch (cause) {
             if (cause instanceof Error) {
-                this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, target);
+                this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, target, cause.message);
             } else {
                 throw cause;
             }
@@ -267,7 +276,7 @@ export class CodeGenerator {
             fileSystem.writeFileSync(fileName, code, { encoding: "utf8" });
         } catch (cause) {
             if (cause instanceof Error) {
-                this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName);
+                this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName, cause.message);
             } else {
                 throw cause;
             }

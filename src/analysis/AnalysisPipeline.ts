@@ -55,7 +55,7 @@ export class AnalysisPipeline {
                 msg: "\nDECISION " + s.decision + " in rule " + this.g.getRule(s.ruleIndex)?.name
             });
 
-            let look: IntervalSet[] = [];
+            let look: IntervalSet[];
             if (s.nonGreedy) { // nongreedy decisions can't be LL(1)
                 look = new Array<IntervalSet>(s.transitions.length + 1);
             } else {

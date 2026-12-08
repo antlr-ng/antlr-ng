@@ -28,7 +28,7 @@ interface IAltResults {
 }
 
 export class SourceGenTriggers extends TreeParser {
-    public hasLookaheadBlock: boolean;
+    public hasLookaheadBlock!: boolean;
 
     // A list of token types used for lookahead checks.
     private static readonly singleAtomLookaheadValues = [
@@ -58,7 +58,7 @@ export class SourceGenTriggers extends TreeParser {
     public block(label: GrammarAST | null, ebnfRoot: GrammarAST | null): SrcOp[] {
         let result: SrcOp[] = [];
 
-        let blk = null;
+        let blk: GrammarAST;
 
         try {
             blk = this.match(this.input, ANTLRv4Lexer.BLOCK)!;

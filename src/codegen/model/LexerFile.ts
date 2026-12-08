@@ -10,7 +10,7 @@ import { OutputFile } from "./OutputFile.js";
 
 export class LexerFile extends OutputFile {
     public accessLevel?: string;
-    public lexer: Lexer;
+    public lexer!: Lexer;
 
     public namedActions: Map<string, Action>;
 

@@ -300,8 +300,7 @@ describe("TestATNLexerInterpreter", () => {
             "WS : (' '|'\\n')+ ;");
         lg.tool.process(lg, dummyParameters, false);
 
-        let expecting = "ID, EOF";
-        expecting = "KEND, EOF";
+        let expecting = "KEND, EOF";
         checkLexerMatches(lg, "end", expecting);
         expecting = "ID, EOF";
         checkLexerMatches(lg, "ending", expecting);

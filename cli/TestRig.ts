@@ -21,7 +21,8 @@ import { useFileSystem } from "../src/tool-parameters.js";
 import { pathToFileURL } from "node:url";
 import { parseBoolean } from "./cli-options.js";
 
-type Constructor<T extends Recognizer<ATNSimulator>> = abstract new (...args: unknown[]) => T;
+// The parameters are `never`, so that a class with any constructor signature stays assignable.
+type Constructor<T extends Recognizer<ATNSimulator>> = abstract new (...args: never[]) => T;
 
 interface ModuleType<T extends Recognizer<ATNSimulator>> {
     [key: string]: unknown;

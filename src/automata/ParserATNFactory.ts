@@ -44,7 +44,7 @@ import { TailEpsilonRemover } from "./TailEpsilonRemover.js";
  */
 export class ParserATNFactory implements IParserATNFactory, IATNFactory {
     public currentRule?: Rule;
-    public currentOuterAlt: number;
+    public currentOuterAlt!: number;
 
     protected readonly g: IGrammar;
     protected readonly atn: ATN;
