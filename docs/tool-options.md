@@ -60,6 +60,8 @@ interface IToolConfiguration {
 
 The grammar files to process. Only list files that belong together, e.g. a lexer and a parser grammar. <span className="antlrng">antlr-ng</span> sorts them so that a grammar is processed after the grammar whose tokens it imports with the `tokenVocab` option. The tool reports an error if the list is empty.
 
+Grammar names must be unique in a build, since grammars with the same name would write the same files. A second grammar with the same name (in another folder) is reported as an error. A file listed twice, also with a different path, is processed once. Vocabularies that are copied to the output directory (see [`tokenVocab`](/options#tokenvocab)) must have different names for the same reason.
+
 ### `generators` (`[]`)
 
 The target generators that produce the code. Each grammar is processed once for each generator, so a single run can produce, for example, a TypeScript and a Java parser. All generators write to the same output directory. Files which are the same for all targets (`.tokens`, `.interp`) are written once per generator, with the same content.
