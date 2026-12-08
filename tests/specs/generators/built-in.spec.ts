@@ -10,8 +10,6 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 
 import { defineConfig } from "../../../src/config/config.js";
-
-import { toTreeSync } from "memfs/lib/print/index.js";
 import type { ITargetGenerator } from "../../../src/codegen/ITargetGenerator.js";
 import { CppTargetGenerator } from "../../../src/default-target-generators/CppTargetGenerator.js";
 import { CSharpTargetGenerator } from "../../../src/default-target-generators/CSharpTargetGenerator.js";
@@ -76,8 +74,6 @@ describe("Test built-in generators", () => {
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
 
-        console.log(toTreeSync(fileSystem));
-
         await copyCodeFile("MySQLLexer", tsGenerator, targetDir);
         await copyCodeFile("MySQLParser", tsGenerator, targetDir);
 
@@ -140,8 +136,6 @@ describe("Test built-in generators", () => {
         const g = new Grammar(grammarText);
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
-
-        console.log(toTreeSync(fileSystem));
 
         await copyCodeFile("MySQLLexer", cppGenerator, targetDir);
         await copyCodeFile("MySQLParser", cppGenerator, targetDir);
@@ -207,8 +201,6 @@ describe("Test built-in generators", () => {
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
 
-        console.log(toTreeSync(fileSystem));
-
         await copyCodeFile("MySQLLexer", csharpGenerator, targetDir);
         await copyCodeFile("MySQLParser", csharpGenerator, targetDir);
 
@@ -271,8 +263,6 @@ describe("Test built-in generators", () => {
         const g = new Grammar(grammarText);
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
-
-        console.log(toTreeSync(fileSystem));
 
         // Go uses its own file naming scheme (e.g. mysql_lexer.go), so we ask the generator for the names.
         await copyFile(goGenerator.getRecognizerFileName(false, "MySQLLexer"), targetDir);
@@ -338,8 +328,6 @@ describe("Test built-in generators", () => {
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
 
-        console.log(toTreeSync(fileSystem));
-
         await copyCodeFile("MySQLLexer", phpGenerator, targetDir);
         await copyCodeFile("MySQLParser", phpGenerator, targetDir);
 
@@ -403,8 +391,6 @@ describe("Test built-in generators", () => {
         const g = new Grammar(grammarText);
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
-
-        console.log(toTreeSync(fileSystem));
 
         await copyCodeFile("MySQLLexer", swiftGenerator, targetDir);
         await copyCodeFile("MySQLParser", swiftGenerator, targetDir);
@@ -470,8 +456,6 @@ describe("Test built-in generators", () => {
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
 
-        console.log(toTreeSync(fileSystem));
-
         await copyCodeFile("MySQLLexer", pythonGenerator, targetDir);
         await copyCodeFile("MySQLParser", pythonGenerator, targetDir);
 
@@ -536,8 +520,6 @@ describe("Test built-in generators", () => {
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
 
-        console.log(toTreeSync(fileSystem));
-
         await copyCodeFile("MySQLLexer", javaGenerator, targetDir);
         await copyCodeFile("MySQLParser", javaGenerator, targetDir);
 
@@ -601,8 +583,6 @@ describe("Test built-in generators", () => {
         const g = new Grammar(grammarText);
         g.fileName = "MySQLParser.g4";
         g.tool.process(g, configuration, true);
-
-        console.log(toTreeSync(fileSystem));
 
         await copyCodeFile("MySQLLexer", dartGenerator, targetDir);
         await copyCodeFile("MySQLParser", dartGenerator, targetDir);

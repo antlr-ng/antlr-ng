@@ -384,7 +384,7 @@ describe("resolvePath", () => {
 describe("copyImportedGrammarsToMemFs", () => {
     it("copies the files imported by path, recursively", () => {
         // The CLI runs the tool on a virtual file system and copies only the grammar's folder and the lib folder.
-        const dir = mkdtempSync(tmpdir() + "/AntlrImportCopy-");
+        const dir = realpathSync(mkdtempSync(tmpdir() + "/AntlrImportCopy-"));
         try {
             mkdirSync(dir + "/main");
             mkdirSync(dir + "/shared/sub", { recursive: true });
@@ -407,7 +407,7 @@ describe("copyImportedGrammarsToMemFs", () => {
     });
 
     it("follows name imports and decodes escapes", () => {
-        const dir = mkdtempSync(tmpdir() + "/AntlrImportCopy-");
+        const dir = realpathSync(mkdtempSync(tmpdir() + "/AntlrImportCopy-"));
         try {
             mkdirSync(dir + "/main");
             mkdirSync(dir + "/lib");
@@ -434,7 +434,7 @@ describe("copyImportedGrammarsToMemFs", () => {
         }
     });
     it("copies a file imported through a symbolic link once and follows linked folders", () => {
-        const dir = mkdtempSync(tmpdir() + "/AntlrImportCopy-");
+        const dir = realpathSync(mkdtempSync(tmpdir() + "/AntlrImportCopy-"));
         try {
             // link -> . makes link/A.g4, link/link/A.g4 and so on the same file.
             symlinkSync(".", dir + "/link", "dir");
