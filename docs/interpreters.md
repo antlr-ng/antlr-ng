@@ -12,25 +12,33 @@ Since interpreters don't use generated parsers + lexers they cannot execute any 
 
 ## TypeScript Interpreter Setup
 
+The grammars must be processed before the interpreters can be created, because processing builds the ATNs the interpreters run on. No code is generated, so the configuration needs no target generator.
+
 ```typescript
-import { LexerGrammar, Grammar } from "antlr-ng";
+import { defineConfig, LexerGrammar, Grammar } from "antlr-ng";
 import { CharStream, CommonTokenStream } from "antlr4ng";
+
+const configuration = defineConfig({});
 
 const lg = new LexerGrammar(
     "lexer grammar L;\n" +
     "A : 'a' ;\n" +
     "B : 'b' ;\n" +
     "C : 'c' ;\n");
+lg.tool.process(lg, configuration, false);
 
 const g = new Grammar(
     "parser grammar T;\n" +
     "s : (A|B)* C ;\n",
     lg);
+g.tool.process(g, configuration, false);
 
-const lexEngine = lg.createLexerInterpreter(CharStream.fromString(input));
+const lexEngine = lg.createLexerInterpreter(CharStream.fromString("abac"));
 const tokens = new CommonTokenStream(lexEngine);
 const parser = g.createParserInterpreter(tokens);
-const t = parser.parse(g.rules.get(startRule).index);
+const t = parser.parse(g.rules.get("s")!.index);
+
+console.log(t.toStringTree(parser)); // (s a b a c)
 ```
 
 ## Non-TypeScript Target Interpreter Setup
