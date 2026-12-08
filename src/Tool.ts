@@ -3,13 +3,12 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { ATNSerializer, CharStream, CommonTokenStream } from "antlr4ng";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { CharStream, CommonTokenStream } from "antlr4ng";
 
 import { ANTLRv4Parser } from "./generated/ANTLRv4Parser.js";
 
 import { ClassFactory } from "./ClassFactory.js";
+import { Constants } from "./Constants.js";
 import { UndefChecker } from "./UndefChecker.js";
 import { AnalysisPipeline } from "./analysis/AnalysisPipeline.js";
 import { IATNFactory } from "./automata/IATNFactory.js";
@@ -17,6 +16,10 @@ import { LexerATNFactory } from "./automata/LexerATNFactory.js";
 import { ParserATNFactory } from "./automata/ParserATNFactory.js";
 import { CodeGenPipeline } from "./codegen/CodeGenPipeline.js";
 import { CodeGenerator } from "./codegen/CodeGenerator.js";
+import type { ITargetGenerator } from "./codegen/ITargetGenerator.js";
+import { noTargetLanguage, supportsLanguage } from "./codegen/TargetLanguage.js";
+import type { IToolConfiguration } from "./config/config.js";
+import { CharSupport } from "./misc/CharSupport.js";
 import { Graph } from "./misc/Graph.js";
 import { ToolANTLRLexer } from "./parse/ToolANTLRLexer.js";
 import { ToolANTLRParser } from "./parse/ToolANTLRParser.js";
@@ -24,162 +27,121 @@ import { SemanticPipeline } from "./semantics/SemanticPipeline.js";
 import { GrammarType } from "./support/GrammarType.js";
 import { LogManager } from "./support/LogManager.js";
 import { ParseTreeToASTConverter } from "./support/ParseTreeToASTConverter.js";
-import { convertArrayToString } from "./support/helpers.js";
-import { parseToolParameters, type IToolParameters } from "./tool-parameters.js";
+import { basename, dirname, resolvePath } from "./support/fs-helpers.js";
+import { fileSystem } from "./tool-parameters.js";
 import { BuildDependencyGenerator } from "./tool/BuildDependencyGenerator.js";
-import { DOTGenerator } from "./tool/DOTGenerator.js";
 import { ErrorManager } from "./tool/ErrorManager.js";
 import type { Grammar } from "./tool/Grammar.js";
 import { GrammarTransformPipeline } from "./tool/GrammarTransformPipeline.js";
 import { IssueCode } from "./tool/Issues.js";
 import type { LexerGrammar } from "./tool/LexerGrammar.js";
-import { Rule } from "./tool/Rule.js";
 import { GrammarAST } from "./tool/ast/GrammarAST.js";
 import { GrammarRootAST } from "./tool/ast/GrammarRootAST.js";
 import type { RuleAST } from "./tool/ast/RuleAST.js";
 import type { IGrammar, ITool } from "./types.js";
-import { Constants } from "./Constants.js";
+
+/** The target generators whose `setUp` method was called already. */
+const initializedGenerators = new WeakSet<ITargetGenerator>();
 
 /** The main class in antlr-ng, which is used to do full grammar processing and output generation. */
 export class Tool implements ITool {
     public readonly errorManager = new ErrorManager();
 
-    public readonly toolParameters: IToolParameters = { args: [], encoding: "utf-8" };
-
-    protected grammarFiles = new Array<string>();
-
-    private readonly logMgr = new LogManager();
-    private readonly importedGrammars = new Map<string, Grammar>();
-
-    public constructor(args?: string[]) {
-        if (args) {
-            this.toolParameters = parseToolParameters(args);
-        }
-
-        this.grammarFiles = this.toolParameters.args;
-        this.errorManager = new ErrorManager(this.toolParameters.msgFormat, this.toolParameters.longMessages,
-            this.toolParameters.warningsAreErrors);
-        if (args && args.length > 0 && this.grammarFiles.length === 0) {
-            this.errorManager.toolError(IssueCode.NoGrammarsFound);
-        }
-    }
-
-    public static main(args: string[]): void {
-        const antlr = new Tool(args);
-        try {
-            antlr.processGrammarsOnCommandLine();
-        } catch {
-            antlr.exit(1);
-        } finally {
-            if (antlr.toolParameters.log) {
-                try {
-                    const logName = antlr.logMgr.save();
-                    console.log("wrote " + logName);
-                } catch (ioe) {
-                    antlr.errorManager.toolError(IssueCode.InternalError, ioe);
-                }
-            }
-        }
-
-        antlr.exit(0);
-    }
-
-    public static generateInterpreterData(g: Grammar): string {
-        let content = "";
-
-        content += "token literal names:\n";
-        let names = g.getTokenLiteralNames();
-        content += names.reduce((previousValue, currentValue) => {
-            return previousValue + (currentValue ?? "null") + "\n";
-        }, "") + "\n";
-
-        content += "token symbolic names:\n";
-        names = g.getTokenSymbolicNames();
-        content += names.reduce((previousValue, currentValue) => {
-            return previousValue + (currentValue ?? "null") + "\n";
-        }, "") + "\n";
-
-        content += "rule names:\n";
-        names = g.getRuleNames();
-        content += names.reduce((previousValue, currentValue) => {
-            return previousValue + (currentValue ?? "null") + "\n";
-        }, "") + "\n";
-
-        if (g.isLexer()) {
-            content += "channel names:\n";
-            content += "DEFAULT_TOKEN_CHANNEL\n";
-            content += "HIDDEN\n";
-
-            // Custom channels start at value 2, so the list has empty slots for the two predefined channels. Write
-            // them as "null", like ANTLR4 does, because an empty line ends the section. As in ANTLR4, the section is
-            // not indexed by channel value: the predefined names come first, so the first custom channel is at index 4.
-            const channelNames: Array<string | undefined> = g.channelValueToNameList;
-            for (const name of channelNames) {
-                content += (name ?? "null") + "\n";
-            }
-            content += "\n";
-
-            content += "mode names:\n";
-            content += [...(g as LexerGrammar).modes.keys()].join("\n") + "\n";
-        }
-        content += "\n";
-
-        const serializedATN = ATNSerializer.getSerialized(g.atn!);
-        content += "atn:\n";
-        content += convertArrayToString(serializedATN);
-
-        return content.toString();
-    }
+    public toolConfiguration: IToolConfiguration;
 
     /**
-     * Manually get option node from tree.
-     *
-     * @param root The root of the grammar tree.
-     * @param option The name of the option to find.
-     *
-     * @returns The option node or null if not found.
+     * The token vocabulary files which the code generation copied to the output directory in the current build, keyed
+     * by their canonical path and mapped to the file they were copied from (see `CodeGenerator.copySourceVocabFile`).
      */
-    private static findOptionValueAST(root: GrammarRootAST, option: string): GrammarAST | null {
-        const options = root.getFirstChildWithType(ANTLRv4Parser.OPTIONS) as GrammarAST | null;
-        if (options !== null && options.children.length > 0) {
-            for (const o of options.children) {
-                const c = o as GrammarAST;
-                if (c.getType() === ANTLRv4Parser.ASSIGN && c.children[0].getText() === option) {
-                    return c.children[1] as GrammarAST;
+    public readonly copiedVocabFiles = new Map<string, string>();
+
+    private readonly logMgr = new LogManager();
+    /** Imported grammars, keyed by their normalized file path. */
+    private readonly importedGrammars = new Map<string, Grammar>();
+
+    /**
+     * Initiates a full generation process with the given parameters.
+     *
+     * @param parameters Details about the generation process (source + target files, options, etc.).
+     *
+     * @returns true if the run was successful, false otherwise.
+     */
+    public generate(parameters: IToolConfiguration): boolean {
+        try {
+            this.toolConfiguration = parameters;
+
+            // Reset and (re)configure the error manager.
+            this.errorManager.configure(this.toolConfiguration.messageFormatOptions);
+            this.copiedVocabFiles.clear();
+
+            if (this.toolConfiguration.grammarFiles.length === 0) {
+                this.errorManager.toolError(IssueCode.NoGrammarsFound);
+
+                return false;
+            }
+
+            // The file list names the generated files, which only a generator knows. Grammars with the language
+            // None can be processed without a generator, so that is checked per grammar.
+            if (this.toolConfiguration.generators.length === 0
+                && this.toolConfiguration.generationOptions.generateDependencies) {
+                this.errorManager.toolError(IssueCode.NoTargetGenerators);
+
+                return false;
+            }
+
+            this.setUpGenerators();
+            this.processGrammarsOnCommandLine();
+        } catch (e) {
+            const error = e instanceof Error ? e : new Error(String(e));
+            this.logInfo({ component: "tool", msg: error.stack ?? error.message });
+            this.errorManager.toolError(IssueCode.InternalError, error, error.message, "");
+
+            return false;
+        } finally {
+            if (this.toolConfiguration.log) {
+                try {
+                    const logName = this.logMgr.save();
+                    console.log("wrote " + logName);
+                } catch (ioe) {
+                    this.errorManager.toolError(IssueCode.InternalError, ioe as Error);
                 }
             }
         }
 
-        return null;
+        return this.errorManager.errors === 0;
     }
-
-    public processGrammarsOnCommandLine(): void {
-        const sortedGrammars = this.sortGrammarByTokenVocab(this.grammarFiles);
-
-        for (const t of sortedGrammars) {
-            const g = this.createGrammar(t);
-            g.fileName = t.fileName;
-            if (this.toolParameters.generateDependencies) {
-                const dep = new BuildDependencyGenerator(this, g);
-                console.log(dep.getDependencies().render());
-            } else {
-                if (this.errorManager.errors === 0) {
-                    this.process(g, true);
-                }
-            }
-        }
-    };
 
     /**
      * To process a grammar, we load all of its imported grammars into subordinate grammar objects. Then we merge the
      * imported rules into the root grammar. If a root grammar is a combined grammar, we have to extract the implicit
      * lexer. Once all this is done, we process the lexer first, if present, and then the parser grammar
      *
+     * Processing changes the grammar (e.g. left-recursive rules are rewritten with code of the target generator), so
+     * a grammar object can only be processed for one target generator. Without a generator the ATN is still built,
+     * which is all that interpreters and grammars with the language `None` need.
+     *
      * @param g The grammar to process.
+     * @param configuration Details about the generation process (source + target files, options, etc.).
      * @param genCode Whether to generate code or not.
+     * @param targetGenerator The generator to process the grammar for. Default: the first configured generator which
+     *                        supports the grammar's language, or the first configured generator.
      */
-    public process(g: Grammar, genCode: boolean): void {
-        g.loadImportedGrammars(new Set());
+    public process(g: Grammar, configuration: IToolConfiguration, genCode: boolean,
+        targetGenerator: ITargetGenerator | undefined = Tool.findGenerator(configuration.generators, g)): void {
+        this.toolConfiguration = configuration;
+
+        // Reset and (re)configure the error manager.
+        this.errorManager.configure(configuration.messageFormatOptions);
+        this.setUpGenerators(targetGenerator);
+
+        // Only grammars with the language None can be generated without a target generator.
+        if (genCode && !targetGenerator && !g.isCodeGenerationDisabled()) {
+            this.errorManager.toolError(IssueCode.NoTargetGenerators);
+
+            return;
+        }
+
+        g.loadImportedGrammars();
 
         const transform = new GrammarTransformPipeline(g, this);
         transform.process();
@@ -189,13 +151,13 @@ export class Tool implements ITool {
             // Alters g.ast.
             lexerAST = transform.extractImplicitLexer(g);
             if (lexerAST) {
-                lexerAST.toolParameters = this.toolParameters;
+                lexerAST.toolConfiguration = this.toolConfiguration;
                 const lexerGrammar = ClassFactory.createLexerGrammar(this, lexerAST);
                 lexerGrammar.fileName = g.fileName;
                 lexerGrammar.originalGrammar = g;
                 g.implicitLexer = lexerGrammar;
                 lexerGrammar.implicitLexerOwner = g;
-                this.processNonCombinedGrammar(lexerGrammar, genCode);
+                this.processNonCombinedGrammar(lexerGrammar, genCode, targetGenerator);
             }
         }
 
@@ -203,10 +165,19 @@ export class Tool implements ITool {
             g.importVocab(g.implicitLexer);
         }
 
-        this.processNonCombinedGrammar(g, genCode);
+        this.processNonCombinedGrammar(g, genCode, targetGenerator);
     }
 
-    public processNonCombinedGrammar(g: Grammar, genCode: boolean): void {
+    /**
+     * Processes a lexer or parser grammar: semantic checks, ATN construction, analysis and (optionally) code
+     * generation.
+     *
+     * @param g The grammar to process.
+     * @param genCode Whether to write the output files or not.
+     * @param targetGenerator The generator to process the grammar for. Without one, no target code can be generated,
+     *                        but the ATN is built and the metadata of a grammar with the language `None` is written.
+     */
+    public processNonCombinedGrammar(g: Grammar, genCode: boolean, targetGenerator?: ITargetGenerator): void {
         const ruleFail = this.checkForRuleIssues(g);
         if (ruleFail) {
             return;
@@ -216,38 +187,44 @@ export class Tool implements ITool {
 
         // Make sure grammar is semantically correct (fill in grammar object).
         const sem = new SemanticPipeline(g);
-        sem.process();
+        sem.process(targetGenerator, this.toolConfiguration.generationOptions);
 
         if (this.errorManager.errors > prevErrors) {
             return;
         }
 
-        const codeGenerator = new CodeGenerator(g);
-
-        // BUILD ATN FROM AST
+        // Build atn from AST.
         let factory: IATNFactory;
         if (g.isLexer()) {
-            factory = new LexerATNFactory(g as LexerGrammar, codeGenerator);
+            factory = new LexerATNFactory(g as LexerGrammar, targetGenerator);
         } else {
             factory = new ParserATNFactory(g);
         }
 
         g.atn = factory.createATN();
-        if (this.toolParameters.atn) {
-            this.exportATNDotFiles(g);
+
+        if (genCode && !targetGenerator && !g.isCodeGenerationDisabled()) {
+            this.errorManager.toolError(IssueCode.NoTargetGenerators);
+
+            return;
         }
 
-        if (genCode && g.tool.getNumErrors() === 0) {
-            const interpFile = Tool.generateInterpreterData(g);
-            try {
-                const fileName = this.getOutputFile(g, g.name + ".interp");
-                writeFileSync(fileName, interpFile);
-            } catch (ioe) {
-                this.errorManager.toolError(IssueCode.CannotWriteFile, ioe);
-            }
+        let codeGenerator;
+        if (genCode) {
+            codeGenerator = new CodeGenerator(g, targetGenerator, this.toolConfiguration.generationOptions);
         }
 
-        // PERFORM GRAMMAR ANALYSIS ON ATN: BUILD DECISION DFAs
+        if (codeGenerator && this.toolConfiguration.generationOptions.atn) {
+            codeGenerator.generateATNDotFiles(g);
+        }
+
+        if (genCode && g.tool.getNumErrors() === 0
+            && (this.toolConfiguration.generationOptions.generateInterpreterData
+                || g.isCodeGenerationDisabled())) {
+            codeGenerator?.generateInterpreterData(g);
+        }
+
+        // Perform grammar analysis on ATN: build decision DFAs.
         const anal = new AnalysisPipeline(g);
         anal.process();
 
@@ -255,11 +232,10 @@ export class Tool implements ITool {
             return;
         }
 
-        // GENERATE CODE
-        if (genCode) {
-            const gen = new CodeGenPipeline(g, codeGenerator, this.toolParameters.generateListener,
-                this.toolParameters.generateVisitor);
-            gen.process(this.toolParameters);
+        // Generate code.
+        if (genCode && codeGenerator) {
+            const gen = new CodeGenPipeline(g, codeGenerator, this.toolConfiguration.generationOptions);
+            gen.process();
         }
     }
 
@@ -306,15 +282,41 @@ export class Tool implements ITool {
     public sortGrammarByTokenVocab(fileNames: string[]): GrammarRootAST[] {
         const g = new Graph();
         const roots = new Array<GrammarRootAST>();
+
+        // Grammars with the same name would overwrite each other's generated files, so a name must be unique.
+        const grammarFiles = new Map<string, string>();
         for (const fileName of fileNames) {
-            const root = this.parseGrammar(fileName);
+            let root: GrammarRootAST | undefined;
+            try {
+                root = this.parseGrammar(fileName);
+            } catch {
+                // Already reported by parseGrammar.
+                continue;
+            }
+
             if (!root) {
                 continue;
             }
 
-            roots.push(root);
             root.fileName = fileName;
             const grammarName = root.getGrammarName()!;
+            const otherFile = grammarFiles.get(grammarName);
+            if (otherFile !== undefined &&
+                this.getCanonicalPath(otherFile) === this.getCanonicalPath(fileName)) {
+                // The same file is listed twice.
+                continue;
+            }
+
+            if (otherFile !== undefined) {
+                const nameNode = root.children[0] as GrammarAST;
+                this.errorManager.grammarError(IssueCode.DuplicateGrammarName, fileName, nameNode.token ?? null,
+                    grammarName, otherFile);
+
+                continue;
+            }
+
+            grammarFiles.set(grammarName, fileName);
+            roots.push(root);
 
             const tokenVocabNode = Tool.findOptionValueAST(root, "tokenVocab");
 
@@ -385,14 +387,13 @@ export class Tool implements ITool {
 
     public parseGrammar(fileName: string): GrammarRootAST | undefined {
         try {
-            const encoding = this.toolParameters.encoding ?? "utf-8";
-            const content = readFileSync(fileName, { encoding: encoding as BufferEncoding });
-            const input = CharStream.fromString(content);
+            const content = fileSystem.readFileSync(fileName, { encoding: "utf-8" });
+            const input = CharStream.fromString(content as string);
             input.name = basename(fileName);
 
             return this.parse(input);
         } catch (ioe) {
-            this.errorManager.toolError(IssueCode.CannotOpenFile, ioe, fileName);
+            this.errorManager.toolError(IssueCode.CannotOpenFile, ioe as Error, fileName);
             throw ioe;
         }
     }
@@ -415,37 +416,98 @@ export class Tool implements ITool {
     }
 
     /**
-     * Try current dir then dir of g then lib dir.
+     * Finds and loads a grammar imported by name or by path.
      *
-     * @param g The grammar to import.
-     * @param nameNode The node associated with the imported grammar name.
+     * @param g The importing grammar.
+     * @param importNode The node of the import: the grammar name or the string literal with the path.
      *
-     * @returns The imported grammar or null if not found.
+     * @returns The imported grammar or null if it could not be found or loaded.
      */
-    public loadImportedGrammar(g: Grammar, nameNode: GrammarAST): Grammar | null {
-        const name = nameNode.getText();
-        let imported = this.importedGrammars.get(name);
+    public loadImportedGrammar(g: Grammar, importNode: GrammarAST): Grammar | null {
+        const fileName = this.findImportedGrammarFile(g, importNode);
+
+        return fileName ? this.loadImportedGrammarFile(g, importNode, fileName) : null;
+    }
+
+    /**
+     * Determines the file of an imported grammar and reports an error if there is none.
+     *
+     * A name (`import A;`) is searched for in the current directory, the directory of the importing grammar and the
+     * lib directory, with all grammar file extensions. A string literal (`import '../shared/A.g4';`) is the path of
+     * the file, relative to the importing grammar (or absolute). It is not searched for.
+     *
+     * @param g The importing grammar.
+     * @param importNode The node of the import: the grammar name or the string literal with the path.
+     *
+     * @returns The canonical path of the grammar file (see {@link getCanonicalPath}), or undefined if it doesn't exist.
+     */
+    public findImportedGrammarFile(g: Grammar, importNode: GrammarAST): string | undefined {
+        if (importNode.getType() === ANTLRv4Parser.STRING_LITERAL) {
+            const path = CharSupport.getStringFromGrammarStringLiteral(importNode.getText(), g, importNode.token);
+            if (path === null) {
+                return undefined; // Invalid escape sequences were already reported.
+            }
+
+            const fileName = path === "" ? "" : resolvePath(dirname(g.fileName), path);
+            if (fileName === "" || !fileSystem.existsSync(fileName)) {
+                this.errorManager.grammarError(IssueCode.CannotFindImportedGrammar, g.fileName, importNode.token!,
+                    path === "" ? importNode.getText() : fileName);
+
+                return undefined;
+            }
+
+            return this.getCanonicalPath(fileName);
+        }
+
+        const name = importNode.getText();
+        for (const extension of Constants.AllGrammarExtensions) {
+            const candidate = this.getImportedGrammarFile(g, name + extension);
+            if (candidate) {
+                return this.getCanonicalPath(candidate);
+            }
+        }
+
+        this.errorManager.grammarError(IssueCode.CannotFindImportedGrammar, g.fileName, importNode.token!, name);
+
+        return undefined;
+    }
+
+    /**
+     * Determines the path that identifies a file: the same file always gets the same path, whether it was found by
+     * name (possibly relative to the current directory), by a relative or by an absolute path, or through a symbolic
+     * link. Grammar files are cached and checked for import cycles by this path.
+     *
+     * @param fileName The path of a file.
+     *
+     * @returns The absolute path of the file without symbolic links, or the normalized path if the file doesn't exist.
+     */
+    public getCanonicalPath(fileName: string): string {
+        try {
+            return fileSystem.realpathSync(fileName, { encoding: "utf8" }) as string;
+        } catch {
+            return resolvePath(".", fileName);
+        }
+    }
+
+    /**
+     * Loads an imported grammar file. Grammars are cached by their path, so a file that is imported more than once
+     * (also by name and by path) is loaded only once, and two files that declare the same grammar name don't replace
+     * each other.
+     *
+     * @param g The importing grammar.
+     * @param importNode The node of the import.
+     * @param fileName The canonical path of the grammar file, as returned by {@link findImportedGrammarFile}.
+     *
+     * @returns The imported grammar or null if it could not be parsed.
+     */
+    public loadImportedGrammarFile(g: Grammar, importNode: GrammarAST, fileName: string): Grammar | null {
+        let imported = this.importedGrammars.get(fileName);
         if (!imported) {
-            g.tool.logInfo({ component: "grammar", msg: `load ${name} from ${g.fileName}` });
+            g.tool.logInfo({ component: "grammar", msg: `load ${fileName} from ${g.fileName}` });
 
-            let importedFile;
-            for (const extension of Constants.AllGrammarExtensions) {
-                importedFile = this.getImportedGrammarFile(g, name + extension);
-                if (importedFile) {
-                    break;
-                }
-            }
-
-            if (!importedFile) {
-                this.errorManager.grammarError(IssueCode.CannotFindImportedGrammar, g.fileName, nameNode.token!, name);
-
-                return null;
-            }
-
-            const grammarEncoding = this.toolParameters.encoding as BufferEncoding;
-            const content = readFileSync(importedFile, { encoding: grammarEncoding });
-            const input = CharStream.fromString(content);
-            input.name = basename(importedFile);
+            const content = fileSystem.readFileSync(fileName, { encoding: "utf-8" });
+            const input = CharStream.fromString(content as string);
+            input.name = basename(fileName);
 
             const result = this.parse(input);
             if (!result) {
@@ -453,8 +515,8 @@ export class Tool implements ITool {
             }
 
             imported = this.createGrammar(result);
-            imported.fileName = importedFile;
-            this.importedGrammars.set(result.getGrammarName()!, imported);
+            imported.fileName = fileName;
+            this.importedGrammars.set(fileName, imported);
         }
 
         return imported;
@@ -475,70 +537,24 @@ export class Tool implements ITool {
         }
 
         const result = ParseTreeToASTConverter.convertGrammarSpecToAST(grammarSpec, tokens);
-        result.toolParameters = this.toolParameters;
+        result.toolConfiguration = this.toolConfiguration;
 
         return result;
     }
 
-    public exportATNDotFiles(g: Grammar): void {
-        const dotGenerator = new DOTGenerator(g);
-        const grammars = new Array<Grammar>();
-        grammars.push(g);
-        const imported = g.getAllImportedGrammars();
-        grammars.push(...imported);
-
-        for (const ig of grammars) {
-            for (const r of ig.rules.values()) {
-                try {
-                    const dot = dotGenerator.getDOTFromState(g.atn!.ruleToStartState[r.index]!, g.isLexer());
-                    this.writeDOTFile(g, r, dot);
-                } catch (ioe) {
-                    this.errorManager.toolError(IssueCode.CannotWriteFile, ioe);
-                    throw ioe;
-                }
-            }
-        }
-    }
-
-    /**
-     * This method is used by all code generators to create new output files. If the outputDir set by -o is not present
-     * it will be created. The final filename is sensitive to the output directory and the directory where the grammar
-     * file was found. If -o is /tmp and the original grammar file was foo/t.g4 then output files go in /tmp/foo.
-     *
-     * The output dir -o spec takes precedence if it's absolute. E.g., if the grammar file dir is absolute the output
-     * dir is given precedence. "-o /tmp /usr/lib/t.g4" results in "/tmp/T.java" as output (assuming t.g4 holds T.java).
-     *
-     * If no -o is specified, then just write to the directory where the grammar file was found.
-     *
-     * @param g The grammar for which we are generating a file.
-     * @param fileName The name of the file to generate.
-     *
-     * @returns The full path to the output file.
-     */
-    public getOutputFile(g: Grammar, fileName: string): string {
-        const outputDir = this.getOutputDirectory(g.fileName);
-        const outputFile = join(outputDir, fileName);
-
-        if (!existsSync(outputDir)) {
-            mkdirSync(outputDir, { recursive: true });
-        }
-
-        return outputFile;
-    }
-
     public getImportedGrammarFile(g: Grammar, fileName: string): string | undefined {
         let candidate = fileName;
-        if (!existsSync(candidate)) {
+        if (!fileSystem.existsSync(candidate)) {
             // Check the parent dir of input directory..
             const parentDir = dirname(g.fileName);
-            candidate = join(parentDir, fileName);
+            candidate = parentDir + "/" + fileName;
 
             // Try in lib dir.
-            if (!existsSync(candidate)) {
-                const libDirectory = this.toolParameters.lib;
+            if (!fileSystem.existsSync(candidate)) {
+                const libDirectory = this.toolConfiguration.lib;
                 if (libDirectory) {
-                    candidate = join(libDirectory, fileName);
-                    if (!existsSync(candidate)) {
+                    candidate = libDirectory + "/" + fileName;
+                    if (!fileSystem.existsSync(candidate)) {
                         return undefined;
                     }
 
@@ -548,32 +564,6 @@ export class Tool implements ITool {
         }
 
         return candidate;
-    }
-
-    /**
-     * @returns the location where ANTLR will generate output files for a given file. This is a base directory and
-     * output files will be relative to here in some cases such as when -o option is used and input files are
-     * given relative to the input directory.
-     *
-     * @param fileNameWithPath path to input source.
-     */
-    public getOutputDirectory(fileNameWithPath: string): string {
-        const dirName = dirname(fileNameWithPath);
-        if (this.toolParameters.exactOutputDir && this.toolParameters.outputDirectory) {
-            if (this.toolParameters.outputDirectory) {
-                return this.toolParameters.outputDirectory;
-            }
-        }
-
-        if (this.toolParameters.outputDirectory) {
-            if (isAbsolute(this.toolParameters.outputDirectory)) {
-                return this.toolParameters.outputDirectory;
-            }
-
-            return join(dirName, this.toolParameters.outputDirectory);
-        }
-
-        return dirName;
     }
 
     public logInfo(info: { component?: string, msg: string; }): void {
@@ -592,10 +582,134 @@ export class Tool implements ITool {
         throw new Error("ANTLR panic");
     }
 
-    protected writeDOTFile(g: Grammar, rulOrName: Rule | string, dot: string): void {
-        const name = rulOrName instanceof Rule ? rulOrName.g.name + "." + rulOrName.name : rulOrName;
-        const fileName = this.getOutputFile(g, name + ".dot");
-        writeFileSync(fileName, dot);
+    /**
+     * Manually get option node from tree.
+     *
+     * @param root The root of the grammar tree.
+     * @param option The name of the option to find.
+     *
+     * @returns The option node or null if not found.
+     */
+    private static findOptionValueAST(root: GrammarRootAST, option: string): GrammarAST | null {
+        const options = root.getFirstChildWithType(ANTLRv4Parser.OPTIONS) as GrammarAST | null;
+        if (options !== null && options.children.length > 0) {
+            for (const o of options.children) {
+                const c = o as GrammarAST;
+                if (c.getType() === ANTLRv4Parser.ASSIGN && c.children[0].getText() === option) {
+                    return c.children[1] as GrammarAST;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds the generator for a grammar, if none is given explicitly.
+     *
+     * @param generators The configured target generators.
+     * @param g The grammar to generate.
+     *
+     * @returns The first generator which supports the language of the grammar, or the first generator if none does
+     *          (or the grammar has no language).
+     */
+    private static findGenerator(generators: ITargetGenerator[], g: Grammar): ITargetGenerator | undefined {
+        const language = g.getOptionString("language");
+        if (language === undefined) {
+            return generators.at(0);
+        }
+
+        return generators.find((generator) => {
+            return supportsLanguage(generator, language);
+        }) ?? generators.at(0);
+    }
+
+    private processGrammarsOnCommandLine(): void {
+        // Processing changes the grammars, so each generator gets its own copy of them. Without a generator the
+        // grammars are processed once, which only works for grammars with the language None.
+        const generators = this.toolConfiguration.generators;
+        const runs = generators.length > 0 ? generators : [undefined];
+
+        for (const [run, targetGenerator] of runs.entries()) {
+            // Errors (e.g. syntax errors) would only be reported again for the next generator.
+            if (this.errorManager.errors > 0) {
+                break;
+            }
+
+            const sortedGrammars = this.sortGrammarByTokenVocab(this.toolConfiguration.grammarFiles);
+            for (const t of sortedGrammars) {
+                if (!this.isGeneratedWith(t, targetGenerator, run === 0)) {
+                    continue;
+                }
+
+                const g = this.createGrammar(t);
+                g.fileName = t.fileName;
+
+                if (this.toolConfiguration.generationOptions.generateDependencies) {
+                    g.loadImportedGrammars();
+                    const dep = new BuildDependencyGenerator(this, g, this.toolConfiguration.generationOptions,
+                        targetGenerator!, this.toolConfiguration.lib);
+                    console.log(dep.getDependencies());
+                } else if (this.errorManager.errors === 0) {
+                    this.process(g, this.toolConfiguration, true, targetGenerator);
+                }
+            }
+        }
+    };
+
+    /**
+     * Determines whether a grammar is processed with a target generator. The `language` option of the grammar selects
+     * the generators: without the option all configured generators are used, otherwise only those which support the
+     * language. A grammar with the language `None` is processed once, because it only gets the metadata files, which
+     * are the same for all generators.
+     *
+     * @param root The grammar to check.
+     * @param targetGenerator The generator of the current run, or undefined if no generator is configured.
+     * @param firstRun True for the first generator. Errors are reported only once, in the first run.
+     *
+     * @returns True if the grammar is processed with the generator.
+     */
+    private isGeneratedWith(root: GrammarRootAST, targetGenerator: ITargetGenerator | undefined,
+        firstRun: boolean): boolean {
+        const language = root.getOptionString("language");
+
+        // Without a generator, processing reports the missing generator for all grammars that need one.
+        if (language === undefined || !targetGenerator) {
+            return true;
+        }
+
+        if (language === noTargetLanguage) {
+            return firstRun;
+        }
+
+        if (supportsLanguage(targetGenerator, language)) {
+            return true;
+        }
+
+        const generators = this.toolConfiguration.generators;
+        if (firstRun && !generators.some((generator) => { return supportsLanguage(generator, language); })) {
+            const configured = generators.map((generator) => { return generator.language; }).join(", ");
+            this.errorManager.grammarError(IssueCode.CannotCreateTargetGenerator, root.fileName,
+                root.getOptionAST("language")?.token ?? null, language, configured);
+        }
+
+        return false;
+    }
+
+    /**
+     * Initializes the configured target generators that have not been initialized yet. A generator must be set up
+     * once before its first use, because its render lookup maps are created there.
+     *
+     * @param extra A generator to initialize too, which need not be in the configuration.
+     */
+    private setUpGenerators(extra?: ITargetGenerator): void {
+        const generators = extra ? [...this.toolConfiguration.generators, extra] : this.toolConfiguration.generators;
+        for (const generator of generators) {
+            if (!initializedGenerators.has(generator)) {
+                generator.setUp();
+                initializedGenerators.add(generator);
+            }
+        }
     }
 
     static {

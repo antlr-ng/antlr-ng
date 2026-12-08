@@ -5,19 +5,15 @@
 
 import { PlusBlockStartState } from "antlr4ng";
 
-import { ModelElement } from "../../misc/ModelElement.js";
 import { BlockAST } from "../../tool/ast/BlockAST.js";
 import type { IQuantifierAST } from "../../tool/ast/IQuantifierAST.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { CodeBlockForAlt } from "./CodeBlockForAlt.js";
 import { Loop } from "./Loop.js";
-import { ThrowNoViableAlt } from "./ThrowNoViableAlt.js";
 
 export class PlusBlock extends Loop {
-    @ModelElement
-    public error: ThrowNoViableAlt;
-
-    public constructor(factory: IOutputModelFactory, plusRoot: IQuantifierAST, alts: CodeBlockForAlt[]) {
+    public constructor(factory: IOutputModelFactory, plusRoot: IQuantifierAST, alts: CodeBlockForAlt[],
+        enablePredictionGuard = true) {
         super(factory, plusRoot, alts);
 
         const blkAST = plusRoot.children[0] as BlockAST;
@@ -27,7 +23,13 @@ export class PlusBlock extends Loop {
         this.stateNumber = blkStart.loopBackState.stateNumber;
         this.blockStartStateNumber = blkStart.stateNumber;
         this.loopBackStateNumber = loop.stateNumber;
-        this.error = this.getThrowNoViableAlt(factory, plusRoot);
         this.decision = loop.decision;
+
+        // Only the loopback decision is guarded. The mandatory first iteration always runs.
+        const lookIndex = this.exitAlt === 1 ? 1 : 0;
+        if (enablePredictionGuard) {
+            this.predictionGuard = this.createPredictionGuard(lookIndex, this.exitAlt);
+        }
     }
+
 }

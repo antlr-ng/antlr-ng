@@ -9,12 +9,12 @@
 
 import { CharStream, CommonToken, CommonTokenStream } from "antlr4ng";
 
+import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
 import { Constants } from "../Constants.js";
-import { Tool } from "../Tool.js";
-import type { ToolLanguage } from "../codegen/CodeGenerator.js";
+import type { Tool } from "../Tool.js";
+import type { ToolLanguage } from "../codegen/TargetLanguage.js";
 import { ANTLRv4Lexer } from "../generated/ANTLRv4Lexer.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
-import { OrderedHashMap } from "../misc/OrderedHashMap.js";
 import { DictType } from "../misc/types.js";
 import { ScopeParser } from "../parse/ScopeParser.js";
 import { ToolANTLRParser } from "../parse/ToolANTLRParser.js";
@@ -22,38 +22,33 @@ import { BasicSemanticChecks } from "../semantics/BasicSemanticChecks.js";
 import { RuleCollector } from "../semantics/RuleCollector.js";
 import { ParseTreeToASTConverter } from "../support/ParseTreeToASTConverter.js";
 import { isTokenName } from "../support/helpers.js";
-import { Grammar } from "../tool/Grammar.js";
+import type { Grammar } from "../tool/Grammar.js";
 import { GrammarTransformPipeline } from "../tool/GrammarTransformPipeline.js";
 import { IssueCode } from "../tool/Issues.js";
 import { LabelElementPair } from "../tool/LabelElementPair.js";
-import { LeftRecursiveRule } from "../tool/LeftRecursiveRule.js";
-import { Rule } from "../tool/Rule.js";
-import { ActionAST } from "../tool/ast/ActionAST.js";
-import { AltAST } from "../tool/ast/AltAST.js";
-import { BlockAST } from "../tool/ast/BlockAST.js";
+import type { LeftRecursiveRule } from "../tool/LeftRecursiveRule.js";
+import type { Rule } from "../tool/Rule.js";
+import type { ActionAST } from "../tool/ast/ActionAST.js";
+import type { AltAST } from "../tool/ast/AltAST.js";
+import type { BlockAST } from "../tool/ast/BlockAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
-import { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
-import { GrammarRootAST } from "../tool/ast/GrammarRootAST.js";
-import { RuleAST } from "../tool/ast/RuleAST.js";
-import { ILeftRecursiveRuleAltInfo } from "./ILeftRecursiveRuleAltInfo.js";
+import type { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
+import type { GrammarRootAST } from "../tool/ast/GrammarRootAST.js";
+import type { RuleAST } from "../tool/ast/RuleAST.js";
+import type { ILeftRecursiveRuleAltInfo } from "./ILeftRecursiveRuleAltInfo.js";
 import { LeftRecursiveRuleAnalyzer } from "./LeftRecursiveRuleAnalyzer.js";
 
 /**
  * Remove left-recursive rule refs, add precedence args to recursive rule refs.
- *  Rewrite rule so we can create ATN.
+ * Rewrite rule so we can create ATN.
  *
- *  MODIFIES grammar AST in place.
+ * Modifies grammar AST in place.
  */
 export class LeftRecursiveRuleTransformer {
-    public ast: GrammarRootAST;
-    public rules: Rule[];
-    public g: Grammar;
-    public tool: Tool;
+    private tool: Tool;
 
-    public constructor(ast: GrammarRootAST, rules: Rule[], g: Grammar) {
-        this.ast = ast;
-        this.rules = rules;
-        this.g = g;
+    public constructor(private ast: GrammarRootAST, private rules: Rule[], private g: Grammar,
+        private targetGenerator?: ITargetGenerator) {
         this.tool = g.tool;
     }
 
@@ -102,7 +97,8 @@ export class LeftRecursiveRuleTransformer {
         language: ToolLanguage): boolean {
         const prevRuleAST = r.ast;
         const ruleName = prevRuleAST.children[0].getText();
-        const leftRecursiveRuleWalker = new LeftRecursiveRuleAnalyzer(prevRuleAST, this.tool, ruleName, language);
+        const leftRecursiveRuleWalker = new LeftRecursiveRuleAnalyzer(prevRuleAST, this.tool, ruleName, language,
+            this.targetGenerator);
 
         let isLeftRec: boolean;
         try {
@@ -120,8 +116,8 @@ export class LeftRecursiveRuleTransformer {
         const newRuleText = leftRecursiveRuleWalker.getArtificialOpPrecRule();
 
         // Now parse within the context of the grammar that originally created the AST we are transforming.
-        // This could be an imported grammar so we cannot just reference `this.g` because the role might come from
-        // the imported grammar and not the root grammar (this.g)
+        // This could be an imported grammar so we cannot just reference `this.g` because the rule might come from
+        // the imported grammar and not the root grammar (this.g).
         const t = this.parseArtificialRule(prevRuleAST.g, newRuleText);
         if (t === undefined) {
             return false;
@@ -157,7 +153,7 @@ export class LeftRecursiveRuleTransformer {
                 (r.ast.children[0] as GrammarAST).token!, r.name);
         }
 
-        r.recOpAlts = new OrderedHashMap<number, ILeftRecursiveRuleAltInfo>();
+        r.recOpAlts = new Map<number, ILeftRecursiveRuleAltInfo>();
         leftRecursiveRuleWalker.binaryAlts.forEach((value, key) => {
             r.recOpAlts.set(key, value);
         });
@@ -218,7 +214,7 @@ export class LeftRecursiveRuleTransformer {
 
             return ruleAST;
         } catch (e) {
-            this.g.tool.errorManager.toolError(IssueCode.InternalError, e, ruleStart,
+            this.g.tool.errorManager.toolError(IssueCode.InternalError, e as Error, ruleStart,
                 "error parsing rule created during left-recursion detection: " + ruleText);
         }
 
@@ -238,8 +234,9 @@ export class LeftRecursiveRuleTransformer {
             altInfo.originalAltAST!.leftRecursiveAltInfo = altInfo;
         }
 
-        for (let i = 0; i < r.recOpAlts.size; i++) {
-            const altInfo = r.recOpAlts.getElement(i)!;
+        const altInfos = Array.from(r.recOpAlts.values());
+        for (let i = 0; i < altInfos.length; i++) {
+            const altInfo = altInfos[i];
             altInfo.altAST = opsBlk.children[i] as AltAST;
             altInfo.altAST.leftRecursiveAltInfo = altInfo;
             altInfo.originalAltAST!.leftRecursiveAltInfo = altInfo;

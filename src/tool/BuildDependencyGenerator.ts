@@ -3,238 +3,314 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { fileURLToPath } from "node:url";
-
-import type { IST } from "stringtemplate4ts";
-import { STGroupFile, type STGroup } from "stringtemplate4ts";
-
+import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
+import type { IGenerationOptions } from "../config/config.js";
 import { Constants } from "../Constants.js";
 import { Tool } from "../Tool.js";
 import { CodeGenerator } from "../codegen/CodeGenerator.js";
+import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { GrammarType } from "../support/GrammarType.js";
+import { isTokenName } from "../support/helpers.js";
+import { fileSystem } from "../tool-parameters.js";
+import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
+import type { GrammarAST } from "./ast/GrammarAST.js";
 import { Grammar } from "./Grammar.js";
 
 /**
- * Given a grammar file, show the dependencies on .tokens etc... Using ST, emit a simple "make compatible" list of
- * dependencies. For example, combined grammar T.g (no token import) generates:
+ * Given a grammar file, lists the files it depends on and the files antlr-ng generates for it, in a simple make
+ * compatible format. For example, combined grammar T.g4 (no token import) with the TypeScript target generates:
  *
- *  	TParser.java : T.g
- *  	T.tokens : T.g
- *  	TLexer.java : T.g
+ *    TParser.ts : T.g4
+ *    T.tokens : T.g4
+ *    TLexer.ts : T.g4
+ *    TLexer.tokens : T.g4
  *
- * If we are using the listener pattern (-listener on the command line) then we add:
+ * The listener, visitor, base listener and base visitor files, declaration files (e.g. C++ headers) and interpreter
+ * data files are added when the generation options ask for them, just like the code generation does.
  *
- *    TListener.java : T.g
- *    TBaseListener.java : T.g
+ * If the grammar uses option tokenVocab=A or imports other grammars, the first line lists them. The vocabulary file is
+ * used from the lib directory if it is there. Otherwise it is in the output directory: generated there (in this build
+ * or before), or copied there by the tool from the grammar's folder. The copy gets its own line:
  *
- * If we are using the visitor pattern (-visitor on the command line) then we add:
+ *    T.g4: libDir/A.tokens
  *
- *    TVisitor.java : T.g
- *    TBaseVisitor.java : T.g
+ *    T.g4: output-dir/A.tokens
+ *    output-dir/A.tokens : grammar-dir/A.tokens
  *
- * If "-lib libDir" is used on command-line with -depend and option tokenVocab=A in grammar, then include the path
- * like this:
+ * Generated files are in the output directory:
  *
- *    T.g: libDir/A.tokens
+ *    output-dir/TParser.ts : T.g4
  *
- * Pay attention to -o as well:
- *
- *    output-dir/TParser.java : T.g
- *
- * So this output shows what the grammar depends on *and* what it generates.
- *
- * Operate on one grammar file at a time.  If given a list of .g on the command-line with -depend, just emit the
- * dependencies. The grammars may depend on each other, but the order doesn't matter.  Build tools, reading in this
- * output, will know how to organize it.
- *
- * This code was obvious until I removed redundant "./" on front of files and had to escape spaces in filenames :(
- *
- * I literally copied from v3 so might be slightly inconsistent with the v4 code base.
+ * Operate on one grammar file at a time. The grammars may depend on each other, but the order doesn't matter. Build
+ * tools, reading in this output, will know how to organize it.
  */
 export class BuildDependencyGenerator {
-    protected tool: Tool;
-    protected g: Grammar;
     protected generator: CodeGenerator;
-    protected templates?: STGroup;
 
-    public constructor(tool: Tool, g: Grammar, private libDirectory?: string, private generateListeners?: boolean,
-        private generateVisitors?: boolean) {
-        this.tool = tool;
-        this.g = g;
-        this.generator = new CodeGenerator(g);
+    public constructor(private tool: Tool, private g: Grammar, private options: IGenerationOptions,
+        targetGenerator: ITargetGenerator,
+        private libDir?: string) {
+        this.generator = new CodeGenerator(g, targetGenerator, options);
     }
 
     /**
-     * @returns a list of URL objects that name files ANTLR will emit from T.g.
+     * @returns the names of the files antlr-ng writes for the grammar, as the code generation pipeline writes them.
      */
-    public getGeneratedFileList(): URL[] {
-        const files = new Array<URL>();
+    public getGeneratedFileList(): string[] {
+        const files: string[] = [];
+        const targetGenerator = this.generator.targetGenerator;
 
-        // Add generated recognizer, e.g., TParser.java.
-        if (this.generator.target.needsHeader()) {
-            files.push(this.getOutputFile(this.generator.getRecognizerFileName(true)));
+        // Declaration files are only separate files for targets which use them (e.g. C++ header files).
+        const declarations = this.options.generateDeclarationFile && targetGenerator.needsDeclarationFile === true;
+        const addCodeFile = (getFileName: (declaration: boolean) => string): void => {
+            if (declarations) {
+                files.push(this.getOutputFile(getFileName(true)));
+            }
+            files.push(this.getOutputFile(getFileName(false)));
+        };
+
+        // A combined grammar generates the files of its implicit lexer too, e.g. TLexer.ts and TLexer.tokens.
+        const recognizers = [{ name: this.g.getRecognizerName(), isLexer: this.g.isLexer() }];
+        if (this.g.isCombined() && this.hasImplicitLexer()) {
+            recognizers.push({
+                name: this.g.name + Grammar.getGrammarTypeToFileNameSuffix(GrammarType.Lexer),
+                isLexer: true,
+            });
         }
 
-        files.push(this.getOutputFile(this.generator.getRecognizerFileName(false)));
+        for (const recognizer of recognizers) {
+            // The vocabulary file is named after the grammar, e.g. T.tokens for the parser of T.g4.
+            const baseName = recognizer.name === this.g.getRecognizerName() ? this.g.name : recognizer.name;
 
-        // Add output vocab file, e.g. T.tokens. This is always generated to the base output directory, which will
-        // be just `.` if there is no -o option.
-        files.push(this.getOutputFile(this.generator.getVocabFileName()!));
+            if (!this.g.isCodeGenerationDisabled()) {
+                addCodeFile((declaration) => {
+                    return targetGenerator.getRecognizerFileName(declaration, recognizer.name, recognizer.isLexer);
+                });
+            }
 
-        // Are we generating a .h file?
-        let headerExtST = null;
-        const extST = this.generator.templates.getInstanceOf("codeFileExtension");
-        if (this.generator.templates.isDefined("headerFile")) {
-            headerExtST = this.generator.templates.getInstanceOf("headerFileExtension");
-            const suffix = Grammar.getGrammarTypeToFileNameSuffix(this.g.type);
-            const fileName = `${this.g.name}${suffix}${headerExtST?.render()}`;
-            files.push(this.getOutputFile(fileName));
-        }
+            files.push(this.getOutputFile(baseName + Constants.VocabFileExtension));
 
-        if (this.g.isCombined()) {
-            // Add autogenerated lexer, e.g., TLexer.java TLexer.h TLexer.tokens.
-            const suffix = Grammar.getGrammarTypeToFileNameSuffix(GrammarType.Lexer);
-            const lexer = `${this.g.name}${suffix}${extST?.render()}`;
-            files.push(this.getOutputFile(lexer));
-
-            const lexerTokens = this.g.name + suffix + Constants.VocabFileExtension;
-            files.push(this.getOutputFile(lexerTokens));
-
-            // TLexer.h
-            if (headerExtST !== null) {
-                const header = this.g.name + suffix + headerExtST.render();
-                files.push(this.getOutputFile(header));
+            if (this.options.generateInterpreterData || this.g.isCodeGenerationDisabled()) {
+                files.push(this.getOutputFile(baseName + ".interp"));
             }
         }
 
-        if (this.generateListeners ?? true) {
-            // Add generated listener, e.g., TListener.java.
-            if (this.generator.target.needsHeader()) {
-                files.push(this.getOutputFile(this.generator.getListenerFileName(true)));
-            }
-            files.push(this.getOutputFile(this.generator.getListenerFileName(false)));
+        // Only parsers have listeners and visitors.
+        if (!this.g.isLexer() && !this.g.isCodeGenerationDisabled()) {
+            if (this.options.generateListener) {
+                addCodeFile((declaration) => {
+                    return this.generator.getListenerFileName(declaration);
+                });
 
-            // Add generated base listener; e.g., TBaseListener.java.
-            if (this.generator.target.needsHeader()) {
-                files.push(this.getOutputFile(this.generator.getBaseListenerFileName(true)));
+                if (this.options.generateBaseListener && targetGenerator.wantsBaseListener) {
+                    addCodeFile((declaration) => {
+                        return this.generator.getBaseListenerFileName(declaration);
+                    });
+                }
             }
-            files.push(this.getOutputFile(this.generator.getBaseListenerFileName(false)));
-        }
 
-        if (this.generateVisitors) {
-            // Add generated visitor, e.g. TVisitor.java.
-            if (this.generator.target.needsHeader()) {
-                files.push(this.getOutputFile(this.generator.getVisitorFileName(true)));
+            if (this.options.generateVisitor) {
+                addCodeFile((declaration) => {
+                    return this.generator.getVisitorFileName(declaration);
+                });
+
+                if (this.options.generateBaseVisitor && targetGenerator.wantsBaseVisitor) {
+                    addCodeFile((declaration) => {
+                        return this.generator.getBaseVisitorFileName(declaration);
+                    });
+                }
             }
-            files.push(this.getOutputFile(this.generator.getVisitorFileName(false)));
-
-            // Add generated base visitor, e.g. TBaseVisitor.java.
-            if (this.generator.target.needsHeader()) {
-                files.push(this.getOutputFile(this.generator.getBaseVisitorFileName(true)));
-            }
-            files.push(this.getOutputFile(this.generator.getBaseVisitorFileName(false)));
-        }
-
-        // Handle generated files for imported grammars.
-        const imports = this.g.getAllImportedGrammars();
-        for (const g of imports) {
-            files.push(this.getOutputFile(g.fileName));
         }
 
         return files;
     }
 
-    public getOutputFile(fileName: string): URL {
-        let outputDir = this.tool.getOutputDirectory(this.g.fileName);
-        if (outputDir === ".") {
-            // Pay attention to -o then.
-            outputDir = this.tool.getOutputDirectory(fileName);
-        }
-
-        if (outputDir === ".") {
-            return new URL(fileName);
-        }
-
-        return new URL(fileName, outputDir);
+    /**
+     * @param fileName The name of a generated file.
+     *
+     * @returns The path of the file in the output directory, with spaces escaped for make.
+     */
+    public getOutputFile(fileName: string): string {
+        return this.groomQualifiedFileName(this.generator.getOutputDirectory(this.g.fileName), fileName);
     }
 
     /**
-     * @returns a list of urls that name files ANTLR will read to process T.g. This can be .tokens files if the
+     * @returns a list of urls that name files antlr-ng will read to process T.g. This can be .tokens files if the
      * grammar uses the tokenVocab option as well as any imported grammar files.
      */
-    public getDependenciesFileList(): URL[] {
+    public getDependenciesFileList(): string[] {
         // Find all the things other than imported grammars.
         const files = this.getNonImportDependenciesFileList();
 
-        // Handle imported grammars.
-        const imports = this.g.getAllImportedGrammars();
-        const libDirectory = this.libDirectory ?? ".";
-        for (const g of imports) {
-            const fileName = this.groomQualifiedFileName(libDirectory, g.fileName);
-            files.push(new URL(fileName));
+        // Handle imported grammars. Their file name is the path they were loaded from (see
+        // `Tool.findImportedGrammarFile`), so the lib directory must not be added again.
+        for (const g of this.g.getAllImportedGrammars()) {
+            files.push(BuildDependencyGenerator.escapeSpaces(g.fileName));
         }
 
         return files;
     }
 
     /**
-     * Return a list of File objects that name files ANTLR will read to process T.g; This can only be .tokens files
+     * Return a list of File objects that name files antlr-ng will read to process T.g; This can only be .tokens files
      * and only if they use the tokenVocab option.
      *
      * @returns List of dependencies other than imported grammars
      */
-    public getNonImportDependenciesFileList(): URL[] {
-        const files = new Array<URL>();
+    public getNonImportDependenciesFileList(): string[] {
+        const files: string[] = [];
 
         // Handle token vocabulary loads.
         const tokenVocab = this.g.getOptionString("tokenVocab");
         if (tokenVocab !== undefined) {
-            const fileName = tokenVocab + Constants.VocabFileExtension;
-            let vocabFile: URL;
-            const libDirectory = this.libDirectory ?? ".";
-            if (libDirectory === ".") {
-                vocabFile = new URL(fileName);
-            } else {
-                vocabFile = new URL(fileName, libDirectory);
-            }
-            files.push(vocabFile);
+            files.push(this.getVocabFile(tokenVocab));
         }
 
         return files;
     }
 
-    public getDependencies(): IST {
-        this.loadDependencyTemplates();
-        const dependenciesST = this.templates!.getInstanceOf("dependencies")!;
-        dependenciesST.add("in", this.getDependenciesFileList());
-        dependenciesST.add("out", this.getGeneratedFileList());
-        dependenciesST.add("grammarFileName", this.g.fileName);
+    public getDependencies(): string {
+        const inputFiles = this.getDependenciesFileList();
+        const result: string[] = [];
 
-        return dependenciesST;
-    }
+        // Make separates targets and prerequisites with spaces, so spaces in the grammar's path are escaped too.
+        const grammarFile = BuildDependencyGenerator.escapeSpaces(this.g.fileName);
 
-    public loadDependencyTemplates(): void {
-        if (this.templates) {
-            return;
+        // Make syntax: the grammar depends on these files.
+        if (inputFiles.length > 0) {
+            result.push(`${grammarFile}: ${inputFiles.join(" ")}`);
         }
 
-        const templatePath = fileURLToPath(new URL("../../templates/depend.stg", import.meta.url));
-        this.templates = new STGroupFile(templatePath, "utf-8");
+        // A vocabulary which is only in the grammar's folder is copied to the output directory.
+        const copiedVocab = this.getCopiedVocabFile();
+        if (copiedVocab) {
+            result.push(`${inputFiles[0]} : ${copiedVocab}`);
+        }
+
+        const outputFiles = this.getGeneratedFileList();
+        outputFiles.forEach((file) => {
+            result.push(`${file} : ${grammarFile}`);
+        });
+
+        return result.join("\n");
     }
 
     public getGenerator(): CodeGenerator {
         return this.generator;
     }
 
-    public groomQualifiedFileName(outputDir: string, fileName: string): string {
-        if (outputDir === ".") {
-            return fileName;
-        } else if (outputDir.includes(" ")) { // Has spaces?
-            const escSpaces = outputDir.replaceAll(" ", "\\ ");
+    /**
+     * Escapes spaces in a file name for make, which separates targets and prerequisites with spaces.
+     *
+     * @param fileName The file name to escape.
+     *
+     * @returns The file name with each space preceded by a backslash.
+     */
+    private static escapeSpaces(fileName: string): string {
+        return fileName.replaceAll(" ", "\\ ");
+    }
 
-            return escSpaces + "/" + fileName;
-        } else {
-            return outputDir + "/" + fileName;
+    /**
+     * Determines the token vocabulary file, like `TokenVocabParser.getImportedVocabFile` does. A vocabulary in the lib
+     * directory (or the current directory without one) is used from there. Otherwise the tool uses the one in the
+     * output directory: it was generated there in this build or before, or the tool copies it there from the
+     * grammar's folder.
+     *
+     * @param vocabName The value of the tokenVocab option.
+     *
+     * @returns The path of the vocabulary file (escaped for make).
+     */
+    private getVocabFile(vocabName: string): string {
+        if (!this.isVocabInOutputDirectory(vocabName)) {
+            return this.groomQualifiedFileName(this.libDir ?? ".", vocabName + Constants.VocabFileExtension);
         }
+
+        // The output directory has no sub folders for path-qualified vocabularies.
+        return this.getOutputFile(basename(vocabName) + Constants.VocabFileExtension);
+    }
+
+    /**
+     * @param vocabName The value of the tokenVocab option.
+     *
+     * @returns True if the tool uses the vocabulary from the output directory, i.e. it is not in the lib directory.
+     */
+    private isVocabInOutputDirectory(vocabName: string): boolean {
+        const libDir = this.libDir ?? ".";
+
+        return !fileSystem.existsSync(libDir + "/" + vocabName + Constants.VocabFileExtension);
+    }
+
+    /**
+     * @returns The path of the vocabulary in the grammar's folder (escaped for make), if the vocabulary in the output
+     * directory can be a copy of it, otherwise undefined.
+     */
+    private getCopiedVocabFile(): string | undefined {
+        const vocabName = this.g.getOptionString("tokenVocab");
+        const grammarDir = dirname(this.g.fileName);
+        if (vocabName === undefined || !grammarDir) {
+            return undefined;
+        }
+
+        const fileName = vocabName + Constants.VocabFileExtension;
+        if (!this.isVocabInOutputDirectory(vocabName)
+            || this.generator.getOutputDirectory(this.g.fileName) === grammarDir
+            || !fileSystem.existsSync(grammarDir + "/" + fileName)) {
+            return undefined;
+        }
+
+        return this.groomQualifiedFileName(grammarDir, fileName);
+    }
+
+    /**
+     * Determines whether a combined grammar gets an implicit lexer, without transforming it. This is the condition
+     * of `GrammarTransformPipeline.extractImplicitLexer`: the lexer exists if there is a lexer rule or a string
+     * literal (which becomes a lexer rule) in the rules of the merged grammar.
+     *
+     * @returns True if code generation writes a lexer for the grammar.
+     */
+    private hasImplicitLexer(): boolean {
+        // Merge the rules like `GrammarTransformPipeline.integrateImportedGrammars`: a rule of an imported grammar is
+        // only used if neither the root grammar nor a grammar imported before it has a rule with the same name.
+        const rules = new Map<string, GrammarAST>();
+        for (const g of [this.g, ...this.g.getAllImportedGrammars()]) {
+            for (const rule of g.ast.getNodesWithType(ANTLRv4Parser.RULE)) {
+                const name = rule.children[0].getText();
+                if (!rules.has(name)) {
+                    rules.set(name, rule);
+                }
+            }
+        }
+
+        if ([...rules.keys()].some((name) => { return isTokenName(name); })) {
+            return true;
+        }
+
+        // All remaining rules are parser rules. Look for string literals in them.
+        const collector = new class extends GrammarTreeVisitor {
+            public hasLiterals = false;
+
+            public override stringRef(): void {
+                this.hasLiterals = true;
+            }
+        }(this.g.tool.errorManager);
+
+        for (const rule of rules.values()) {
+            collector.visit(rule, ANTLRv4Parser.RULE_ruleSpec);
+            if (collector.hasLiterals) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private groomQualifiedFileName(outputDir: string, fileName: string): string {
+        outputDir = outputDir.replace(/(?<=.)\/+$/, "");
+        if (outputDir === ".") {
+            return BuildDependencyGenerator.escapeSpaces(fileName);
+        }
+
+        return BuildDependencyGenerator.escapeSpaces(outputDir + "/" + fileName);
     }
 }

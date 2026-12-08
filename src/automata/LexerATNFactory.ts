@@ -11,10 +11,9 @@ import {
     LexerPopModeAction, LexerPushModeAction, LexerSkipAction, LexerTypeAction, NotSetTransition, SetTransition, Token,
     TokensStartState, Transition
 } from "antlr4ng";
-import type { STGroup } from "stringtemplate4ts";
 
 import { Constants } from "../Constants.js";
-import { CodeGenerator } from "../codegen/CodeGenerator.js";
+import type { ITargetGenerator, Lines } from "../codegen/ITargetGenerator.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 import { CharSupport } from "../misc/CharSupport.js";
 import { EscapeSequenceParsing, ResultType } from "../misc/EscapeSequenceParsing.js";
@@ -27,8 +26,8 @@ import { RangeAST } from "../tool/ast/RangeAST.js";
 import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import type { CommonTree } from "../tree/CommonTree.js";
 import { ATNOptimizer } from "./ATNOptimizer.js";
-import { ICharSetParseState, Mode } from "./ICharsetParserState.js";
 import type { IStatePair } from "./IATNFactory.js";
+import { ICharSetParseState, Mode } from "./ICharsetParserState.js";
 import { ParserATNFactory } from "./ParserATNFactory.js";
 import { RangeBorderCharactersData } from "./RangeBorderCharactersData.js";
 
@@ -39,13 +38,11 @@ interface ICharactersDataCheckStatus {
 
 export class LexerATNFactory extends ParserATNFactory {
 
-    /**
-     * The code generator whose templates are consulted only as a fallback for lexer commands that are not built in.
-     * The templates are loaded lazily (see {@link codegenTemplates}) so that grammars using only built-in commands
-     * (and metadata-only runs with language = None) never touch a target template group.
-     */
-    private readonly codeGenerator: CodeGenerator;
-    private codegenTemplatesCache?: STGroup;
+    /** Lexer commands without argument. Used when there is no target generator. */
+    private static readonly commands = new Set<string>(Constants.LexerCommands);
+
+    /** Lexer commands with an argument. Used when there is no target generator. */
+    private static readonly callCommands = new Set<string>(Constants.LexerCallCommands);
 
     /** Maps from an action index to a {@link LexerAction} object. */
     private indexToActionMap = new Map<number, LexerAction>();
@@ -55,22 +52,8 @@ export class LexerATNFactory extends ParserATNFactory {
 
     private readonly ruleCommands = new Array<string>();
 
-    public constructor(g: LexerGrammar, codeGenerator?: CodeGenerator) {
+    public constructor(g: LexerGrammar, private targetGenerator?: ITargetGenerator) {
         super(g);
-
-        // Use code generation to get correct language templates for lexer commands.
-        this.codeGenerator = codeGenerator ?? new CodeGenerator(g);
-    }
-
-    /**
-     * Lazily resolved target templates, used only as a fallback for non built-in lexer commands. Loading the template
-     * group reads a target `.stg` file from disk, which is avoided entirely for the common case (built-in commands
-     * only), matching the behavior needed for language = None metadata-only generation.
-     */
-    private get codegenTemplates(): STGroup {
-        this.codegenTemplatesCache ??= this.codeGenerator.templates;
-
-        return this.codegenTemplatesCache;
     }
 
     public override createATN(): ATN {
@@ -411,6 +394,29 @@ export class LexerATNFactory extends ParserATNFactory {
         return true;
     }
 
+    /**
+     * Gets the renderer for a lexer command. Without a target generator, the code of the command is not needed (it is
+     * not part of the ATN), so a placeholder is rendered for the known commands.
+     *
+     * @param name The name of the command.
+     * @param arg The argument of the command, if it is a call command.
+     *
+     * @returns The renderer, or undefined if the command does not exist (with or without argument).
+     */
+    private getLexerCommandRenderer(name: string, arg?: string): ((arg: string) => Lines) | (() => Lines) | undefined {
+        if (this.targetGenerator) {
+            return this.targetGenerator.getLexerCommandRenderer(name, arg);
+        }
+
+        if (arg !== undefined) {
+            return LexerATNFactory.callCommands.has(name)
+                ? (value: string): Lines => { return [`${name}(${value})`]; }
+                : undefined;
+        }
+
+        return LexerATNFactory.commands.has(name) ? (): Lines => { return [`${name}()`]; } : undefined;
+    }
+
     private lexerCallCommandOrCommand(id: GrammarAST, arg?: GrammarAST): IStatePair {
         const lexerAction = this.createLexerAction(id, arg);
         if (lexerAction) {
@@ -418,31 +424,42 @@ export class LexerATNFactory extends ParserATNFactory {
         }
 
         // Fall back to standard action generation for the command.
-        const cmdST = this.codegenTemplates.getInstanceOf("Lexer" + CharSupport.capitalize(id.getText()) + "Command");
-        if (cmdST === null) {
-            this.g.tool.errorManager.grammarError(IssueCode.InvalidLexerCommand, this.g.fileName, id.token!,
-                id.getText());
-
-            return this.epsilon(id);
-        }
-
         const callCommand = arg !== undefined;
-        const containsArg = cmdST.impl?.formalArguments?.has("arg") ?? false;
-        if (callCommand !== containsArg) {
-            const errorType = callCommand
-                ? IssueCode.UnwantedLexerCommandArgument
-                : IssueCode.MissingLexerCommandArgument;
-            this.g.tool.errorManager.grammarError(errorType, this.g.fileName, id.token!, id.getText());
-
-            return this.epsilon(id);
-        }
-
         if (callCommand) {
-            cmdST.add("arg", arg.getText());
-            cmdST.add("grammar", arg.g);
-        }
+            const method = this.getLexerCommandRenderer(id.getText(), arg.getText());
+            if (!method) {
+                // Check if the command just doesn't expect parameters (i.e. is not a call command).
+                const temp = this.getLexerCommandRenderer(id.getText());
+                if (temp) {
+                    this.g.tool.errorManager.grammarError(IssueCode.UnwantedLexerCommandArgument, this.g.fileName,
+                        id.token!, id.getText());
+                } else {
+                    this.g.tool.errorManager.grammarError(IssueCode.InvalidLexerCommand, this.g.fileName, id.token!,
+                        id.getText());
+                }
 
-        return this.action(cmdST.render());
+                return this.epsilon(id);
+            }
+
+            return this.action(method(arg.getText()).join("\n"));
+        } else {
+            const method = this.getLexerCommandRenderer(id.getText()) as (() => Lines) | undefined;
+            if (!method) {
+                // Check if the command is a call command (i.e. expects an argument).
+                const temp = this.getLexerCommandRenderer(id.getText(), "");
+                if (temp) {
+                    this.g.tool.errorManager.grammarError(IssueCode.MissingLexerCommandArgument, this.g.fileName,
+                        id.token!, id.getText());
+                } else {
+                    this.g.tool.errorManager.grammarError(IssueCode.InvalidLexerCommand, this.g.fileName, id.token!,
+                        id.getText());
+                }
+
+                return this.epsilon(id);
+            }
+
+            return this.action(method().join("\n"));
+        }
     }
 
     private applyPrevStateAndMoveToCodePoint(

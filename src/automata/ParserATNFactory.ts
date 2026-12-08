@@ -13,10 +13,10 @@ import {
     StarLoopbackState, Token, WildcardTransition
 } from "antlr4ng";
 
+import type { Constructor } from "../support/helpers.js";
 import { ClassFactory } from "../ClassFactory.js";
 import { Constants } from "../Constants.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
-import type { Constructor } from "../misc/Utils.js";
 import { UseDefAnalyzer } from "../semantics/UseDefAnalyzer.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
 import { AltAST } from "../tool/ast/AltAST.js";
@@ -58,28 +58,6 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
         const atnType = g instanceof LexerGrammar ? ATN.LEXER : ATN.PARSER;
         const maxTokenType = g.getMaxTokenType();
         this.atn = new ATN(atnType, maxTokenType);
-    }
-
-    /**
-     * `(BLOCK (ALT .))` or `(BLOCK (ALT 'a') (ALT .))`.
-     */
-    private static blockHasWildcardAlt(block: GrammarAST): boolean {
-        for (const alt of block.children) {
-            if (!(alt instanceof AltAST)) {
-                continue;
-            }
-
-            const altAST = alt;
-            if (altAST.children.length === 1 || (altAST.children.length === 2
-                && altAST.children[0].getType() === ANTLRv4Parser.ELEMENT_OPTIONS)) {
-                const e = altAST.children[altAST.children.length - 1];
-                if (e.getType() === ANTLRv4Parser.WILDCARD) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     public createATN(): ATN {
@@ -247,7 +225,7 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
         if (astOrString instanceof ActionAST) {
             const left = this.newState(BasicState);
             const right = this.newState(BasicState);
-            const a = new ActionTransition(right, this.currentRule!.index, -1, false);
+            const a = new ActionTransition(right, this.currentRule!.index);
             left.addTransition(a);
             astOrString.atnState = left;
 
@@ -467,6 +445,28 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
                 this.rule(r.ast, r.name, h);
             }
         }
+    }
+
+    /**
+     * `(BLOCK (ALT .))` or `(BLOCK (ALT 'a') (ALT .))`.
+     */
+    private static blockHasWildcardAlt(block: GrammarAST): boolean {
+        for (const alt of block.children) {
+            if (!(alt instanceof AltAST)) {
+                continue;
+            }
+
+            const altAST = alt;
+            if (altAST.children.length === 1 || (altAST.children.length === 2
+                && altAST.children[0].getType() === ANTLRv4Parser.ELEMENT_OPTIONS)) {
+                const e = altAST.children[altAST.children.length - 1];
+                if (e.getType() === ANTLRv4Parser.WILDCARD) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private addFollowLink(ruleIndex: number, right: ATNState): void {

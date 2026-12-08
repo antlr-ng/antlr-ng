@@ -13,5 +13,12 @@ export default defineConfig({
             concurrent: true,
         },
         testTimeout: 10000,
+        coverage: {
+            provider: "v8",
+            include: ["src/**/*.ts"],
+            exclude: ["src/generated/**", "src/version.ts"],
+            reporter: ["text-summary", "html", "json-summary", "lcov"],
+            reportsDirectory: "coverage",
+        },
     }
 });

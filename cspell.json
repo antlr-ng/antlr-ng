@@ -4,6 +4,7 @@
         "antlr",
         "antlr-ng",
         "Appendable",
+        "Bitfield",
         "Charsets",
         "Cloneable",
         "clonedeep",
@@ -22,6 +23,7 @@
         "subclassing",
         "subfolders",
         "Unmappable",
+        "unnnn",
         "whitespaces",
         "ᬠᬣᬦᬪᬫᬬᬭ"
     ],
@@ -121,10 +123,10 @@
         "sempreds",
         "stopstate",
         "stringbuilder",
-        "stringtemplate",
         "stype",
         "testrig",
         "testsuite",
+        "tset",
         "ttype",
         "unpredicated",
         "uxxxx",
@@ -137,7 +139,6 @@
     "ignorePaths": [
         ".eslintrc.json",
         "build/PropertyValueAliases.txt",
-        "src/generated/*",
-        "templates/*"
+        "src/generated/*"
     ]
 }

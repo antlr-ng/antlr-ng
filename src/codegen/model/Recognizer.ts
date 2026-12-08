@@ -3,17 +3,14 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { ModelElement } from "../../misc/ModelElement.js";
-import { Rule } from "../../tool/Rule.js";
-import { CodeGenerator } from "../CodeGenerator.js";
-import { IOutputModelFactory } from "../IOutputModelFactory.js";
-import { JavaTarget } from "../target/JavaTarget.js";
-import { ActionChunk } from "./chunk/ActionChunk.js";
+import type { Rule } from "../../tool/Rule.js";
+import type { CodeGenerator } from "../CodeGenerator.js";
+import type { IOutputModelFactory } from "../IOutputModelFactory.js";
+import type { ActionChunk } from "./chunk/ActionChunk.js";
 import { ActionText } from "./chunk/ActionText.js";
 import { OutputModelObject } from "./OutputModelObject.js";
-import { RuleSempredFunction } from "./RuleSempredFunction.js";
+import type { RuleSempredFunction } from "./RuleSempredFunction.js";
 import { SerializedATN } from "./SerializedATN.js";
-import { SerializedJavaATN } from "./SerializedJavaATN.js";
 
 export abstract class Recognizer extends OutputModelObject {
     public name: string;
@@ -35,21 +32,18 @@ export abstract class Recognizer extends OutputModelObject {
     public ruleNames: Set<string>;
     public rules: Rule[];
 
-    @ModelElement
-    public superClass: ActionChunk;
+    public superClass?: ActionChunk;
 
-    @ModelElement
     public atn: SerializedATN;
 
-    @ModelElement
     public sempredFuncs = new Map<Rule, RuleSempredFunction>();
 
     public constructor(factory: IOutputModelFactory) {
         super(factory);
 
-        const g = factory.g;
         const gen = factory.getGenerator()!;
 
+        const g = factory.grammar;
         let lastSlash = g.fileName.lastIndexOf("/");
         if (lastSlash === -1) {
             lastSlash = g.fileName.lastIndexOf("\\");
@@ -63,20 +57,16 @@ export abstract class Recognizer extends OutputModelObject {
 
         for (const [key, ttype] of g.tokenNameToTypeMap) {
             if (ttype > 0) {
-                this.tokens.set(gen.target.escapeIfNeeded(key), ttype);
+                this.tokens.set(gen.targetGenerator.escapeIfNeeded(key), ttype);
             }
         }
 
         this.ruleNames = new Set(g.rules.keys());
         this.rules = Array.from(g.rules.values());
-        if (gen.target instanceof JavaTarget) {
-            this.atn = new SerializedJavaATN(factory, g.atn!);
-        } else {
-            this.atn = new SerializedATN(factory, g.atn);
-        }
+        this.atn = new SerializedATN(factory, g.atn);
 
         if (g.getOptionString("superClass")) {
-            this.superClass = new ActionText(undefined, g.getOptionString("superClass") ?? undefined);
+            this.superClass = new ActionText(undefined, [g.getOptionString("superClass")]);
         }
 
         this.tokenNames = Recognizer.translateTokenStringsToTarget(g.getTokenDisplayNames(), gen);
@@ -110,11 +100,11 @@ export abstract class Recognizer extends OutputModelObject {
 
         if (tokenName.startsWith("'")) {
             const targetString =
-                gen.target.getTargetStringLiteralFromANTLRStringLiteral(gen, tokenName, false, true);
+                gen.targetGenerator.getTargetStringLiteralFromANTLRStringLiteral(tokenName, false, true);
 
             return "\"'" + targetString + "'\"";
         } else {
-            return gen.target.getTargetStringLiteralFromString(tokenName, true);
+            return gen.targetGenerator.getTargetStringLiteralFromString(tokenName, true);
         }
     }
 }

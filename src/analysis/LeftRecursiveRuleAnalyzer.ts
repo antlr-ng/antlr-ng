@@ -5,25 +5,23 @@
 
 /* eslint-disable jsdoc/require-param, jsdoc/require-returns */
 
-import { fileURLToPath } from "node:url";
-
 import { CommonToken, IntervalSet, Token, type TokenStream } from "antlr4ng";
-import { STGroupFile, type STGroup } from "stringtemplate4ts";
 
+import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
 import { Constants } from "../Constants.js";
-import { Tool } from "../Tool.js";
-import { CodeGenerator, type ToolLanguage } from "../codegen/CodeGenerator.js";
+import type { Tool } from "../Tool.js";
+import type { ToolLanguage } from "../codegen/TargetLanguage.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
-import { OrderedHashMap } from "../misc/OrderedHashMap.js";
 import { dupTree } from "../support/helpers.js";
 import { IssueCode } from "../tool/Issues.js";
-import { AltAST } from "../tool/ast/AltAST.js";
+import type { ActionAST } from "../tool/ast/ActionAST.js";
+import type { AltAST } from "../tool/ast/AltAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
-import { RuleRefAST } from "../tool/ast/RuleRefAST.js";
+import type { RuleRefAST } from "../tool/ast/RuleRefAST.js";
 import { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
 import { LeftRecursiveRuleWalker } from "../tree/walkers/LeftRecursiveRuleWalker.js";
-import { ILeftRecursiveRuleAltInfo } from "./ILeftRecursiveRuleAltInfo.js";
+import type { ILeftRecursiveRuleAltInfo } from "./ILeftRecursiveRuleAltInfo.js";
 
 enum Associativity {
     Left = "left",
@@ -35,10 +33,6 @@ enum Associativity {
  *  our pattern.
  */
 export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
-    private static readonly templateGroupFile = fileURLToPath(new URL("../../templates/LeftRecursiveRules.stg",
-        import.meta.url));
-    private static readonly recRuleTemplates = new STGroupFile(LeftRecursiveRuleAnalyzer.templateGroupFile);
-
     public tool: Tool;
     public binaryAlts = new Map<number, ILeftRecursiveRuleAltInfo>();
     public ternaryAlts = new Map<number, ILeftRecursiveRuleAltInfo>();
@@ -51,22 +45,18 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
     /** Tokens from which rule AST comes from */
     public readonly tokenStream: TokenStream;
 
-    public retvals: GrammarAST;
-    public readonly codegenTemplates: STGroup;
-    public readonly language: string;
+    public retvals?: ActionAST;
+    public readonly language: ToolLanguage;
 
     public altAssociativity = new Map<number, Associativity>();
 
-    public constructor(ruleAST: GrammarAST, tool: Tool, ruleName: string, language: ToolLanguage) {
-        super(new CommonTreeNodeStream(ruleAST),
-            tool.errorManager);
+    public constructor(ruleAST: GrammarAST, tool: Tool, ruleName: string, language: ToolLanguage,
+        private targetGenerator?: ITargetGenerator) {
+        super(new CommonTreeNodeStream(ruleAST), tool.errorManager);
         this.tool = tool;
         this.ruleName = ruleName;
         this.language = language;
         this.tokenStream = ruleAST.g.tokenStream;
-
-        // use codegen to get correct language templates; that's it though
-        this.codegenTemplates = new CodeGenerator(language).templates;
     }
 
     /**
@@ -104,7 +94,7 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
         return false;
     }
 
-    public override setReturnValues(t: GrammarAST): void {
+    public override setReturnValues(t: ActionAST): void {
         this.retvals = t;
     }
 
@@ -125,7 +115,7 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
         }
 
         if (this.altAssociativity.get(alt) && this.altAssociativity.get(alt) !== assoc) {
-            this.tool.errorManager.toolError(IssueCode.InternalError, "all operators of alt " + alt +
+            this.tool.errorManager.toolError(IssueCode.InternalError, undefined, "all operators of alt " + alt +
                 " of left-recursive rule must have same associativity");
         }
         this.altAssociativity.set(alt, assoc);
@@ -238,40 +228,49 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
     // --------- get transformed rules ----------------
 
     public getArtificialOpPrecRule(): string {
-        const ruleST = LeftRecursiveRuleAnalyzer.recRuleTemplates.getInstanceOf("recRule")!;
-        ruleST.add("ruleName", this.ruleName);
-        const ruleArgST = this.codegenTemplates.getInstanceOf("recRuleArg");
-        ruleST.add("argName", ruleArgST);
-        const setResultST = this.codegenTemplates.getInstanceOf("recRuleSetResultAction");
-        ruleST.add("setResultAction", setResultST);
-        ruleST.add("userRetvals", this.retvals);
+        const lines: string[] = [];
 
-        const opPrecRuleAlts = new OrderedHashMap<number, ILeftRecursiveRuleAltInfo>();
+        if (this.retvals) {
+            lines.push(`${this.ruleName} returns [${this.retvals.getText()}]`);
+        } else {
+            lines.push(this.ruleName);
+        }
+
+        const primaryAlts = this.prefixAndOtherAlts.map((a) => { return a.altText; }).join("\n        | ");
+        lines.push(`    :   ( {} ${primaryAlts}`);
+        lines.push("        )");
+        lines.push("        (");
+
+        const opPrecRuleAlts = new Map<number, ILeftRecursiveRuleAltInfo>();
         this.binaryAlts.forEach((value, key) => {
             opPrecRuleAlts.set(key, value);
         });
+
         this.ternaryAlts.forEach((value, key) => {
             opPrecRuleAlts.set(key, value);
         });
+
         this.suffixAlts.forEach((value, key) => {
             opPrecRuleAlts.set(key, value);
         });
 
+        const optAlts: string[] = [];
         for (const [alt, altInfo] of opPrecRuleAlts) {
-            const altST = LeftRecursiveRuleAnalyzer.recRuleTemplates.getInstanceOf("recRuleAlt")!;
-            const predST = this.codegenTemplates.getInstanceOf("recRuleAltPredicate")!;
-            predST.add("opPrec", this.precedence(alt));
-            predST.add("ruleName", this.ruleName);
-            altST.add("pred", predST);
-            altST.add("alt", altInfo);
-            altST.add("precOption", Constants.PrecedenceOptionName);
-            altST.add("opPrec", this.precedence(alt));
-            ruleST.add("opAlts", altST);
+            const precedence = this.precedence(alt);
+
+            // The predicate code is not part of the ATN. Without a generator (e.g. for interpreters), use the code of
+            // the ANTLR4 Java target as placeholder.
+            const predicate = this.targetGenerator?.renderRecRuleAltPredicate(this.ruleName, precedence)
+                ?? [`precpred(_ctx, ${precedence})`];
+            const altText = `{${predicate}}?<${Constants.PrecedenceOptionName}=${precedence}> ${altInfo.altText}`;
+            optAlts.push(altText);
         }
 
-        ruleST.add("primaryAlts", this.prefixAndOtherAlts);
+        lines.push("            " + optAlts.join("\n            | "));
+        lines.push("        )*");
+        lines.push("    ;");
 
-        const result = ruleST.render();
+        const result = lines.join("\n");
         this.tool.logInfo({ component: "left-recursion", msg: result });
 
         return result;
@@ -408,8 +407,11 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
                         }
 
                         elementOptions += key;
-                        elementOptions += "=";
-                        elementOptions += value!.getText();
+
+                        // A bare option (e.g. `<true>`) has no value.
+                        if (value) {
+                            elementOptions += "=" + value.getText();
+                        }
                     }
                 }
             }

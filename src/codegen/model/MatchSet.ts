@@ -5,26 +5,23 @@
 
 import { SetTransition } from "antlr4ng";
 
-import { ModelElement } from "../../misc/ModelElement.js";
-import { GrammarAST } from "../../tool/ast/GrammarAST.js";
-import { IOutputModelFactory } from "../IOutputModelFactory.js";
+import type { GrammarAST } from "../../tool/ast/GrammarAST.js";
+import type { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { CaptureNextTokenType } from "./CaptureNextTokenType.js";
 import { TokenTypeDecl } from "./decl/TokenTypeDecl.js";
 import { MatchToken } from "./MatchToken.js";
 import { TestSetInline } from "./TestSetInline.js";
 
 export class MatchSet extends MatchToken {
-    @ModelElement
     public expr: TestSetInline;
 
-    @ModelElement
     public capture: CaptureNextTokenType;
 
     public constructor(factory: IOutputModelFactory, ast: GrammarAST) {
         super(factory, ast);
 
         const st = ast.atnState!.transitions[0] as SetTransition;
-        const wordSize = factory.getGenerator()!.target.getInlineTestSetWordSize();
+        const wordSize = factory.getGenerator()!.targetGenerator.inlineTestSetWordSize;
 
         this.expr = new TestSetInline(factory, undefined, st.set, wordSize);
 
@@ -32,4 +29,5 @@ export class MatchSet extends MatchToken {
         factory.getCurrentRuleFunction()?.addLocalDecl(d);
         this.capture = new CaptureNextTokenType(factory, this.expr.varName);
     }
+
 }

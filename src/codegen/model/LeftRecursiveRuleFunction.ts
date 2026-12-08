@@ -5,26 +5,26 @@
 
 import { ANTLRv4Parser } from "../../generated/ANTLRv4Parser.js";
 
-import { LeftRecursiveRule } from "../../tool/LeftRecursiveRule.js";
-import { GrammarAST } from "../../tool/ast/GrammarAST.js";
-import { IOutputModelFactory } from "../IOutputModelFactory.js";
+import { type LeftRecursiveRule } from "../../tool/LeftRecursiveRule.js";
+import type { GrammarAST } from "../../tool/ast/GrammarAST.js";
+import type { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { RuleFunction } from "./RuleFunction.js";
 import { RuleContextDecl } from "./decl/RuleContextDecl.js";
 import { RuleContextListDecl } from "./decl/RuleContextListDecl.js";
 
 export class LeftRecursiveRuleFunction extends RuleFunction {
-    public constructor(factory: IOutputModelFactory, r: LeftRecursiveRule) {
-        super(factory, r);
+    public constructor(factory: IOutputModelFactory, r: LeftRecursiveRule, generateListener: boolean,
+        generateVisitor: boolean) {
+        super(factory, r, generateListener, generateVisitor);
 
-        const gen = factory.getGenerator()!;
+        const generator = factory.getGenerator()!.targetGenerator;
 
         // Since we delete x=lr, we have to manually add decls for all labels on left-recur refs to proper structs.
         for (const [idAST, altLabel] of r.leftRecursiveRuleRefLabels) {
             const label = idAST.getText();
             const ruleRefAST = idAST.parent!.children[1] as GrammarAST;
             if (ruleRefAST.getType() === ANTLRv4Parser.RULE_REF) {
-                const targetRule = factory.g.getRule(ruleRefAST.getText())!;
-                const ctxName = gen.target.getRuleFunctionContextStructName(targetRule);
+                const ctxName = generator.getRuleFunctionContextStructName(r);
 
                 let d: RuleContextDecl;
                 if (idAST.parent!.getType() === ANTLRv4Parser.ASSIGN) {

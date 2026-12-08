@@ -5,10 +5,14 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { defineConfig } from "../src/config/config.js";
+import { JavaTargetGenerator } from "../src/default-target-generators/JavaTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { fileSystem } from "../src/tool-parameters.js";
 import { ToolTestUtils } from "./ToolTestUtils.js";
 
 /**
@@ -32,12 +36,12 @@ describe("TestNoTargetLanguage", () => {
      */
     const readOutput = (dir: string): Map<string, string> => {
         const result = new Map<string, string>();
-        for (const name of readdirSync(dir)) {
+        for (const name of fileSystem.readdirSync(dir)) {
             if (name.endsWith(".g4")) {
                 continue;
             }
 
-            result.set(name, readFileSync(join(dir, name), { encoding: "utf-8" }));
+            result.set(name, fileSystem.readFileSync(join(dir, name), { encoding: "utf-8" }));
         }
 
         return result;
@@ -56,10 +60,23 @@ describe("TestNoTargetLanguage", () => {
         const javaDir = mkdtempSync(join(tmpdir(), "AntlrNoneJava"));
         const noneDir = mkdtempSync(join(tmpdir(), "AntlrNoneNone"));
         try {
-            const javaQueue = ToolTestUtils.antlrOnString(javaDir, "Java", grammarFileName, grammarStr, false);
+            fileSystem.mkdirSync(javaDir, { recursive: true });
+            fileSystem.mkdirSync(noneDir, { recursive: true });
+            const javaConfig = defineConfig({
+                grammarFiles: [join(javaDir, grammarFileName)],
+                generationOptions: { outputDirectory: javaDir, generateInterpreterData: true },
+                generators: [new JavaTargetGenerator(false)],
+            });
+            const javaQueue = ToolTestUtils.antlrOnString(javaConfig, grammarStr, false);
             expect(javaQueue.errors).toHaveLength(0);
 
-            const noneQueue = ToolTestUtils.antlrOnString(noneDir, "None", grammarFileName, grammarStr, false);
+            const noneConfig = defineConfig({
+                grammarFiles: [join(noneDir, grammarFileName)],
+                generationOptions: { outputDirectory: noneDir },
+                generators: [new TypeScriptTargetGenerator()],
+            });
+            const noneGrammar = grammarStr.replace(/^(grammar\s+\w+;)/m, "$1\noptions { language=None; }");
+            const noneQueue = ToolTestUtils.antlrOnString(noneConfig, noneGrammar, false);
             expect(noneQueue.errors).toHaveLength(0);
 
             const javaOutput = readOutput(javaDir);
@@ -85,6 +102,8 @@ describe("TestNoTargetLanguage", () => {
                     .toBe(false);
             }
         } finally {
+            fileSystem.rmSync(javaDir, { recursive: true });
+            fileSystem.rmSync(noneDir, { recursive: true });
             rmSync(javaDir, { recursive: true });
             rmSync(noneDir, { recursive: true });
         }
@@ -150,6 +169,7 @@ describe("TestNoTargetLanguage", () => {
     it("honors the language=None option set inside the grammar", () => {
         const tempDir = mkdtempSync(join(tmpdir(), "AntlrNoneOption"));
         try {
+            fileSystem.mkdirSync(tempDir, { recursive: true });
             const grammar =
                 "grammar OptNone;\n" +
                 "options { language=None; }\n" +
@@ -157,15 +177,21 @@ describe("TestNoTargetLanguage", () => {
                 "ID : [a-z]+ ;\n";
 
             // No -Dlanguage on the command line; the option comes from the grammar itself.
-            const queue = ToolTestUtils.antlrOnString(tempDir, null, "OptNone.g4", grammar, false);
+            const config = defineConfig({
+                grammarFiles: [join(tempDir, "OptNone.g4")],
+                generationOptions: { outputDirectory: tempDir },
+                generators: [new TypeScriptTargetGenerator()],
+            });
+            const queue = ToolTestUtils.antlrOnString(config, grammar, false);
             expect(queue.errors).toHaveLength(0);
 
-            const produced = readdirSync(tempDir).filter((name) => {
+            const produced = fileSystem.readdirSync(tempDir).filter((name) => {
                 return name !== "OptNone.g4";
             });
             expect(produced.sort())
                 .toEqual(["OptNone.interp", "OptNone.tokens", "OptNoneLexer.interp", "OptNoneLexer.tokens"].sort());
         } finally {
+            fileSystem.rmSync(tempDir, { recursive: true });
             rmSync(tempDir, { recursive: true });
         }
     });

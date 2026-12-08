@@ -13,7 +13,7 @@ import { IssueCode } from "../tool/Issues.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
 import { CodeGenerator } from "./CodeGenerator.js";
 import { IOutputModelFactory } from "./IOutputModelFactory.js";
-import { Target } from "./Target.js";
+import type { ITargetGenerator } from "./ITargetGenerator.js";
 import { RuleFunction } from "./model/RuleFunction.js";
 import { ActionChunk } from "./model/chunk/ActionChunk.js";
 import { ActionText } from "./model/chunk/ActionText.js";
@@ -76,21 +76,17 @@ export class ActionTranslator implements IActionSplitterListener {
     ]);
 
     private readonly gen: CodeGenerator;
-    private readonly target: Target;
-    private readonly node: ActionAST;
+    private readonly targetGenerator: ITargetGenerator;
     private rf?: RuleFunction;
     private readonly chunks = new Array<ActionChunk>();
-    private readonly factory: IOutputModelFactory;
     private nodeContext: StructDecl;
 
-    public constructor(factory: IOutputModelFactory, node: ActionAST) {
-        this.factory = factory;
-        this.node = node;
+    public constructor(private readonly factory: IOutputModelFactory, private readonly node: ActionAST) {
         this.gen = factory.getGenerator()!;
-        this.target = this.gen.target;
+        this.targetGenerator = this.gen.targetGenerator;
     }
 
-    public static translateAction(factory: IOutputModelFactory, rf: RuleFunction | null,
+    public static translateAction(factory: IOutputModelFactory, rf: RuleFunction | undefined,
         tokenWithinAction: Token | null, node: ActionAST): ActionChunk[] {
         let action = tokenWithinAction!.text!;
         if (action.startsWith("{")) {
@@ -104,12 +100,12 @@ export class ActionTranslator implements IActionSplitterListener {
         return ActionTranslator.translateActionChunk(factory, rf, action, node, tokenWithinAction!);
     }
 
-    public static translateActionChunk(factory: IOutputModelFactory, rf: RuleFunction | null, action: string,
-        node: ActionAST, refToken?: Token): ActionChunk[] {
+    public static translateActionChunk(factory: IOutputModelFactory, rf: RuleFunction | undefined,
+        action: string, node: ActionAST, refToken?: Token): ActionChunk[] {
         const translator = new ActionTranslator(factory, node);
         translator.rf = rf ?? undefined;
 
-        factory.g.tool.logInfo({ component: "action-translator", msg: "translate " + action });
+        factory.grammar.tool.logInfo({ component: "action-translator", msg: "translate " + action });
         const altLabel = node.getAltLabel();
         if (rf) {
             translator.nodeContext = rf.ruleCtx;
@@ -128,10 +124,10 @@ export class ActionTranslator implements IActionSplitterListener {
     }
 
     public attr(_expr: string, x: Token): void {
-        this.gen.g?.tool.logInfo({ component: "action-translator", msg: "attr " + x.text });
+        this.factory.grammar.tool.logInfo({ component: "action-translator", msg: "attr " + x.text });
         const a = this.node.resolver.resolveToAttribute(x.text!, this.node);
         const name = x.text!;
-        const escapedName = this.target.escapeIfNeeded(name);
+        const escapedName = this.targetGenerator.escapeIfNeeded(name);
 
         if (a !== null) {
             switch (a.dict!.type) {
@@ -158,7 +154,6 @@ export class ActionTranslator implements IActionSplitterListener {
                 default: {
                     break;
                 }
-
             }
         }
 
@@ -166,7 +161,8 @@ export class ActionTranslator implements IActionSplitterListener {
             const tokenLabel = this.getTokenLabel(name);
 
             // $label
-            this.chunks.push(new TokenRef(this.nodeContext, tokenLabel, this.target.escapeIfNeeded(tokenLabel)));
+            this.chunks.push(new TokenRef(this.nodeContext, tokenLabel,
+                this.targetGenerator.escapeIfNeeded(tokenLabel)));
 
             return;
         }
@@ -175,7 +171,8 @@ export class ActionTranslator implements IActionSplitterListener {
             const tokenLabel = this.getTokenLabel(name);
 
             // $x for x=ID etc...
-            this.chunks.push(new LabelRef(this.nodeContext, tokenLabel, this.target.escapeIfNeeded(tokenLabel)));
+            this.chunks.push(new LabelRef(this.nodeContext, tokenLabel,
+                this.targetGenerator.escapeIfNeeded(tokenLabel)));
 
             return;
         }
@@ -187,21 +184,21 @@ export class ActionTranslator implements IActionSplitterListener {
             return;
         }
 
-        const r = this.factory.g.getRule(name);
+        const r = this.factory.grammar.getRule(name);
         if (r !== null) {
             const ruleLabel = this.getRuleLabel(name);
 
             // $r for r rule ref
-            this.chunks.push(new LabelRef(this.nodeContext, ruleLabel, this.target.escapeIfNeeded(ruleLabel)));
+            this.chunks.push(new LabelRef(this.nodeContext, ruleLabel, this.targetGenerator.escapeIfNeeded(ruleLabel)));
         }
     }
 
     public qualifiedAttr(expr: string, x: Token, y: Token): void {
-        this.gen.g?.tool.logInfo({ component: "action-translator", msg: "q-attr " + x.text! + "." + y.text! });
+        this.factory.grammar.tool.logInfo({ component: "action-translator", msg: "q-attr " + x.text! + "." + y.text! });
         if (this.node.resolver.resolveToAttribute(x.text!, this.node) !== null) {
             // Must be a member access to a predefined attribute like $ctx.foo.
             this.attr(expr, x);
-            this.chunks.push(new ActionText(this.nodeContext, "." + y.text!));
+            this.chunks.push(new ActionText(this.nodeContext, ["." + y.text!]));
 
             return;
         }
@@ -209,22 +206,22 @@ export class ActionTranslator implements IActionSplitterListener {
         const a = this.node.resolver.resolveToAttribute(x.text!, y.text!, this.node);
         if (a === null) {
             // Added in response to https://github.com/antlr/antlr4/issues/1211.
-            this.gen.g!.tool.errorManager.grammarError(IssueCode.UnknownSimpleAttribute,
-                this.gen.g!.fileName, x, x.text, "rule");
+            this.factory.grammar.tool.errorManager.grammarError(IssueCode.UnknownSimpleAttribute,
+                this.factory.grammar.fileName, x, x.text, "rule");
 
             return;
         }
 
         switch (a.dict!.type) {
             case DictType.Argument: {
-                this.chunks.push(new ArgRef(this.nodeContext, y.text!, this.target.escapeIfNeeded(y.text!)));
+                this.chunks.push(new ArgRef(this.nodeContext, y.text!, this.targetGenerator.escapeIfNeeded(y.text!)));
                 break;
             }
 
             // Has to be current rule.
             case DictType.Return: {
                 this.chunks.push(new QRetValueRef(this.nodeContext, this.getRuleLabel(x.text!), y.text!,
-                    this.target.escapeIfNeeded(y.text!)));
+                    this.targetGenerator.escapeIfNeeded(y.text!)));
                 break;
             }
 
@@ -245,33 +242,41 @@ export class ActionTranslator implements IActionSplitterListener {
     }
 
     public setAttr(_expr: string, x: Token, rhs: Token): void {
-        this.gen.g?.tool.logInfo({ component: "action-translator", msg: "setAttr " + x.text + " " + rhs.text });
-        const rhsChunks = ActionTranslator.translateActionChunk(this.factory, this.rf!, rhs.text!, this.node, x);
-        const s = new SetAttr(this.nodeContext, x.text!, this.target.escapeIfNeeded(x.text!), rhsChunks);
+        this.factory.grammar.tool.logInfo({
+            component: "action-translator",
+            msg: "setAttr " + x.text + " " + rhs.text
+        });
+        const rhsChunks = ActionTranslator.translateActionChunk(this.factory, this.rf, rhs.text!, this.node, x);
+        const s = new SetAttr(this.nodeContext, x.text!, this.targetGenerator.escapeIfNeeded(x.text!), rhsChunks);
         this.chunks.push(s);
     }
 
     public nonLocalAttr(_expr: string, x: Token, y: Token): void {
-        this.gen.g?.tool.logInfo({ component: "action-translator", msg: "nonLocalAttr " + x.text! + "::" + y.text! });
-        const r = this.factory.g.getRule(x.text!);
-        this.chunks.push(new NonLocalAttrRef(this.nodeContext, x.text!, y.text!, this.target.escapeIfNeeded(y.text!),
-            r!.index));
+        this.factory.grammar.tool.logInfo({
+            component: "action-translator",
+            msg: "nonLocalAttr " + x.text! + "::" + y.text!
+        });
+
+        const r = this.factory.grammar.getRule(x.text!);
+        this.chunks.push(new NonLocalAttrRef(this.nodeContext, x.text!, y.text!,
+            this.targetGenerator.escapeIfNeeded(y.text!), r!.index));
     }
 
     public setNonLocalAttr(_expr: string, x: Token, y: Token, rhs: string): void {
-        this.gen.g?.tool.logInfo({
+        this.factory.grammar.tool.logInfo({
             component: "action-translator",
             msg: "setNonLocalAttr " + x.text! + "::" + y.text! + "=" + rhs
         });
-        const r = this.factory.g.getRule(x.text!);
-        const rhsChunks = ActionTranslator.translateActionChunk(this.factory, this.rf!, rhs, this.node);
-        const s = new SetNonLocalAttr(this.nodeContext, x.text!, y.text!, this.target.escapeIfNeeded(y.text!),
+
+        const r = this.factory.grammar.getRule(x.text!);
+        const rhsChunks = ActionTranslator.translateActionChunk(this.factory, this.rf, rhs, this.node);
+        const s = new SetNonLocalAttr(this.nodeContext, x.text!, y.text!, this.targetGenerator.escapeIfNeeded(y.text!),
             r!.index, rhsChunks);
         this.chunks.push(s);
     }
 
     public text(text: string): void {
-        this.chunks.push(new ActionText(this.nodeContext, text));
+        this.chunks.push(new ActionText(this.nodeContext, [text]));
     }
 
     public getTokenLabel(x: string): string {
@@ -279,7 +284,7 @@ export class ActionTranslator implements IActionSplitterListener {
             return x;
         }
 
-        return this.target.getImplicitTokenLabel(x);
+        return this.targetGenerator.renderImplicitTokenLabel(x);
     }
 
     public getRuleLabel(x: string): string {
@@ -287,7 +292,7 @@ export class ActionTranslator implements IActionSplitterListener {
             return x;
         }
 
-        return this.target.getImplicitRuleLabel(x);
+        return this.targetGenerator.renderImplicitRuleLabel(x);
     }
 
     protected getTokenPropertyRef(x: string, y: string): TokenPropertyRef {

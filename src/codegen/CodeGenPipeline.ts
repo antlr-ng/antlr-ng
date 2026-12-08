@@ -3,27 +3,29 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import type { IST } from "stringtemplate4ts";
-
-import type { IToolParameters } from "../tool-parameters.js";
+import type { IGenerationOptions } from "../config/config.js";
 import { Grammar } from "../tool/Grammar.js";
 import { CodeGenerator } from "./CodeGenerator.js";
 
 export class CodeGenPipeline {
-    protected readonly g: Grammar;
-    protected readonly gen: CodeGenerator;
+    private readonly g: Grammar;
+    private readonly codeGenerator: CodeGenerator;
 
-    public constructor(g: Grammar, gen: CodeGenerator, private generateListener?: boolean,
-        private generateVisitor?: boolean) {
+    public constructor(g: Grammar, gen: CodeGenerator, private options: IGenerationOptions) {
         this.g = g;
-        this.gen = gen;
+        this.codeGenerator = gen;
     }
 
-    public process(toolParameters: IToolParameters): void {
-        // When target code generation is disabled (language = None) only the language-agnostic vocab file is written.
-        // The .interp file has already been produced by the tool at this point, and no target sources are emitted.
+    public process(): void {
+        const errorsBeforeCopy = this.g.tool.errorManager.errors;
+        this.codeGenerator.copySourceVocabFile();
+        if (this.g.tool.errorManager.errors > errorsBeforeCopy) {
+            return;
+        }
+
+        // When target code generation is disabled, only language-agnostic artifacts are written.
         if (this.g.isCodeGenerationDisabled()) {
-            this.gen.writeVocabFile();
+            this.codeGenerator.writeVocabFile();
 
             return;
         }
@@ -32,92 +34,98 @@ export class CodeGenPipeline {
         // writing output files stops after the first error is reported.
         const errorCount = this.g.tool.errorManager.errors;
 
+        // Base listeners and visitors are only generated for targets which have them. In languages like TypeScript
+        // the listener and visitor classes already have empty default implementations.
+        const targetGenerator = this.codeGenerator.targetGenerator;
+        const generateBaseListener = this.options.generateBaseListener && targetGenerator.wantsBaseListener;
+        const generateBaseVisitor = this.options.generateBaseVisitor && targetGenerator.wantsBaseVisitor;
+
         if (this.g.isLexer()) {
-            if (this.gen.target.needsHeader()) {
-                const lexer = this.gen.generateLexer(toolParameters, true); // Header file if needed.
+            if (this.options.generateDeclarationFile) {
+                const lexer = this.codeGenerator.generateLexer(this.options, true); // Header file if needed.
                 if (this.g.tool.errorManager.errors === errorCount) {
-                    this.writeRecognizer(lexer, this.gen, true);
+                    this.writeRecognizer(lexer, this.codeGenerator, true);
                 }
             }
 
-            const lexer = this.gen.generateLexer(toolParameters, false);
+            const lexer = this.codeGenerator.generateLexer(this.options, false);
             if (this.g.tool.errorManager.errors === errorCount) {
-                this.writeRecognizer(lexer, this.gen, false);
+                this.writeRecognizer(lexer, this.codeGenerator, false);
             }
         } else {
-            if (this.gen.target.needsHeader()) {
-                const parser = this.gen.generateParser(toolParameters, true);
+            if (this.options.generateDeclarationFile) {
+                const parser = this.codeGenerator.generateParser(this.options, true);
                 if (this.g.tool.errorManager.errors === errorCount) {
-                    this.writeRecognizer(parser, this.gen, true);
+                    this.writeRecognizer(parser, this.codeGenerator, true);
                 }
             }
 
-            const parser = this.gen.generateParser(toolParameters, false);
+            const parser = this.codeGenerator.generateParser(this.options, false);
             if (this.g.tool.errorManager.errors === errorCount) {
-                this.writeRecognizer(parser, this.gen, false);
+                this.writeRecognizer(parser, this.codeGenerator, false);
             }
 
-            if (this.generateListener) {
-                if (this.gen.target.needsHeader()) {
-                    const listener = this.gen.generateListener(toolParameters, true);
+            if (this.options.generateListener) {
+                if (this.options.generateDeclarationFile) {
+                    const listener = this.codeGenerator.generateListener(this.options, true);
                     if (this.g.tool.errorManager.errors === errorCount) {
-                        this.gen.writeListener(listener, true);
+                        this.codeGenerator.writeListener(listener, true);
                     }
                 }
 
-                const listener = this.gen.generateListener(toolParameters, false);
+                const listener = this.codeGenerator.generateListener(this.options, false);
                 if (this.g.tool.errorManager.errors === errorCount) {
-                    this.gen.writeListener(listener, false);
+                    this.codeGenerator.writeListener(listener, false);
                 }
 
-                if (this.gen.target.needsHeader()) {
-                    const baseListener = this.gen.generateBaseListener(toolParameters, true);
-                    if (this.g.tool.errorManager.errors === errorCount) {
-                        this.gen.writeBaseListener(baseListener, true);
+                if (generateBaseListener) {
+                    if (this.options.generateDeclarationFile) {
+                        const baseListener = this.codeGenerator.generateBaseListener(this.options, true);
+                        if (this.g.tool.errorManager.errors === errorCount) {
+                            this.codeGenerator.writeBaseListener(baseListener, true);
+                        }
                     }
-                }
 
-                if (this.gen.target.wantsBaseListener()) {
-                    const baseListener = this.gen.generateBaseListener(toolParameters, false);
+                    const baseListener = this.codeGenerator.generateBaseListener(this.options, false);
                     if (this.g.tool.errorManager.errors === errorCount) {
-                        this.gen.writeBaseListener(baseListener, false);
+                        this.codeGenerator.writeBaseListener(baseListener, false);
                     }
                 }
             }
 
-            if (this.generateVisitor) {
-                if (this.gen.target.needsHeader()) {
-                    const visitor = this.gen.generateVisitor(toolParameters, true);
+            if (this.options.generateVisitor) {
+                if (this.options.generateDeclarationFile) {
+                    const visitor = this.codeGenerator.generateVisitor(this.options, true);
                     if (this.g.tool.errorManager.errors === errorCount) {
-                        this.gen.writeVisitor(visitor, true);
+                        this.codeGenerator.writeVisitor(visitor, true);
                     }
                 }
 
-                const visitor = this.gen.generateVisitor(toolParameters, false);
+                const visitor = this.codeGenerator.generateVisitor(this.options, false);
                 if (this.g.tool.errorManager.errors === errorCount) {
-                    this.gen.writeVisitor(visitor, false);
+                    this.codeGenerator.writeVisitor(visitor, false);
                 }
 
-                if (this.gen.target.needsHeader()) {
-                    const baseVisitor = this.gen.generateBaseVisitor(toolParameters, true);
-                    if (this.g.tool.errorManager.errors === errorCount) {
-                        this.gen.writeBaseVisitor(baseVisitor, true);
+                if (generateBaseVisitor) {
+                    if (this.options.generateDeclarationFile) {
+                        const baseVisitor = this.codeGenerator.generateBaseVisitor(this.options, true);
+                        if (this.g.tool.errorManager.errors === errorCount) {
+                            this.codeGenerator.writeBaseVisitor(baseVisitor, true);
+                        }
                     }
-                }
 
-                if (this.gen.target.wantsBaseVisitor()) {
-                    const baseVisitor = this.gen.generateBaseVisitor(toolParameters, false);
+                    const baseVisitor = this.codeGenerator.generateBaseVisitor(this.options, false);
                     if (this.g.tool.errorManager.errors === errorCount) {
-                        this.gen.writeBaseVisitor(baseVisitor, false);
+                        this.codeGenerator.writeBaseVisitor(baseVisitor, false);
                     }
                 }
             }
         }
 
-        this.gen.writeVocabFile();
+        this.codeGenerator.writeVocabFile();
     }
 
-    protected writeRecognizer(template: IST, gen: CodeGenerator, header: boolean): void {
-        gen.writeRecognizer(template, header);
+    protected writeRecognizer(generatedText: string, gen: CodeGenerator, header: boolean): void {
+        gen.writeRecognizer(generatedText, header);
     }
 }

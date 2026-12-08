@@ -3,19 +3,20 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { IntervalSet } from "antlr4ng";
+import { BlockStartState, IntervalSet, LL1Analyzer, Token } from "antlr4ng";
 
-import { ModelElement } from "../../misc/ModelElement.js";
-import { GrammarAST } from "../../tool/ast/GrammarAST.js";
-import { IOutputModelFactory } from "../IOutputModelFactory.js";
+import type { Grammar } from "../../tool/Grammar.js";
+import type { GrammarAST } from "../../tool/ast/GrammarAST.js";
+import type { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { CaptureNextTokenType } from "./CaptureNextTokenType.js";
-import { CodeBlockForAlt } from "./CodeBlockForAlt.js";
+import type { CodeBlockForAlt } from "./CodeBlockForAlt.js";
+import type { ITokenInfo } from "./ITokenInfo.js";
+import { PredictionGuard } from "./PredictionGuard.js";
 import { RuleElement } from "./RuleElement.js";
-import { SrcOp } from "./SrcOp.js";
+import type { SrcOp } from "./SrcOp.js";
 import { TestSetInline } from "./TestSetInline.js";
 import { ThrowNoViableAlt } from "./ThrowNoViableAlt.js";
-import { ITokenInfo } from "./ITokenInfo.js";
-import { Decl } from "./decl/Decl.js";
+import type { Decl } from "./decl/Decl.js";
 import { TokenTypeDecl } from "./decl/TokenTypeDecl.js";
 
 /**
@@ -28,17 +29,15 @@ import { TokenTypeDecl } from "./decl/TokenTypeDecl.js";
  */
 export abstract class Choice extends RuleElement {
     public decision = -1;
-    public label: Decl;
+    public label?: Decl;
 
-    @ModelElement
     public alts: CodeBlockForAlt[] = [];
-
-    @ModelElement
     public preamble: SrcOp[] = [];
 
-    public constructor(factory: IOutputModelFactory,
-        blkOrEbnfRootAST: GrammarAST,
-        alts: CodeBlockForAlt[]) {
+    /** An optional rejection guard used by complex single-alternative EBNF decisions. */
+    public predictionGuard?: PredictionGuard;
+
+    public constructor(factory: IOutputModelFactory, blkOrEbnfRootAST: GrammarAST, alts: CodeBlockForAlt[]) {
         super(factory, blkOrEbnfRootAST);
 
         this.alts = alts;
@@ -48,16 +47,15 @@ export abstract class Choice extends RuleElement {
         this.preamble.push(op);
     }
 
-    public getAltLookaheadAsStringLists(altLookSets: IntervalSet[]): ITokenInfo[][] {
+    public getAltLookaheadAsStringLists(altLookSets: IntervalSet[], grammar: Grammar): ITokenInfo[][] {
         const altLook: ITokenInfo[][] = [];
-        const target = this.factory!.getGenerator()!.target;
-        const grammar = this.factory!.g!;
+        const targetGenerator = this.factory!.getGenerator()!.targetGenerator;
 
         for (const s of altLookSets) {
             const list = s.toArray();
             const info: ITokenInfo[] = [];
             for (const set of list) {
-                info.push({ type: set, name: target.getTokenTypeAsTargetLabel(grammar, set) });
+                info.push({ type: set, name: targetGenerator.getTokenTypeAsTargetLabel(grammar, set) });
             }
             altLook.push(info);
         }
@@ -81,7 +79,64 @@ export abstract class Choice extends RuleElement {
         return expr ?? null;
     }
 
-    public getThrowNoViableAlt(factory: IOutputModelFactory, blkAST: GrammarAST): ThrowNoViableAlt {
-        return new ThrowNoViableAlt(factory, blkAST);
+    public getThrowNoViableAlt(factory: IOutputModelFactory, blkAST: GrammarAST,
+        grammarFileName: string): ThrowNoViableAlt {
+        return new ThrowNoViableAlt(factory, blkAST, grammarFileName);
     }
+
+    /**
+     * Creates the rejection guard when both the consuming and exit alternatives have known lookahead.
+     *
+     * @param lookIndex The index of the consuming alternative in the decision lookahead list.
+     * @param exitAlt The one-based exit alternative to select when the lookahead token is outside the FIRST set.
+     *
+     * @returns The guard, or `undefined` when no safe guard can be generated.
+     */
+    protected createPredictionGuard(lookIndex: number, exitAlt: number): PredictionGuard | undefined {
+        // The grammar type guarantees a lookahead entry per decision, but analysis can omit a decision or an
+        // alternative (for example after an opaque predicate), so the runtime shape is weaker.
+        const decisionLookahead = this.factory!.grammar.decisionLookahead as
+            Array<Array<IntervalSet | undefined> | undefined>;
+        const lookaheads = decisionLookahead[this.decision];
+        const firstSet = lookaheads?.[lookIndex];
+        const exitLookahead = lookaheads?.[exitAlt - 1];
+        // An opaque predicate can make exit nonviable even when the token cannot start the consuming alternative.
+        if (!firstSet || !exitLookahead || this.alts.length !== 1) {
+            return undefined;
+        }
+
+        // A nullable consuming alternative cannot decide entering versus exiting.
+        const tokens = firstSet.toArray();
+        if (tokens.length === 0 || tokens.includes(Token.EPSILON)) {
+            return undefined;
+        }
+
+        const atn = this.factory!.grammar.atn;
+        const decisionState = atn?.decisionToState[this.decision];
+        const target = decisionState?.transitions[lookIndex]?.target;
+        if (!atn || !target) {
+            return undefined;
+        }
+
+        // Loop output models contain one synthetic alternative even when the quantified ATN block contains several
+        // grammar alternatives. Such blocks still require prediction within the consuming branch.
+        if (target instanceof BlockStartState && target.transitions.length !== 1) {
+            return undefined;
+        }
+
+        // Checking the ATN for an epsilon path within the alternative block detects nullable alternatives
+        // that the decision lookahead alone cannot express.
+        const stopState = target instanceof BlockStartState
+            ? target.endState
+            : decisionState instanceof BlockStartState
+                ? decisionState.endState
+                : undefined;
+        const look = new LL1Analyzer(atn).look(target, stopState);
+        if (look.contains(Token.EPSILON)) {
+            return undefined;
+        }
+
+        return new PredictionGuard(this.factory!, this.ast, firstSet, exitAlt);
+    }
+
 }

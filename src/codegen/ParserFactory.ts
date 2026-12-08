@@ -8,26 +8,25 @@ import { DecisionState, IntervalSet, PlusLoopbackState, StarLoopEntryState } fro
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 
 import { disjoint } from "../support/helpers.js";
-import type { IToolParameters } from "../tool-parameters.js";
-import { Alternative } from "../tool/Alternative.js";
+import type { Alternative } from "../tool/Alternative.js";
 import type { Grammar } from "../tool/Grammar.js";
 import { LeftRecursiveRule } from "../tool/LeftRecursiveRule.js";
-import { Rule } from "../tool/Rule.js";
-import { ActionAST } from "../tool/ast/ActionAST.js";
-import { BlockAST } from "../tool/ast/BlockAST.js";
-import { GrammarAST } from "../tool/ast/GrammarAST.js";
+import type { Rule } from "../tool/Rule.js";
+import type { ActionAST } from "../tool/ast/ActionAST.js";
+import type { BlockAST } from "../tool/ast/BlockAST.js";
+import type { GrammarAST } from "../tool/ast/GrammarAST.js";
 import type { IQuantifierAST } from "../tool/ast/IQuantifierAST.js";
-import { TerminalAST } from "../tool/ast/TerminalAST.js";
-import { CodeGenerator } from "./CodeGenerator.js";
+import type { TerminalAST } from "../tool/ast/TerminalAST.js";
+import type { CodeGenerator } from "./CodeGenerator.js";
 import type { IOutputModelFactory } from "./IOutputModelFactory.js";
 import type { OutputModelController } from "./OutputModelController.js";
 import { Action } from "./model/Action.js";
 import { AddToLabelList } from "./model/AddToLabelList.js";
 import { AltBlock } from "./model/AltBlock.js";
-import { Choice } from "./model/Choice.js";
+import type { Choice } from "./model/Choice.js";
 import { CodeBlockForAlt } from "./model/CodeBlockForAlt.js";
 import { CodeBlockForOuterMostAlt } from "./model/CodeBlockForOuterMostAlt.js";
-import { ILabeledOp } from "./model/ILabeledOp.js";
+import type { ILabeledOp } from "./model/ILabeledOp.js";
 import { InvokeRule } from "./model/InvokeRule.js";
 import { LL1AltBlock } from "./model/LL1AltBlock.js";
 import { LL1OptionalBlock } from "./model/LL1OptionalBlock.js";
@@ -46,29 +45,23 @@ import { ParserFile } from "./model/ParserFile.js";
 import { PlusBlock } from "./model/PlusBlock.js";
 import { RuleFunction } from "./model/RuleFunction.js";
 import { SemPred } from "./model/SemPred.js";
-import { SrcOp } from "./model/SrcOp.js";
+import type { SrcOp } from "./model/SrcOp.js";
 import { StarBlock } from "./model/StarBlock.js";
 import { TestSetInline } from "./model/TestSetInline.js";
 import { Wildcard } from "./model/Wildcard.js";
 import type { CodeBlock } from "./model/decl/CodeBlock.js";
-import { Decl } from "./model/decl/Decl.js";
+import type { Decl } from "./model/decl/Decl.js";
 import { RuleContextDecl } from "./model/decl/RuleContextDecl.js";
 import { TokenDecl } from "./model/decl/TokenDecl.js";
 import { TokenListDecl } from "./model/decl/TokenListDecl.js";
 
 export class ParserFactory implements IOutputModelFactory {
-    public readonly g: Grammar;
     public controller: OutputModelController;
 
-    private readonly gen: CodeGenerator;
+    public constructor(private gen: CodeGenerator, public grammar: Grammar, private forceAtn?: boolean) { }
 
-    public constructor(gen: CodeGenerator, private forceAtn?: boolean) {
-        this.gen = gen;
-        this.g = gen.g!;
-    }
-
-    public parserFile(fileName: string, toolParameters: IToolParameters): ParserFile {
-        return new ParserFile(this, fileName, toolParameters);
+    public parserFile(fileName: string): ParserFile {
+        return new ParserFile(this, fileName);
     }
 
     public parser(file: ParserFile): Parser {
@@ -79,20 +72,18 @@ export class ParserFactory implements IOutputModelFactory {
         return undefined;
     }
 
-    public getGrammar(): Grammar | undefined {
-        return this.g;
-    }
-
     public lexer(file: LexerFile): Lexer | undefined {
         return undefined;
     }
 
     public rule(r: Rule): RuleFunction {
         if (r instanceof LeftRecursiveRule) {
-            return new LeftRecursiveRuleFunction(this, r);
+            return new LeftRecursiveRuleFunction(this, r, this.gen.generationOptions.generateListener,
+                this.gen.generationOptions.generateVisitor);
         }
 
-        return new RuleFunction(this, r);
+        return new RuleFunction(this, r, this.gen.generationOptions.generateListener,
+            this.gen.generationOptions.generateVisitor);
     }
 
     public epsilon(alt: Alternative, outerMost: boolean): CodeBlockForAlt {
@@ -107,13 +98,13 @@ export class ParserFactory implements IOutputModelFactory {
         return new CodeBlockForAlt(this);
     }
 
-    public finishAlternative(blk: CodeBlockForAlt, ops: SrcOp[] | undefined): CodeBlockForAlt {
+    public finishAlternative(blk: CodeBlockForAlt, ops?: Array<SrcOp | null>): CodeBlockForAlt {
         blk.ops = ops ?? [];
 
         return blk;
     }
 
-    public stringRef(id: GrammarAST, label: GrammarAST | null): SrcOp[] | undefined {
+    public stringRef(id: GrammarAST, label: GrammarAST | null): Array<SrcOp | null> {
         return this.tokenRef(id, label, null);
     }
 
@@ -142,31 +133,10 @@ export class ParserFactory implements IOutputModelFactory {
         return this.controller.currentRuleFunction;
     }
 
-    public tokenRef(id: GrammarAST, labelAST: GrammarAST | null, args: GrammarAST | null): SrcOp[] {
+    public tokenRef(id: GrammarAST, labelAST: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null> {
         const matchOp = new MatchToken(this, id as TerminalAST);
 
-        if (labelAST) {
-            const label = labelAST.getText();
-            const rf = this.getCurrentRuleFunction()!;
-            if (labelAST.parent?.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
-                // Add Token _X and List<Token> X decls.
-                this.defineImplicitLabel(id, matchOp);
-                const l = this.getTokenListLabelDecl(label);
-                rf.addContextDecl(id.getAltLabel()!, l);
-            } else {
-                const d = this.getTokenLabelDecl(label);
-                matchOp.labels.push(d);
-                rf.addContextDecl(id.getAltLabel()!, d);
-            }
-        }
-
-        if (this.controller.needsImplicitLabel(id, matchOp)) {
-            this.defineImplicitLabel(id, matchOp);
-        }
-
-        const listLabelOp = this.getAddToListOpIfListLabelPresent(matchOp, labelAST);
-
-        return [matchOp, listLabelOp!];
+        return [matchOp, this.addTokenLabels(id, matchOp, labelAST)];
     }
 
     public getTokenLabelDecl(label: string): Decl {
@@ -174,7 +144,7 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public getTokenListLabelDecl(label: string): TokenListDecl {
-        return new TokenListDecl(this, this.gen.target.getListLabel(label));
+        return new TokenListDecl(this, this.gen.targetGenerator.renderListLabelName(label));
     }
 
     public set(setAST: GrammarAST, labelAST: GrammarAST | null, invert: boolean): SrcOp[] {
@@ -185,56 +155,19 @@ export class ParserFactory implements IOutputModelFactory {
             matchOp = new MatchSet(this, setAST);
         }
 
-        if (labelAST !== null) {
-            const label = labelAST.getText();
-            const rf = this.getCurrentRuleFunction()!;
-            if (labelAST.parent?.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
-                this.defineImplicitLabel(setAST, matchOp);
-                const l = this.getTokenListLabelDecl(label);
-                rf.addContextDecl(setAST.getAltLabel()!, l);
-            } else {
-                const d = this.getTokenLabelDecl(label);
-                matchOp.labels.push(d);
-                rf.addContextDecl(setAST.getAltLabel()!, d);
-            }
-        }
-
-        if (this.controller.needsImplicitLabel(setAST, matchOp)) {
-            this.defineImplicitLabel(setAST, matchOp);
-        }
-
-        const listLabelOp = this.getAddToListOpIfListLabelPresent(matchOp, labelAST);
-
-        return [matchOp, listLabelOp!];
+        return [matchOp, this.addTokenLabels(setAST, matchOp, labelAST)!];
     }
 
     public wildcard(ast: GrammarAST, labelAST: GrammarAST | null): SrcOp[] {
         const wild = new Wildcard(this, ast);
 
-        if (labelAST) {
-            const label = labelAST.getText();
-            const d = this.getTokenLabelDecl(label);
-            wild.labels.push(d);
-            this.getCurrentRuleFunction()!.addContextDecl(ast.getAltLabel()!, d);
-            if (labelAST.parent?.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
-                const l = this.getTokenListLabelDecl(label);
-                this.getCurrentRuleFunction()!.addContextDecl(ast.getAltLabel()!, l);
-            }
-        }
-
-        if (this.controller.needsImplicitLabel(ast, wild)) {
-            this.defineImplicitLabel(ast, wild);
-        }
-
-        const listLabelOp = this.getAddToListOpIfListLabelPresent(wild, labelAST);
-
-        return [wild, listLabelOp!];
+        return [wild, this.addTokenLabels(ast, wild, labelAST)!];
     }
 
     public getChoiceBlock(blkAST: BlockAST, alts: CodeBlockForAlt[], labelAST: GrammarAST | null): Choice {
         const decision = (blkAST.atnState as DecisionState).decision;
         let c: Choice;
-        if (!this.forceAtn && disjoint(this.g.decisionLookahead[decision])) {
+        if (!this.forceAtn && disjoint(this.grammar.decisionLookahead[decision])) {
             c = this.getLL1ChoiceBlock(blkAST, alts);
         } else {
             c = this.getComplexChoiceBlock(blkAST, alts);
@@ -248,7 +181,7 @@ export class ParserFactory implements IOutputModelFactory {
             this.getCurrentRuleFunction()!.addContextDecl(labelAST.getAltLabel()!, d);
 
             if (labelAST.parent?.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
-                const listLabel = this.gen.target.getListLabel(label);
+                const listLabel = this.gen.targetGenerator.renderListLabelName(label);
                 const l = new TokenListDecl(this, listLabel);
                 this.getCurrentRuleFunction()!.addContextDecl(labelAST.getAltLabel()!, l);
             }
@@ -268,7 +201,7 @@ export class ParserFactory implements IOutputModelFactory {
                 decision = (ebnfRoot.atnState as DecisionState).decision;
             }
 
-            if (disjoint(this.g.decisionLookahead[decision])) {
+            if (disjoint(this.grammar.decisionLookahead[decision])) {
                 return this.getLL1EBNFBlock(ebnfRoot, alts);
             }
         }
@@ -330,17 +263,17 @@ export class ParserFactory implements IOutputModelFactory {
         let c;
         switch (ebnf) {
             case ANTLRv4Parser.OPTIONAL: {
-                c = new OptionalBlock(this, ebnfRoot, alts);
+                c = new OptionalBlock(this, ebnfRoot, alts, !this.forceAtn);
                 break;
             }
 
             case ANTLRv4Parser.CLOSURE: {
-                c = new StarBlock(this, ebnfRoot as IQuantifierAST, alts);
+                c = new StarBlock(this, ebnfRoot as IQuantifierAST, alts, !this.forceAtn);
                 break;
             }
 
             case ANTLRv4Parser.POSITIVE_CLOSURE: {
-                c = new PlusBlock(this, ebnfRoot as IQuantifierAST, alts);
+                c = new PlusBlock(this, ebnfRoot as IQuantifierAST, alts, !this.forceAtn);
                 break;
             }
 
@@ -352,7 +285,7 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public getLL1Test(look: IntervalSet, blkAST: GrammarAST): SrcOp[] {
-        return [new TestSetInline(this, blkAST, look, this.gen.target.getInlineTestSetWordSize())];
+        return [new TestSetInline(this, blkAST, look, this.gen.targetGenerator.inlineTestSetWordSize)];
     }
 
     public getGenerator(): CodeGenerator {
@@ -371,10 +304,9 @@ export class ParserFactory implements IOutputModelFactory {
         if (r.namedActions.has("after") || r.namedActions.has("finally")) {
             // See OutputModelController.buildLeftRecursiveRuleFunction and Parser.exitRule for other places
             // which set stop.
-            const gen = this.getGenerator();
-            const codegenTemplates = gen.templates;
-            const setStopTokenAST = codegenTemplates.getInstanceOf("recRuleSetStopToken")!;
-            const setStopTokenAction = new Action(this, ruleFunction.ruleCtx, setStopTokenAST);
+            const targetGenerator = this.getGenerator().targetGenerator;
+            const code = targetGenerator.renderRecRuleSetStopToken();
+            const setStopTokenAction = new Action(this, ruleFunction.ruleCtx, code);
             const ops = new Array<SrcOp>(1);
             ops.push(setStopTokenAction);
 
@@ -395,18 +327,19 @@ export class ParserFactory implements IOutputModelFactory {
     public defineImplicitLabel(ast: GrammarAST, op: ILabeledOp): void {
         let d: Decl;
 
+        const generator = this.gen.targetGenerator;
         if (ast.getType() === ANTLRv4Parser.SET || ast.getType() === ANTLRv4Parser.WILDCARD) {
-            const implLabel = this.gen.target.getImplicitSetLabel(String(ast.token!.tokenIndex));
+            const implLabel = this.gen.targetGenerator.renderImplicitSetLabel(String(ast.token!.tokenIndex));
             d = this.getTokenLabelDecl(implLabel);
             (d as TokenDecl).isImplicit = true;
         } else if (ast.getType() === ANTLRv4Parser.RULE_REF) { // A rule reference?
-            const r = this.g.getRule(ast.getText())!;
-            const implLabel = this.gen.target.getImplicitRuleLabel(ast.getText());
-            const ctxName = this.gen.target.getRuleFunctionContextStructName(r);
+            const r = this.grammar.getRule(ast.getText())!;
+            const implLabel = this.gen.targetGenerator.renderImplicitRuleLabel(ast.getText());
+            const ctxName = generator.getRuleFunctionContextStructName(r);
             d = new RuleContextDecl(this, implLabel, ctxName);
             (d as RuleContextDecl).isImplicit = true;
         } else {
-            const implLabel = this.gen.target.getImplicitTokenLabel(ast.getText());
+            const implLabel = this.gen.targetGenerator.renderImplicitTokenLabel(ast.getText());
             d = this.getTokenLabelDecl(implLabel);
             (d as TokenDecl).isImplicit = true;
         }
@@ -420,12 +353,44 @@ export class ParserFactory implements IOutputModelFactory {
     public getAddToListOpIfListLabelPresent(op: ILabeledOp, label: GrammarAST | null): AddToLabelList | null {
         let labelOp = null;
         if (label?.parent?.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
-            const target = this.gen.target;
-            const listLabel = target.getListLabel(label.getText());
-            const listRuntimeName = target.escapeIfNeeded(listLabel);
+            const targetGenerator = this.gen.targetGenerator;
+            const listLabel = targetGenerator.renderListLabelName(label.getText());
+            const listRuntimeName = targetGenerator.escapeIfNeeded(listLabel);
             labelOp = new AddToLabelList(this, listRuntimeName, op.labels[0]);
         }
 
         return labelOp;
+    }
+
+    /**
+     * Declares the label of a token match (token ref, set or wildcard). A list label (`x+=`) gets an implicit
+     * token label plus the list, so the list doesn't share its name with a single token label. Also adds an
+     * implicit label if actions need one.
+     *
+     * @param ast The matched element.
+     * @param op The match operation.
+     * @param labelAST The label, if there's one.
+     *
+     * @returns The operation that adds the match to the list label, if there's one.
+     */
+    private addTokenLabels(ast: GrammarAST, op: ILabeledOp, labelAST: GrammarAST | null): AddToLabelList | null {
+        if (labelAST) {
+            const label = labelAST.getText();
+            const rf = this.getCurrentRuleFunction()!;
+            if (labelAST.parent?.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
+                this.defineImplicitLabel(ast, op);
+                rf.addContextDecl(ast.getAltLabel()!, this.getTokenListLabelDecl(label));
+            } else {
+                const d = this.getTokenLabelDecl(label);
+                op.labels.push(d);
+                rf.addContextDecl(ast.getAltLabel()!, d);
+            }
+        }
+
+        if (this.controller.needsImplicitLabel(ast, op)) {
+            this.defineImplicitLabel(ast, op);
+        }
+
+        return this.getAddToListOpIfListLabelPresent(op, labelAST);
     }
 }

@@ -3,7 +3,6 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { ModelElement } from "../../misc/ModelElement.js";
 import { ActionAST } from "../../tool/ast/ActionAST.js";
 import { ActionTranslator } from "../ActionTranslator.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
@@ -28,8 +27,7 @@ export class SemPred extends Action {
      *
      * `{pred}?<fail={"Java literal"}>`
      */
-    @ModelElement
-    public failChunks: ActionChunk[];
+    public failChunks?: ActionChunk[];
 
     public constructor(factory: IOutputModelFactory, ast: ActionAST) {
         super(factory, ast);
@@ -42,18 +40,18 @@ export class SemPred extends Action {
             this.predicate = this.predicate.substring(1, this.predicate.length - 2);
         }
 
-        this.predicate = gen.target.getTargetStringLiteralFromString(this.predicate);
+        this.predicate = gen.targetGenerator.getTargetStringLiteralFromString(this.predicate);
         if (!failNode) {
             return;
         }
 
         if (failNode instanceof ActionAST) {
             const failActionNode = failNode;
-            const rf = factory.getCurrentRuleFunction() ?? null;
+            const rf = factory.getCurrentRuleFunction();
             this.failChunks = ActionTranslator.translateAction(factory, rf, failActionNode.token!, failActionNode);
         } else {
-            this.msg = gen.target.getTargetStringLiteralFromANTLRStringLiteral(gen, failNode.getText(), true,
-                true);
+            this.msg = gen.targetGenerator.getTargetStringLiteralFromANTLRStringLiteral(failNode.getText(), true, true);
         }
     }
+
 }

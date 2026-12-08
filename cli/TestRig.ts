@@ -5,10 +5,8 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-/*
-   eslint-disable @typescript-eslint/no-unsafe-function-type,
-   @typescript-eslint/no-unsafe-return
- */
+import * as nodeFs from "fs";
+import { resolve } from "node:path";
 
 import { program } from "commander";
 
@@ -17,10 +15,10 @@ import {
     PredictionMode, type ATNSimulator, type Recognizer
 } from "antlr4ng";
 
-import { readFile } from "fs/promises";
-import { resolve } from "path";
-import { pathToFileURL } from "url";
-
+import { memfs } from "memfs";
+import type { IndexedObject } from "../src/support/helpers.js";
+import { useFileSystem } from "../src/tool-parameters.js";
+import { pathToFileURL } from "node:url";
 import { parseBoolean } from "./cli-options.js";
 
 type Constructor<T extends Recognizer<ATNSimulator>> = abstract new (...args: unknown[]) => T;
@@ -31,7 +29,7 @@ interface ModuleType<T extends Recognizer<ATNSimulator>> {
 }
 
 /** Allows to test for instance members (like rule methods). */
-type IndexableParser = Parser & Record<string, unknown>;
+type IndexableParser = IndexedObject<Parser>;
 
 /** The common form of a rule method in a parser. */
 type RuleMethod = () => ParserRuleContext;
@@ -57,13 +55,6 @@ program
     .option<boolean>("--diagnostics", "Print out diagnostic information", parseBoolean, false)
     .option<boolean>("--sll", "Use SLL prediction mode (instead of LL)", parseBoolean, false)
     .argument("[inputFiles...]", "Input files")
-    .action((grammar, startRuleName, inputFiles, options) => {
-        console.log("\nGrammar:", grammar);
-        console.log("Start Rule:", startRuleName);
-        console.log("Input Files:", inputFiles);
-        console.log("Options: ", options);
-        console.log();
-    })
     .parse();
 
 const testRigOptions = program.opts<ITestRigCliParameters>();
@@ -71,16 +62,12 @@ testRigOptions.grammar = program.args[0];
 testRigOptions.startRuleName = program.args[1];
 testRigOptions.inputFiles = program.args.slice(2);
 
+// Prepare the virtual file system.
+const { fs } = memfs();
+useFileSystem(fs);
+
 /**
  * Run a lexer/parser combo, optionally printing tree string. Optionally taking input file.
- *
- *  $ java org.antlr.v4.runtime.misc.TestRig GrammarName startRuleName
- *        [-tree]
- *        [-tokens] [-gui] [-ps file.ps]
- *        [-trace]
- *        [-diagnostics]
- *        [-SLL]
- *        [input-filename(s)]
  */
 export class TestRig {
     public static readonly LEXER_START_RULE_NAME = "tokens";
@@ -98,7 +85,7 @@ export class TestRig {
 
         const files = testRigOptions.inputFiles ?? [];
         for (const inputFile of files) {
-            const content = await readFile(resolve(inputFile), { encoding: "utf-8" });
+            const content = await nodeFs.promises.readFile(resolve(inputFile), { encoding: "utf-8" });
             const charStream = CharStream.fromString(content);
             if (files.length > 1) {
                 console.log(inputFile);
@@ -151,10 +138,12 @@ export class TestRig {
         if (typeof parser[testRigOptions.startRuleName] === "function") {
             tree = (parser[testRigOptions.startRuleName] as RuleMethod)();
         } else {
-            console.error(`Method ${testRigOptions.startRuleName} not found in the class or is not a function`);
+            console.error(`\nMethod ${testRigOptions.startRuleName} not found in the class or it is not a function\n`);
+
+            process.exit(1);
         }
 
-        if (testRigOptions.tree && tree) {
+        if (testRigOptions.tree) {
             console.log(tree.toStringTree(parser));
         }
     }
@@ -166,6 +155,7 @@ export class TestRig {
             const module = await import(pathToFileURL(fileName).href) as ModuleType<T>;
 
             // Helper function to check if a class extends another class (directly or indirectly).
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
             const extendsClass = (child: Function, parent: Function): boolean => {
                 let proto = child.prototype as unknown;
                 while (proto) {
@@ -192,9 +182,12 @@ export class TestRig {
             }
 
             // @ts-expect-error - We know that TargetClass is a non-abstract constructor
-            return new targetClass();
+            return new targetClass() as T;
         } catch (e) {
-            throw new Error(`Could not load class ${t.name} from ${fileName}: ${e}`);
+            const message = e instanceof Error ? e.message : String(e);
+            console.error(`\nCould not load class ${t.name} from ${fileName}: \n${message}\n`);
+
+            process.exit(1);
         }
     }
 }

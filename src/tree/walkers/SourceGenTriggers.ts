@@ -24,10 +24,12 @@ import { TreeParser } from "../TreeParser.js";
 
 interface IAltResults {
     altCodeBlock?: CodeBlockForAlt;
-    ops: SrcOp[];
+    ops: Array<SrcOp | null>;
 }
 
 export class SourceGenTriggers extends TreeParser {
+    public hasLookaheadBlock: boolean;
+
     // A list of token types used for lookahead checks.
     private static readonly singleAtomLookaheadValues = [
         ANTLRv4Lexer.ASSIGN,
@@ -45,8 +47,6 @@ export class SourceGenTriggers extends TreeParser {
         ANTLRv4Lexer.ACTION,
         ...this.singleAtomLookaheadValues,
     ];
-
-    public hasLookaheadBlock: boolean;
 
     private controller?: OutputModelController;
 
@@ -69,20 +69,8 @@ export class SourceGenTriggers extends TreeParser {
                 if (this.input.lookahead(1) === Constants.Down) {
                     this.match(this.input, Constants.Down);
 
-                    let matchCount = 0;
-                    while (true) {
-                        const lookahead = this.input.lookahead(1);
-                        if (lookahead >= ANTLRv4Lexer.ACTION && lookahead <= ANTLRv4Lexer.WILDCARD) {
-                            this.matchAny();
-                        } else {
-                            if (matchCount >= 1) {
-                                break;
-                            }
-
-                            throw new EarlyExitException(1);
-                        }
-
-                        matchCount++;
+                    if (this.matchAnyUntilUp() === 0) {
+                        throw new EarlyExitException(1);
                     }
 
                     this.match(this.input, Constants.Up);
@@ -182,7 +170,7 @@ export class SourceGenTriggers extends TreeParser {
 
                 result.altCodeBlock = this.controller!.epsilon(this.controller!.currentOuterMostAlt, outerMost);
             } else {
-                const elems = new Array<SrcOp>();
+                const elems = new Array<SrcOp | null>();
                 result.altCodeBlock = this.controller!.alternative(this.controller!.currentOuterMostAlt, outerMost);
                 result.altCodeBlock.ops = result.ops = elems;
                 this.controller!.currentBlock = result.altCodeBlock;
@@ -230,8 +218,8 @@ export class SourceGenTriggers extends TreeParser {
         return result;
     }
 
-    private element(): SrcOp[] {
-        let result: SrcOp[] = [];
+    private element(): Array<SrcOp | null> {
+        let result: Array<SrcOp | null> = [];
 
         try {
             switch (this.input.lookahead(1)) {
@@ -346,8 +334,8 @@ export class SourceGenTriggers extends TreeParser {
         return result;
     }
 
-    private labeledElement(): SrcOp[] {
-        let result: SrcOp[] = [];
+    private labeledElement(): Array<SrcOp | null> {
+        let result: Array<SrcOp | null> = [];
 
         try {
             const lookahead = this.input.lookahead(1);
@@ -571,8 +559,8 @@ export class SourceGenTriggers extends TreeParser {
         return result;
     }
 
-    private blockSet(label: GrammarAST | null, invert: boolean): SrcOp[] {
-        let result: SrcOp[] = [];
+    private blockSet(label: GrammarAST | null, invert: boolean): Array<SrcOp | null> {
+        let result: Array<SrcOp | null> = [];
 
         try {
             const set = this.match(this.input, ANTLRv4Lexer.SET)!;
@@ -613,8 +601,8 @@ export class SourceGenTriggers extends TreeParser {
         return result;
     }
 
-    private atom(label: GrammarAST | null, invert: boolean): SrcOp[] {
-        let result: SrcOp[] = [];
+    private atom(label: GrammarAST | null, invert: boolean): Array<SrcOp | null> {
+        let result: Array<SrcOp | null> = [];
 
         try {
             switch (this.input.lookahead(1)) {
@@ -813,8 +801,8 @@ export class SourceGenTriggers extends TreeParser {
         }
     }
 
-    private terminal(label: GrammarAST | null): SrcOp[] {
-        let result: SrcOp[] = [];
+    private terminal(label: GrammarAST | null): Array<SrcOp | null> {
+        let result: Array<SrcOp | null> = [];
 
         try {
             const lookahead = this.input.lookahead(1);
@@ -853,7 +841,7 @@ export class SourceGenTriggers extends TreeParser {
                     const lookahead3 = this.input.lookahead(3);
                     if (lookahead3 === ANTLRv4Lexer.ARG_ACTION) {
                         const lookahead4 = this.input.lookahead(4);
-                        if (lookahead4 >= ANTLRv4Lexer.ACTION && lookahead4 <= ANTLRv4Lexer.WILDCARD) {
+                        if (lookahead4 > Constants.Up) {
                             const tokenRef = this.match(this.input, ANTLRv4Lexer.TOKEN_REF)!;
                             this.match(this.input, Constants.Down);
                             const argAction = this.match(this.input, ANTLRv4Lexer.ARG_ACTION)!;
@@ -886,8 +874,7 @@ export class SourceGenTriggers extends TreeParser {
                             }
                         }
                     } else {
-                        if ((lookahead3 === ANTLRv4Lexer.ACTION)
-                            || (lookahead3 >= ANTLRv4Lexer.ARG_OR_CHARSET && lookahead3 <= ANTLRv4Lexer.WILDCARD)) {
+                        if (lookahead3 > Constants.Up) {
                             const tokenRef = this.match(this.input, ANTLRv4Lexer.TOKEN_REF)!;
                             this.match(this.input, Constants.Down);
                             this.matchAny();

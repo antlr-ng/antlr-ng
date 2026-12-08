@@ -3,10 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { ModelElement } from "../../misc/ModelElement.js";
-import { OrderedHashMap } from "../../misc/OrderedHashMap.js";
-import type { IToolParameters } from "../../tool-parameters.js";
-import { IOutputModelFactory } from "../IOutputModelFactory.js";
+import { type IOutputModelFactory } from "../IOutputModelFactory.js";
 import { Action } from "./Action.js";
 import { OutputFile } from "./OutputFile.js";
 
@@ -15,11 +12,7 @@ import { OutputFile } from "./OutputFile.js";
  *  These are the rules specific events triggered by a parse tree visitor.
  */
 export class ListenerFile extends OutputFile {
-    // These fields are used in some code generation templates:
-
-    public genPackage?: string;
     public accessLevel?: string;
-    public exportMacro?: string;
     public grammarName: string;
     public parserName: string;
 
@@ -30,25 +23,22 @@ export class ListenerFile extends OutputFile {
      * For listener contexts created for a labeled outer alternative, maps from a listener context name to the name
      * of the rule which defines the context.
      */
-    public listenerLabelRuleNames = new OrderedHashMap<string, string>();
+    public listenerLabelRuleNames = new Map<string, string>();
 
-    @ModelElement
-    public header: Action;
+    public header?: Action;
 
-    @ModelElement
     public namedActions: Map<string, Action>;
 
-    public constructor(factory: IOutputModelFactory, fileName: string, toolParameters: IToolParameters) {
+    public constructor(factory: IOutputModelFactory, fileName: string) {
         super(factory, fileName);
 
-        const g = factory.g;
-        this.parserName = g.getRecognizerName();
-        this.grammarName = g.name;
-        this.namedActions = this.buildNamedActions(g, (ast) => {
+        this.parserName = factory.grammar.getRecognizerName();
+        this.grammarName = factory.grammar.name;
+        this.namedActions = this.buildNamedActions((ast) => {
             return ast.getScope() === null;
         });
 
-        for (const r of g.rules.values()) {
+        for (const r of factory.grammar.rules.values()) {
             const labels = r.getAltLabels();
             if (labels !== null) {
                 for (const key of labels.keys()) {
@@ -61,13 +51,12 @@ export class ListenerFile extends OutputFile {
             }
         }
 
-        const ast = g.namedActions.get("header");
+        const ast = factory.grammar.namedActions.get("header");
         if (ast?.getScope() === null) {
             this.header = new Action(factory, ast);
         }
 
-        this.genPackage = toolParameters.package;
-        this.accessLevel = g.getOptionString("accessLevel");
-        this.exportMacro = g.getOptionString("exportMacro");
+        this.accessLevel = factory.grammar.getOptionString("accessLevel");
     }
+
 }

@@ -5,19 +5,16 @@
 
 /* eslint-disable jsdoc/require-param, jsdoc/require-returns */
 
-import type { IST } from "stringtemplate4ts";
-
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 
 import { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
 import { SourceGenTriggers } from "../tree/walkers/SourceGenTriggers.js";
 
+import type { IGenerationOptions } from "../config/config.js";
 import { Utils } from "../misc/Utils.js";
-import type { IToolParameters } from "../tool-parameters.js";
 import { Alternative } from "../tool/Alternative.js";
 import type { ErrorManager } from "../tool/ErrorManager.js";
-import { Grammar } from "../tool/Grammar.js";
-import { IssueCode } from "../tool/Issues.js";
+import type { Grammar } from "../tool/Grammar.js";
 import { LeftRecursiveRule } from "../tool/LeftRecursiveRule.js";
 import { Rule } from "../tool/Rule.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
@@ -37,7 +34,6 @@ import { LeftRecursiveRuleFunction } from "./model/LeftRecursiveRuleFunction.js"
 import { Lexer } from "./model/Lexer.js";
 import { LexerFile } from "./model/LexerFile.js";
 import { ListenerFile } from "./model/ListenerFile.js";
-import { OutputModelObject } from "./model/OutputModelObject.js";
 import { Parser } from "./model/Parser.js";
 import { ParserFile } from "./model/ParserFile.js";
 import { RuleActionFunction } from "./model/RuleActionFunction.js";
@@ -64,77 +60,73 @@ export class OutputModelController {
     private walker: SourceGenTriggers;
 
     private currentRuleStack = new Array<RuleFunction>();
-    private errorManager: ErrorManager;
 
-    public constructor(factory: IOutputModelFactory) {
+    public constructor(factory: IOutputModelFactory, private errorManager: ErrorManager, private grammar: Grammar) {
         this.factory = factory;
-        this.errorManager = factory.g.tool.errorManager;
     }
 
     /**
      * Build a file with a parser containing rule functions. Use the controller as factory in SourceGenTriggers so
      * it triggers codegen extensions too, not just the factory functions in this factory.
      */
-    public buildParserOutputModel(header: boolean, toolParameters: IToolParameters): OutputModelObject {
+    public buildParserOutputModel(header: boolean, options: IGenerationOptions): ParserFile {
         const gen = this.factory.getGenerator()!;
-        const file = this.parserFile(gen.getRecognizerFileName(header), toolParameters);
+        const file = this.parserFile(gen.getRecognizerFileName(header), options);
         file.parser = this.parser(file);
 
-        const g = this.factory.g;
-        for (const r of g.rules.values()) {
+        for (const r of this.grammar.rules.values()) {
             this.buildRuleFunction(file.parser, r);
         }
 
         return file;
     }
 
-    public buildLexerOutputModel(header: boolean, toolParameters: IToolParameters): OutputModelObject {
+    public buildLexerOutputModel(header: boolean): LexerFile {
         const gen = this.factory.getGenerator()!;
-        const file = this.lexerFile(gen.getRecognizerFileName(header), toolParameters);
+        const file = this.lexerFile(gen.getRecognizerFileName(header));
         file.lexer = this.lexer(file);
 
-        const g = this.factory.g;
-        for (const r of g.rules.values()) {
+        for (const r of this.grammar.rules.values()) {
             this.buildLexerRuleActions(file.lexer, r);
         }
 
         return file;
     }
 
-    public buildListenerOutputModel(header: boolean, toolParameters: IToolParameters): OutputModelObject {
+    public buildListenerOutputModel(header: boolean): ListenerFile {
         const gen = this.factory.getGenerator()!;
 
-        return new ListenerFile(this.factory, gen.getListenerFileName(header), toolParameters);
+        return new ListenerFile(this.factory, gen.getListenerFileName(header));
     }
 
-    public buildBaseListenerOutputModel(header: boolean, toolParameters: IToolParameters): OutputModelObject {
+    public buildBaseListenerOutputModel(header: boolean): BaseListenerFile {
         const gen = this.factory.getGenerator()!;
 
-        return new BaseListenerFile(this.factory, gen.getBaseListenerFileName(header), toolParameters);
+        return new BaseListenerFile(this.factory, gen.getBaseListenerFileName(header));
     }
 
-    public buildVisitorOutputModel(header: boolean, toolParameters: IToolParameters): OutputModelObject {
+    public buildVisitorOutputModel(header: boolean): VisitorFile {
         const gen = this.factory.getGenerator()!;
 
-        return new VisitorFile(this.factory, gen.getVisitorFileName(header), toolParameters);
+        return new VisitorFile(this.factory, gen.getVisitorFileName(header));
     }
 
-    public buildBaseVisitorOutputModel(header: boolean, toolParameters: IToolParameters): OutputModelObject {
+    public buildBaseVisitorOutputModel(header: boolean): BaseVisitorFile {
         const gen = this.factory.getGenerator()!;
 
-        return new BaseVisitorFile(this.factory, gen.getBaseVisitorFileName(header), toolParameters);
+        return new BaseVisitorFile(this.factory, gen.getBaseVisitorFileName(header));
     }
 
-    public parserFile(fileName: string, toolParameters: IToolParameters): ParserFile {
-        return this.factory.parserFile(fileName, toolParameters)!;
+    public parserFile(fileName: string, options: IGenerationOptions): ParserFile {
+        return this.factory.parserFile(fileName, options)!;
     }
 
     public parser(file: ParserFile): Parser {
         return this.factory.parser(file)!;
     }
 
-    public lexerFile(fileName: string, toolParameters: IToolParameters): LexerFile {
-        return new LexerFile(this.factory, fileName, toolParameters);
+    public lexerFile(fileName: string): LexerFile {
+        return new LexerFile(this.factory, fileName);
     }
 
     public lexer(file: LexerFile): Lexer {
@@ -142,7 +134,7 @@ export class OutputModelController {
     }
 
     /**
-     * Create RuleFunction per rule and update sempreds,actions of parser output object with stuff found in r.
+     * Create RuleFunction per rule and update sempreds, actions of parser output object with stuff found in r.
      */
     public buildRuleFunction(parser: Parser, r: Rule): void {
         const ruleFunction = this.rule(r);
@@ -151,33 +143,32 @@ export class OutputModelController {
         ruleFunction.fillNamedActions(this.factory, r);
 
         if (r instanceof LeftRecursiveRule) {
-            this.buildLeftRecursiveRuleFunction(r, ruleFunction as LeftRecursiveRuleFunction);
+            this.buildLeftRecursiveRuleFunction(parser, r, ruleFunction as LeftRecursiveRuleFunction);
         } else {
             this.buildNormalRuleFunction(r, ruleFunction);
         }
 
-        const g = this.getGrammar();
         for (const a of r.actions) {
             if (a instanceof PredAST) {
-                const p = a;
                 let rsf = parser.sempredFuncs.get(r);
                 if (rsf === undefined) {
                     rsf = new RuleSempredFunction(this.factory, r, ruleFunction.ctxType);
                     parser.sempredFuncs.set(r, rsf);
                 }
-                rsf.actions.set(g.sempreds.get(p)!, new Action(this.factory, p));
+                rsf.actions.set(this.grammar.sempreds.get(a) ?? 0, new Action(this.factory, a));
             }
         }
 
         this.popCurrentRule();
     }
 
-    public buildLeftRecursiveRuleFunction(r: LeftRecursiveRule, ruleFunction: LeftRecursiveRuleFunction): void {
+    public buildLeftRecursiveRuleFunction(parser: Parser, r: LeftRecursiveRule,
+        ruleFunction: LeftRecursiveRuleFunction): void {
         this.buildNormalRuleFunction(r, ruleFunction);
 
         // Now inject code to start alts.
         const gen = this.factory.getGenerator()!;
-        const codegenTemplates = gen.templates;
+        const targetGenerator = gen.targetGenerator;
 
         // Pick out alt(s) for primaries.
         const outerAlt = ruleFunction.code[0] as CodeBlockForOuterMostAlt;
@@ -211,50 +202,38 @@ export class OutputModelController {
                 continue;
             }
 
-            const altActionST = codegenTemplates.getInstanceOf("recRuleReplaceContext")!;
-            altActionST.add("ctxName", Utils.capitalize(altInfo.altLabel));
-            const altAction = new Action(this.factory, ruleFunction.altLabelCtxs!.get(altInfo.altLabel)!, altActionST);
+            const code = targetGenerator.renderRecRuleReplaceContext(Utils.capitalize(altInfo.altLabel));
+            const altAction = new Action(this.factory, ruleFunction.altLabelCtxs!.get(altInfo.altLabel), code);
             const alt = primaryAltsCode[i];
             alt.insertOp(0, altAction);
         }
 
         // Insert code to set ctx.stop after primary block and before op * loop.
-        const setStopTokenAST = codegenTemplates.getInstanceOf("recRuleSetStopToken")!;
-        const setStopTokenAction = new Action(this.factory, ruleFunction.ruleCtx, setStopTokenAST);
+        let code = targetGenerator.renderRecRuleSetStopToken();
+        const setStopTokenAction = new Action(this.factory, ruleFunction.ruleCtx, code);
         outerAlt.insertOp(1, setStopTokenAction);
 
         // Insert code to set previous context at start of * loop.
-        const setPrevCtx = codegenTemplates.getInstanceOf("recRuleSetPrevCtx")!;
-        const setPrevCtxAction = new Action(this.factory, ruleFunction.ruleCtx, setPrevCtx);
+        code = targetGenerator.renderRecRuleSetPrevCtx();
+        const setPrevCtxAction = new Action(this.factory, ruleFunction.ruleCtx, code);
         opAltStarBlock.addIterationOp(setPrevCtxAction);
 
         // Insert code in front of each op alt to create specialized ctx if there was an alt label.
+        const altInfos = Array.from(r.recOpAlts.values());
         for (let i = 0; i < opAltsCode.length; i++) {
-            let altActionST: IST;
-            const altInfo = r.recOpAlts.getElement(i)!;
-            let templateName: string;
+            const altInfo = altInfos[i];
+
             if (altInfo.altLabel !== undefined) {
-                templateName = "recRuleLabeledAltStartAction";
-                altActionST = codegenTemplates.getInstanceOf(templateName)!;
-                altActionST.add("currentAltLabel", altInfo.altLabel);
+                code = targetGenerator.renderRecRuleLabeledAltStartAction(
+                    parser.name, r.name, altInfo.altLabel, altInfo.leftRecursiveRuleRefLabel, altInfo.isListLabel,
+                );
             } else {
-                templateName = "recRuleAltStartAction";
-                altActionST = codegenTemplates.getInstanceOf(templateName)!;
-                altActionST.add("ctxName", Utils.capitalize(r.name));
-            }
-
-            altActionST.add("ruleName", r.name);
-
-            // Add label of any lr ref we deleted.
-            altActionST.add("label", altInfo.leftRecursiveRuleRefLabel);
-            if (altActionST.impl!.formalArguments!.has("isListLabel")) {
-                altActionST.add("isListLabel", altInfo.isListLabel);
-            } else if (altInfo.isListLabel) {
-                this.errorManager.toolError(IssueCode.CodeTemplateArgIssue, templateName, "isListLabel");
+                code = targetGenerator.renderRecRuleAltStartAction(parser.name, r.name, r.name,
+                    altInfo.leftRecursiveRuleRefLabel, altInfo.isListLabel);
             }
 
             const decl = ruleFunction.altLabelCtxs!.get(altInfo.altLabel!)!;
-            const altAction = new Action(this.factory, decl, altActionST);
+            const altAction = new Action(this.factory, decl, code);
             opAltsCode[i].insertOp(0, altAction);
         }
     }
@@ -270,7 +249,7 @@ export class OutputModelController {
         // Walk AST of rule alts/elements.
         ruleFunction.code = this.walker.block(null, null)!;
         ruleFunction.hasLookaheadBlock = this.walker.hasLookaheadBlock;
-        ruleFunction.ctxType = gen.target.getRuleFunctionContextStructName(ruleFunction);
+        ruleFunction.ctxType = gen.targetGenerator.getRuleFunctionContextStructName(r);
         ruleFunction.postamble = this.rulePostamble(ruleFunction, r);
     }
 
@@ -280,8 +259,7 @@ export class OutputModelController {
         }
 
         const gen = this.factory.getGenerator()!;
-        const g = this.factory.g;
-        const ctxType = gen.target.getRuleFunctionContextStructName(r);
+        const ctxType = gen.targetGenerator.lexerRuleContext;
         const raf = lexer.actionFuncs.get(r) ?? new RuleActionFunction(this.factory, r, ctxType);
 
         for (const a of r.actions) {
@@ -292,9 +270,9 @@ export class OutputModelController {
                     rsf = new RuleSempredFunction(this.factory, r, ctxType);
                     lexer.sempredFuncs.set(r, rsf);
                 }
-                rsf.actions.set(g.sempreds.get(p)!, new Action(this.factory, p));
+                rsf.actions.set(this.grammar.sempreds.get(p) ?? 0, new Action(this.factory, p));
             } else if (a.getType() === ANTLRv4Parser.ACTION) {
-                raf.actions.set(g.lexerActions.get(a)!, new Action(this.factory, a));
+                raf.actions.set(this.grammar.lexerActions.get(a) ?? 0, new Action(this.factory, a));
             }
         }
 
@@ -312,15 +290,11 @@ export class OutputModelController {
         return this.factory.rulePostamble(ruleFunction, r)!;
     }
 
-    public getGrammar(): Grammar {
-        return this.factory.g;
-    }
-
     public alternative(alt: Alternative, outerMost: boolean): CodeBlockForAlt {
         return this.factory.alternative(alt, outerMost)!;
     }
 
-    public finishAlternative(blk: CodeBlockForAlt, ops: SrcOp[], outerMost: boolean): CodeBlockForAlt {
+    public finishAlternative(blk: CodeBlockForAlt, ops: Array<SrcOp | null>, outerMost: boolean): CodeBlockForAlt {
         return this.factory.finishAlternative(blk, ops);
     }
 
@@ -328,17 +302,17 @@ export class OutputModelController {
         return this.factory.ruleRef(id, label, args)!;
     }
 
-    public tokenRef(id: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): SrcOp[] {
-        return this.factory.tokenRef(id, label, args)!;
+    public tokenRef(id: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null> {
+        return this.factory.tokenRef(id, label, args);
     }
 
-    public stringRef(id: GrammarAST, label: GrammarAST | null): SrcOp[] {
-        return this.factory.stringRef(id, label)!;
+    public stringRef(id: GrammarAST, label: GrammarAST | null): Array<SrcOp | null> {
+        return this.factory.stringRef(id, label);
     }
 
     /** (A|B|C) possibly with ebnfRoot and label. */
-    public set(setAST: GrammarAST, labelAST: GrammarAST | null, invert: boolean): SrcOp[] {
-        return this.factory.set(setAST, labelAST, invert)!;
+    public set(setAST: GrammarAST, labelAST: GrammarAST | null, invert: boolean): Array<SrcOp | null> {
+        return this.factory.set(setAST, labelAST, invert);
     }
 
     public epsilon(alt: Alternative, outerMost: boolean): CodeBlockForAlt {

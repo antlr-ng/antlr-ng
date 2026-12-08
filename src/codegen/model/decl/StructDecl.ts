@@ -5,13 +5,12 @@
 
 import { HashSet, OrderedHashSet } from "antlr4ng";
 
-import { ModelElement } from "../../../misc/ModelElement.js";
 import type { IAttribute } from "../../../tool/IAttribute.js";
-import { Rule } from "../../../tool/Rule.js";
-import { IOutputModelFactory } from "../../IOutputModelFactory.js";
-import { DispatchMethod } from "../DispatchMethod.js";
+import type { Rule } from "../../../tool/Rule.js";
+import type { IOutputModelFactory } from "../../IOutputModelFactory.js";
+import type { DispatchMethod } from "../DispatchMethod.js";
 import { ListenerDispatchMethod } from "../ListenerDispatchMethod.js";
-import { OutputModelObject } from "../OutputModelObject.js";
+import type { OutputModelObject } from "../OutputModelObject.js";
 import { VisitorDispatchMethod } from "../VisitorDispatchMethod.js";
 import { AttributeDecl } from "./AttributeDecl.js";
 import { ContextGetterDecl } from "./ContextGetterDecl.js";
@@ -40,44 +39,36 @@ export class StructDecl extends Decl {
     public readonly ruleContextListDecls = new OrderedHashSet<Decl>();
     public readonly attributeDecls = new HashSet<Decl>();
 
-    protected readonly generateListener: boolean;
-    protected readonly generateVisitor: boolean;
+    public readonly dispatchMethods: DispatchMethod[] = [];
 
-    @ModelElement
-    public dispatchMethods: DispatchMethod[] = [];
+    public readonly attrs = new OrderedHashSet<Decl>();
 
-    @ModelElement
-    public attrs = new OrderedHashSet<Decl>();
+    public readonly getters = new OrderedHashSet<Decl>();
 
-    @ModelElement
-    public getters = new OrderedHashSet<Decl>();
-
-    @ModelElement
     public ctorAttrs: AttributeDecl[] = [];
 
-    @ModelElement
-    public interfaces: OutputModelObject[] = [];
+    public readonly interfaces: OutputModelObject[] = [];
 
-    @ModelElement
-    public extensionMembers: OutputModelObject[] = [];
+    public readonly extensionMembers: OutputModelObject[] = [];
 
-    // Used to generate method signatures in Go target interfaces
-    @ModelElement
-    public signatures = new OrderedHashSet<Decl>();
+    /** Used to generate method signatures in Go target interfaces */
+    public readonly signatures = new OrderedHashSet<Decl>();
 
-    public constructor(factory: IOutputModelFactory, r: Rule, name?: string,) {
-        super(factory, name ?? factory.getGenerator()!.target.getRuleFunctionContextStructName(r));
+    public constructor(factory: IOutputModelFactory, r: Rule, protected readonly generateListener: boolean,
+        protected readonly generateVisitor: boolean, name?: string) {
+        if (!name) {
+            const generator = factory.getGenerator()!.targetGenerator;
+            name = generator.getRuleFunctionContextStructName(r);
+        }
+
+        super(factory, name);
         this.derivedFromName = r.name;
         this.provideCopyFrom = r.hasAltSpecificContexts();
-
-        this.generateListener = factory.g.tool.toolParameters.generateListener ?? true;
-        this.generateVisitor = factory.g.tool.toolParameters.generateVisitor ?? false;
 
         this.addDispatchMethods(r);
     }
 
     public addDispatchMethods(r: Rule): void {
-        this.dispatchMethods = new Array<DispatchMethod>();
         if (!r.hasAltSpecificContexts()) {
             // No enter/exit for this ruleContext if rule has labels.
             if (this.generateListener) {
@@ -125,18 +116,10 @@ export class StructDecl extends Decl {
         for (const a of attrList) {
             this.addDecl(a);
         }
-
-    }
-
-    public implementInterface(value: OutputModelObject): void {
-        this.interfaces.push(value);
-    }
-
-    public addExtensionMember(member: OutputModelObject): void {
-        this.extensionMembers.push(member);
     }
 
     public isEmpty(): boolean {
         return this.attrs.size === 0;
     }
+
 }

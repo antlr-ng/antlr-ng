@@ -6,11 +6,15 @@
  */
 
 import { Option, program } from "commander";
-import { readFile } from "fs/promises";
-import { createWriteStream } from "node:fs";
+import { memfs } from "memfs";
+import * as nodeFs from "node:fs";
+import { dirname } from "node:path";
 
 import { CharStream, CommonToken, CommonTokenStream, DecisionInfo, ParseInfo } from "antlr4ng";
 
+import { defineConfig } from "../src/config/config.js";
+import { copyFolderToMemFs } from "../src/support/fs-helpers.js";
+import { useFileSystem } from "../src/tool-parameters.js";
 import { Tool } from "../src/Tool.js";
 import type { GrammarParserInterpreter } from "../src/tool/GrammarParserInterpreter.js";
 import { Grammar, LexerGrammar } from "../src/tool/index.js";
@@ -37,7 +41,7 @@ program
     .option<boolean>("--trace", "Print out tracing information (rule enter/exit etc.).", parseBoolean, false)
     .addOption(new Option("--encoding [string]", "The input file encoding (default: utf-8)")
         .choices(encodings).default("utf-8"))
-    .option("--profile filename.csv", "Profile the parser and generate profiling information.", "filename.csv")
+    .option("--profile <filename>", "Profile the parser and write the profiling information to this CSV file.")
     .argument("<input-filename>", "Input file")
     .argument("[grammar...]", "Lexer/Parser/Combined grammar files")
     .parse();
@@ -46,6 +50,10 @@ const interpreterOptions = program.opts<IInterpreterCliParameters>();
 interpreterOptions.startRuleName = program.args[0];
 interpreterOptions.inputFile = program.args[1];
 interpreterOptions.grammars = program.args.slice(2);
+
+// Prepare the virtual file system.
+const { fs } = memfs();
+useFileSystem(fs);
 
 /** Interpret a lexer/parser, optionally printing tree string and dumping profile info */
 export class Interpreter {
@@ -65,7 +73,7 @@ export class Interpreter {
             }
 
             case 2: {
-                return decisionInfo.timeInPrediction / (1000.0 * 1000.0);
+                return decisionInfo.timeInPrediction; // antlr4ng measures in milliseconds already.
             }
 
             case 3: {
@@ -102,25 +110,45 @@ export class Interpreter {
         const tool = new Tool();
         const listener = new ToolListener(tool.errorManager);
 
+        const parameters = defineConfig({
+            grammarFiles: interpreterOptions.grammars,
+            generationOptions: {
+                outputDirectory: ".",
+                generateListener: false,
+                generateVisitor: false,
+                atn: false,
+            },
+            messageFormatOptions: {
+                longMessages: false,
+                warningsAreErrors: false,
+            },
+            forceAtn: false,
+            log: false,
+            lib: ".",
+
+            // No code is generated, so no target generator is needed. The tool builds the ATN without one.
+            generators: [],
+        });
+
         if (interpreterOptions.grammars.length === 1) {
             // Must be a combined grammar.
-            const grammarContent = await readFile(interpreterOptions.grammars[0], "utf8");
-            g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], grammarContent,
-                undefined, listener);
-            g.tool.process(g, false);
+            const grammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8") as string;
+            g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], grammarContent, undefined,
+                listener);
+            g.tool.process(g, parameters, false);
         } else {
-            const lexerGrammarContent = await readFile(interpreterOptions.grammars[1], "utf8");
+            const lexerGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[1], "utf8") as string;
             lg = new LexerGrammar(lexerGrammarContent);
             lg.tool.errorManager.addListener(listener);
-            lg.tool.process(lg, false);
+            lg.tool.process(lg, parameters, false);
 
-            const parserGrammarContent = await readFile(interpreterOptions.grammars[0], "utf8");
-            g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0],
-                parserGrammarContent, lg, listener);
-            g.tool.process(g, false);
+            const parserGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8") as string;
+            g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], parserGrammarContent, lg,
+                listener);
+            g.tool.process(g, parameters, false);
         }
 
-        const input = await readFile(interpreterOptions.inputFile, interpreterOptions.encoding);
+        const input = await nodeFs.promises.readFile(interpreterOptions.inputFile, interpreterOptions.encoding);
         const charStream = CharStream.fromString(input);
         const lexEngine = lg ? lg.createLexerInterpreter(charStream) : g.createLexerInterpreter(charStream);
         const tokens = new CommonTokenStream(lexEngine);
@@ -183,7 +211,7 @@ export class Interpreter {
             }
         }
 
-        const writer = createWriteStream(interpreterOptions.profile!);
+        const writer = nodeFs.createWriteStream(interpreterOptions.profile!);
 
         for (let i = 0; i < Interpreter.profilerColumnNames.length; i++) {
             if (i > 0) {
@@ -205,6 +233,15 @@ export class Interpreter {
         }
         writer.close();
     }
+}
+
+// Copy all files to the memfs file system. We use the same path in both file systems. It doesn't matter for memfs.
+for (const grammarFile of interpreterOptions.grammars) {
+    const parentDir = dirname(grammarFile);
+
+    fs.mkdirSync(parentDir, { recursive: true });
+    copyFolderToMemFs(fs, parentDir, parentDir, false, /\.g4/);
+    copyFolderToMemFs(fs, parentDir, parentDir, false, /\.tokens/);
 }
 
 const interpreter = new Interpreter();

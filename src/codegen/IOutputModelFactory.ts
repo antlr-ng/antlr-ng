@@ -5,7 +5,7 @@
 
 import type { IntervalSet } from "antlr4ng";
 
-import type { IToolParameters } from "../tool-parameters.js";
+import type { IGenerationOptions } from "../config/config.js";
 import type { Alternative } from "../tool/Alternative.js";
 import type { Grammar } from "../tool/Grammar.js";
 import type { Rule } from "../tool/Rule.js";
@@ -26,12 +26,13 @@ import type { SrcOp } from "./model/SrcOp.js";
 import type { CodeBlock } from "./model/decl/CodeBlock.js";
 
 export interface IOutputModelFactory {
+    readonly grammar: Grammar;
+
     readonly controller: OutputModelController;
-    readonly g: Grammar; // Note: must stay "g" as it is used used like this in at least one template.
 
     getGenerator(): CodeGenerator | undefined;
 
-    parserFile(fileName: string, toolParameters: IToolParameters): ParserFile | undefined;
+    parserFile(fileName: string, options: IGenerationOptions): ParserFile | undefined;
 
     parser(file: ParserFile): Parser | undefined;
 
@@ -47,17 +48,17 @@ export interface IOutputModelFactory {
 
     alternative(alt: Alternative, outerMost: boolean): CodeBlockForAlt | undefined;
 
-    finishAlternative(blk: CodeBlockForAlt, ops: SrcOp[]): CodeBlockForAlt;
+    finishAlternative(blk: CodeBlockForAlt, ops: Array<SrcOp | null>): CodeBlockForAlt;
 
     epsilon(alt: Alternative, outerMost: boolean): CodeBlockForAlt | undefined;
 
     ruleRef(ID: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): SrcOp[] | undefined;
 
-    tokenRef(ID: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): SrcOp[] | undefined;
+    tokenRef(ID: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null>;
 
-    stringRef(ID: GrammarAST, label: GrammarAST | null): SrcOp[] | undefined;
+    stringRef(ID: GrammarAST, label: GrammarAST | null): Array<SrcOp | null>;
 
-    set(setAST: GrammarAST, label: GrammarAST | null, invert: boolean): SrcOp[] | undefined;
+    set(setAST: GrammarAST, label: GrammarAST | null, invert: boolean): Array<SrcOp | null>;
 
     wildcard(ast: GrammarAST, labelAST: GrammarAST | null): SrcOp[] | undefined;
 

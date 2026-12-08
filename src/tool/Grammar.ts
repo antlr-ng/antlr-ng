@@ -5,8 +5,6 @@
 
 /* eslint-disable jsdoc/require-param, jsdoc/require-returns */
 
-import { basename } from "node:path";
-
 import {
     ATN, ATNDeserializer, ATNSerializer, CharStream, DFA, IntervalSet, LexerInterpreter, ParserInterpreter,
     SemanticContext, Token, TokenStream, Vocabulary
@@ -20,19 +18,23 @@ import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
 
 import { ClassFactory } from "../ClassFactory.js";
 
-import { noTargetLanguage, targetLanguages, type ToolLanguage } from "../codegen/CodeGenerator.js";
+import {
+    noTargetLanguage, type ToolLanguage
+} from "../codegen/TargetLanguage.js";
 import { Constants } from "../Constants.js";
 
 import { CharSupport } from "../misc/CharSupport.js";
-import { Utils, type Constructor } from "../misc/Utils.js";
 
 import { TokenVocabParser } from "../parse/TokenVocabParser.js";
 import { GrammarType } from "../support/GrammarType.js";
 import type { IGrammar, ITool } from "../types.js";
 
+import type { IGenerationOptions } from "../config/config.js";
+import { Utils } from "../misc/Utils.js";
+import { basename } from "../support/fs-helpers.js";
+import type { Constructor } from "../support/helpers.js";
 import type { CommonTree } from "../tree/CommonTree.js";
 import type { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
-import { ANTLRMessage } from "./ANTLRMessage.js";
 import type { ActionAST } from "./ast/ActionAST.js";
 import type { GrammarAST } from "./ast/GrammarAST.js";
 import type { GrammarASTWithOptions } from "./ast/GrammarASTWithOptions.js";
@@ -43,10 +45,11 @@ import type { AttributeDict } from "./AttributeDict.js";
 import type { GrammarParserInterpreter } from "./GrammarParserInterpreter.js";
 import type { IAttribute } from "./IAttribute.js";
 import type { IAttributeResolver } from "./IAttributeResolver.js";
+import type { Issue } from "./Issue.js";
 import { IssueCode } from "./Issues.js";
 import type { LexerGrammar } from "./LexerGrammar.js";
 import type { Rule } from "./Rule.js";
-import { ToolListener } from "./ToolListener.js";
+import type { ToolListener } from "./ToolListener.js";
 
 export class Grammar implements IGrammar, IAttributeResolver {
     /**
@@ -131,6 +134,12 @@ export class Grammar implements IGrammar, IAttributeResolver {
     /** If this is an extracted/implicit lexer, we point at original grammar. */
     public originalGrammar?: Grammar;
 
+    /**
+     * The token vocabulary file in the grammar's folder, if the vocabulary was loaded from there. Code generation
+     * copies it to the output directory.
+     */
+    public sourceVocabFile?: string;
+
     /** All rules defined in this specific grammar, not imported. Also does not include lexical rules if combined. */
     public rules = new Map<string, Rule>();
 
@@ -182,6 +191,9 @@ export class Grammar implements IGrammar, IAttributeResolver {
     public sempreds = new Map<PredAST, number>();
 
     private importedGrammars: Grammar[] = [];
+
+    /** The grammar loaded for each import node (a grammar name or a file path) of this grammar. */
+    private readonly importNodeToGrammar = new Map<GrammarAST, Grammar>();
 
     /** Used to invent rule names for 'keyword', ';', ... (0..n - 1). */
     private indexToRule = new Array<Rule>();
@@ -237,8 +249,8 @@ export class Grammar implements IGrammar, IAttributeResolver {
 
             const hush = {
                 info: (msg: string): void => { /* ignored */ },
-                error: (msg: ANTLRMessage): void => { /* ignored */ },
-                warning: (msg: ANTLRMessage): void => { /* ignored */ },
+                error: (msg: Issue): void => { /* ignored */ },
+                warning: (msg: Issue): void => { /* ignored */ },
             };
 
             this.tool.errorManager.addListener(hush as ToolListener);
@@ -251,6 +263,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
             }
 
             this.ast = root;
+            this.name = (this.ast.children[0]).getText()!;
             this.tokenStream = root.tokenStream;
             this.originalTokenStream = this.tokenStream;
 
@@ -283,8 +296,8 @@ export class Grammar implements IGrammar, IAttributeResolver {
 
         const hush = {
             info: (msg: string): void => { /* ignored */ },
-            error: (msg: ANTLRMessage): void => { /* ignored */ },
-            warning: (msg: ANTLRMessage): void => { /* ignored */ },
+            error: (msg: Issue): void => { /* ignored */ },
+            warning: (msg: Issue): void => { /* ignored */ },
         };
 
         grammar.tool.errorManager.addListener(hush as ToolListener);
@@ -404,61 +417,66 @@ export class Grammar implements IGrammar, IAttributeResolver {
         return lexerRuleToStringLiteral;
     }
 
-    protected static defAlias(r: GrammarAST, pattern: string, wiz: TreeWizard,
-        lexerRuleToStringLiteral: Array<[GrammarAST, GrammarAST]>): boolean {
-        const nodes = new Map<string, GrammarAST>();
-        if (wiz.parse(r, pattern, nodes)) {
-            const litNode = nodes.get("lit")!;
-            const nameNode = nodes.get("name")!;
-            lexerRuleToStringLiteral.push([nameNode, litNode]);
+    /**
+     * Loads the grammars imported by this grammar, and recursively their imports.
+     *
+     * Grammar files are parsed only once and cached by their path (see `Tool.loadImportedGrammarFile`), but the import
+     * links are determined again for each root grammar: an import back into the current import chain is circular and
+     * is skipped, and which imports these are depends on where the traversal started.
+     *
+     * @param chain The paths of the grammars in the current import chain. Omit it for the root grammar.
+     * @param expanded The grammars whose imports were loaded in this traversal already. Omit it for the root grammar.
+     */
+    public loadImportedGrammars(chain = new Set<string>(), expanded = new Set<Grammar>()): void {
+        expanded.add(this);
+        this.importedGrammars = [];
+        this.importNodeToGrammar.clear();
 
-            return true;
-        }
-
-        return false;
-    }
-
-    public loadImportedGrammars(visited: Set<string>): void {
         const i = this.ast.getFirstChildWithType(ANTLRv4Parser.IMPORT) as GrammarAST | null;
         if (i === null) {
             return;
         }
 
-        visited.add(this.name);
-        for (const c of i.children) {
-            let t = c as GrammarAST;
-            let importedGrammarName = null;
-            if (t.getType() === ANTLRv4Parser.ASSIGN) {
-                t = t.children[1] as GrammarAST;
-                importedGrammarName = t.getText();
-            } else {
-                if (t.getType() === ANTLRv4Parser.ID) {
-                    importedGrammarName = t.getText();
-                }
-            }
+        const fileName = this.tool.getCanonicalPath(this.fileName);
+        chain.add(fileName);
+        try {
+            for (const c of i.children) {
+                // For `import X = A;` the grammar is A.
+                const node = (c.getType() === ANTLRv4Parser.ASSIGN ? c.children[1] : c) as GrammarAST;
 
-            if (!importedGrammarName || visited.has(importedGrammarName)) { // Ignore circular refs.
-                continue;
-            }
-
-            let g: Grammar | null;
-            try {
-                g = this.tool.loadImportedGrammar(this, t);
-                if (!g) {
+                const importedFile = this.tool.findImportedGrammarFile(this, node);
+                if (!importedFile || chain.has(importedFile)) { // Ignore circular refs.
                     continue;
                 }
-            } catch {
-                this.tool.errorManager.grammarError(IssueCode.ErrorReadingImportedGrammar, importedGrammarName,
-                    t.token!, importedGrammarName, this.name);
 
-                continue;
+                let g: Grammar | null;
+                try {
+                    g = this.tool.loadImportedGrammarFile(this, node, importedFile);
+                    if (!g) {
+                        continue;
+                    }
+                } catch {
+                    this.tool.errorManager.grammarError(IssueCode.ErrorReadingImportedGrammar, this.fileName,
+                        node.token!, importedFile, this.name);
+
+                    continue;
+                }
+
+                this.importNodeToGrammar.set(node, g);
+
+                if (!this.importedGrammars.includes(g)) {
+                    this.importedGrammars.push(g);
+                }
+
+                // Imported grammars are cached across root grammars. The parent (used to resolve literals and to find
+                // the root) is the first importer in this traversal, not the one from an earlier root.
+                if (!expanded.has(g)) {
+                    g.parent = this;
+                    g.loadImportedGrammars(chain, expanded);
+                }
             }
-
-            g.parent = this;
-            this.importedGrammars.push(g);
-
-            // Recursively pursue any imports in this import.
-            g.loadImportedGrammars(visited);
+        } finally {
+            chain.delete(fileName);
         }
     }
 
@@ -553,16 +571,19 @@ export class Grammar implements IGrammar, IAttributeResolver {
      * preorder. Don't include ourselves in list as we're not a delegate of ourselves.
      */
     public getAllImportedGrammars(): Grammar[] {
-        const delegates = new Map<string, Grammar>();
-        for (const d of this.importedGrammars) {
-            delegates.set(d.fileName, d);
-            const ds = d.getAllImportedGrammars();
-            for (const imported of ds) {
-                delegates.set(imported.fileName, imported);
+        // A grammar imported through several paths is listed (and its imports are visited) only once.
+        const delegates = new Set<Grammar>();
+        const collect = (g: Grammar): void => {
+            for (const d of g.importedGrammars) {
+                if (d !== this && !delegates.has(d)) {
+                    delegates.add(d);
+                    collect(d);
+                }
             }
-        }
+        };
+        collect(this);
 
-        return Array.from(delegates.values());
+        return Array.from(delegates);
     }
 
     public getImportedGrammars(): Grammar[] {
@@ -639,6 +660,15 @@ export class Grammar implements IGrammar, IAttributeResolver {
         }
 
         return null;
+    }
+
+    /**
+     * @param node The node of an import statement: a grammar name or a file path.
+     *
+     * @returns The grammar loaded for that import, if any.
+     */
+    public getImportedGrammarForNode(node: GrammarAST): Grammar | null {
+        return this.importNodeToGrammar.get(node) ?? null;
     }
 
     public getTokenType(token: string): number {
@@ -853,9 +883,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
     }
 
     public getPredicateDisplayString(pred: SemanticContext.Predicate): string {
-        if (this.indexToPredMap === null) {
-            this.indexToPredMap = this.getIndexToPredicateMap();
-        }
+        this.indexToPredMap ??= this.getIndexToPredicateMap();
         const actionAST = this.indexToPredMap.get(pred.predIndex)!;
 
         return actionAST.getText();
@@ -905,13 +933,14 @@ export class Grammar implements IGrammar, IAttributeResolver {
         return this.maxChannelType;
     }
 
-    public importTokensFromTokensFile(): void {
+    public importTokensFromTokensFile(options: IGenerationOptions): void {
         const vocab = this.getOptionString("tokenVocab");
         if (vocab) {
-            const vParser = new TokenVocabParser(this, this.tool.getOutputDirectory(this.fileName),
-                this.tool.toolParameters.lib);
+            const outputDir = options.outputDirectory;
+            const vParser = new TokenVocabParser(this, outputDir, this.tool.toolConfiguration.lib);
             const tokens = vParser.load();
-            this.tool.logInfo({ component: "grammar", msg: `tokens=${String(tokens)}` });
+            this.sourceVocabFile = vParser.sourceVocabFile;
+            this.tool.logInfo({ component: "grammar", msg: `tokens=${JSON.stringify(tokens)}` });
 
             for (const t of tokens.keys()) {
                 if (t.startsWith("'")) {
@@ -1137,22 +1166,12 @@ export class Grammar implements IGrammar, IAttributeResolver {
         return "combined";
     }
 
-public getLanguage(): ToolLanguage {
-    const language = this.getOptionString("language") as ToolLanguage | undefined;
-    if (language && language !== noTargetLanguage && !targetLanguages.includes(language)) {
-        this.tool.errorManager.toolError(IssueCode.CannotCreateTargetGenerator, language);
+    public getLanguage(): ToolLanguage {
+        const language = this.getOptionString("language") as ToolLanguage | undefined;
 
-        return "Java";
+        return language ?? "TypeScript";
     }
 
-    return language ?? "Java";
-}
-
-    /**
-     * @returns true if target code generation is disabled for this grammar, i.e. the language is the
-     * {@link noTargetLanguage} sentinel. In that case the tool still writes the language-agnostic `.interp` and
-     * `.tokens` artifacts but emits no target language sources.
-     */
     public isCodeGenerationDisabled(): boolean {
         return this.getLanguage() === noTargetLanguage;
     }
@@ -1234,6 +1253,20 @@ public getLanguage(): ToolLanguage {
 
         return new ParserInterpreter(this.fileName, this.getVocabulary(), this.getRuleNames(), deserializedATN,
             tokenStream);
+    }
+
+    protected static defAlias(r: GrammarAST, pattern: string, wiz: TreeWizard,
+        lexerRuleToStringLiteral: Array<[GrammarAST, GrammarAST]>): boolean {
+        const nodes = new Map<string, GrammarAST>();
+        if (wiz.parse(r, pattern, nodes)) {
+            const litNode = nodes.get("lit")!;
+            const nameNode = nodes.get("name")!;
+            lexerRuleToStringLiteral.push([nameNode, litNode]);
+
+            return true;
+        }
+
+        return false;
     }
 
     /**

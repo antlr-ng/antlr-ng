@@ -3,18 +3,23 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-
 import { Token } from "antlr4ng";
 
 import { Constants } from "../Constants.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { IGrammar } from "../types.js";
+import { fileSystem } from "../tool-parameters.js";
 
 const linePattern = /\s*(?<tokenID>\w+|'(\\'|[^'])*')\s*=\s*(?<tokenTypeS>\d*)/;
 
 export class TokenVocabParser {
+    /**
+     * The path of the vocab file, if it was found in the grammar's folder. Code generation copies it to the output
+     * directory.
+     */
+    public sourceVocabFile?: string;
+
     protected readonly g: IGrammar;
 
     public constructor(g: IGrammar, private outputDirectory: string, private libDirectory?: string) {
@@ -51,7 +56,7 @@ export class TokenVocabParser {
                 try {
                     tokenType = Number.parseInt(tokenTypeS);
                 } catch {
-                    this.g.tool.errorManager.toolError(IssueCode.TokensFileSyntaxError,
+                    this.g.tool.errorManager.toolError(IssueCode.TokensFileSyntaxError, undefined,
                         vocabName + Constants.VocabFileExtension, " bad token type: " + tokenTypeS,
                         lineNum);
                     tokenType = Token.INVALID_TYPE;
@@ -61,7 +66,7 @@ export class TokenVocabParser {
                 tokens.set(tokenID, tokenType);
                 maxTokenType = Math.max(maxTokenType, tokenType);
             } else if (tokenDef.length > 0) {
-                this.g.tool.errorManager.toolError(IssueCode.TokensFileSyntaxError,
+                this.g.tool.errorManager.toolError(IssueCode.TokensFileSyntaxError, undefined,
                     vocabName + Constants.VocabFileExtension, " bad token def: " + tokenDef, lineNum);
             }
         }
@@ -76,6 +81,10 @@ export class TokenVocabParser {
      * so that they ALWAYS are generated in the base output directory, which means the current directory for the
      * command line tool if there was no output directory specified.
      *
+     * A vocab file found only in the grammar's folder is copied to the output directory by the code generation (see
+     * `sourceVocabFile`). The tool therefore uses a vocab file from the lib directory or from the output directory, and
+     * build tools can depend on that file.
+     *
      * @returns The content of the vocab file.
      */
     public getImportedVocabFile(): string {
@@ -85,26 +94,34 @@ export class TokenVocabParser {
         }
 
         try {
-            let name = join(this.libDirectory ?? ".", vocabName + Constants.VocabFileExtension);
-            if (existsSync(name)) {
-                return readFileSync(name, "utf8");
+            let name = (this.libDirectory ?? ".") + "/" + vocabName + Constants.VocabFileExtension;
+            if (fileSystem.existsSync(name)) {
+                // The lib directory can be the output directory (both are "." by default), so this can be a copy too.
+                this.checkCopiedVocabFile(name, vocabName);
+
+                return fileSystem.readFileSync(name, "utf8").toString();
             }
 
             // We did not find the vocab file in the lib directory, so we need to look for it in the output directory
-            // which is where .tokens files are generated (in the base, not relative to the input location.)
+            // which is where .tokens files are generated (in the base, not relative to the input location.) The
+            // folder of a path-qualified vocabulary is not used there, as for generated and copied vocabularies.
             if (this.outputDirectory) {
-                name = join(this.outputDirectory, vocabName + Constants.VocabFileExtension);
-                if (existsSync(name)) {
-                    return readFileSync(name, "utf8");
+                name = this.outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
+                if (fileSystem.existsSync(name)) {
+                    this.checkCopiedVocabFile(name, vocabName);
+
+                    return fileSystem.readFileSync(name, "utf8").toString();
                 }
             }
 
-            // Still not found? Use the grammar's soruce folder then.
+            // Still not found? Use the grammar's source folder then.
             name = dirname(this.g.fileName);
             if (name) {
-                name = join(name, vocabName + Constants.VocabFileExtension);
-                if (existsSync(name)) {
-                    return readFileSync(name, "utf8");
+                name = name + "/" + vocabName + Constants.VocabFileExtension;
+                if (fileSystem.existsSync(name)) {
+                    this.sourceVocabFile = name;
+
+                    return fileSystem.readFileSync(name, "utf8").toString();
                 }
             }
 
@@ -116,14 +133,38 @@ export class TokenVocabParser {
                     this.g.fileName, inTree?.token ?? null, inTreeValue);
             } else {
                 // Must be from -D option on cmd-line not token in tree.
-                this.g.tool.errorManager.toolError(IssueCode.CannotFindTokensFile, vocabName,
+                this.g.tool.errorManager.toolError(IssueCode.CannotFindTokensFile, undefined, vocabName,
                     this.g.name);
             }
-        } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
-            this.g.tool.errorManager.toolError(IssueCode.ErrorReadingTokensFile, e, vocabName, message);
+        } catch (error) {
+            const e = error instanceof Error ? error : new Error(String(error));
+            this.g.tool.errorManager.toolError(IssueCode.ErrorReadingTokensFile, e, vocabName, e.message);
         }
 
         return "";
+    }
+
+    /**
+     * Reports a vocabulary in the output directory which another grammar of this build copied there from its folder,
+     * if this grammar's folder contains a different vocabulary with the same name. The grammar would use the wrong
+     * vocabulary. Paths are compared by their canonical form, so different spellings of the same file are no conflict.
+     *
+     * @param fileName The path of the vocabulary that was found in the lib or the output directory.
+     * @param vocabName The value of the tokenVocab option.
+     */
+    private checkCopiedVocabFile(fileName: string, vocabName: string): void {
+        const tool = this.g.tool;
+        const copiedFrom = tool.copiedVocabFiles.get(tool.getCanonicalPath(fileName));
+        const grammarDir = dirname(this.g.fileName);
+        if (copiedFrom === undefined || !grammarDir) {
+            return;
+        }
+
+        const ownFile = grammarDir + "/" + vocabName + Constants.VocabFileExtension;
+        if (fileSystem.existsSync(ownFile) && tool.getCanonicalPath(ownFile) !== tool.getCanonicalPath(copiedFrom)) {
+            const option = this.g.ast.getOptionAST("tokenVocab");
+            tool.errorManager.grammarError(IssueCode.ConflictingVocabFiles, this.g.fileName,
+                option?.token ?? null, fileName, copiedFrom, ownFile);
+        }
     }
 }

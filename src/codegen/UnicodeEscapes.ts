@@ -5,18 +5,26 @@
 
 import { Character } from "../support/Character.js";
 
-/** Utility class to escape Unicode code points using various languages' syntax. */
+/**
+ * @deprecated Use the generator's escapeCodePoint method instead.
+ *
+ * Utility class to escape Unicode code points using various languages' syntax.
+ */
 export class UnicodeEscapes {
     public static escapeCodePoint(codePoint: number, language: string): string {
         let introducer = "\\u";
         let text = "";
 
         switch (language) {
+            case "PHP": {
+                // PHP only supports the \u{...} form (any number of hex digits).
+                return `\\u{${codePoint.toString(16).toUpperCase()}}`;
+            }
+
             case "CSharp":
             case "Python3":
             case "Cpp":
-            case "Go":
-            case "PHP": {
+            case "Go": {
                 if (Character.isSupplementaryCodePoint(codePoint)) {
                     introducer = "\\U";
                     text = codePoint.toString(16).padStart(8, "0");

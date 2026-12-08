@@ -24,14 +24,31 @@
                 "-Dlanguage=TypeScript",
                 "--exact-output-dir",
                 "-o",
-                "./src/generated",
+                "./runner/generated",
                 "./src/grammars/ANTLRv4Lexer.g4",
             ],
             "sourceMaps": true,
             "stopOnEntry": false,
             "smartStep": true,
             "console": "integratedTerminal",
-            "preLaunchTask": "tsc: watch",
+            "trace": false
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Launch antlr-ng with config",
+            "runtimeExecutable": "npx",
+            "runtimeArgs": [
+                "tsx",
+                "cli/runner.ts",
+                "-c",
+                "../tests/antlr-ng.config.ts",
+                "../src/grammars/ANTLRv4Lexer.g4",
+            ],
+            "sourceMaps": true,
+            "stopOnEntry": false,
+            "smartStep": true,
+            "console": "integratedTerminal",
             "trace": false
         },
         {
@@ -41,22 +58,20 @@
             "runtimeExecutable": "npx",
             "runtimeArgs": [
                 "tsx",
-                "/Volumes/Extern/Work/projects/antlr-ng/cli/TestRig.ts",
-                "expr",
+                "${workspaceFolder}/cli/TestRig.ts",
+                "${workspaceFolder}/tests/generated/expr",
                 "start",
                 "--tokens",
                 "--trace",
                 "--diagnostics",
                 "--tree",
-                "input.txt"
+                "${workspaceFolder}/tests/grammars/expr-input.txt"
             ],
             "sourceMaps": true,
             "stopOnEntry": false,
             "smartStep": true,
             "console": "integratedTerminal",
-            "preLaunchTask": "tsc: watch",
             "trace": false,
-            "cwd": "/users/mike/Downloads/antlr/expr"
         },
         {
             "type": "node",
@@ -69,14 +84,13 @@
                 "start",
                 "--tokens",
                 "--trace",
-                "/Volumes/Extern/Work/projects/antlr-ng/tests/data/expr.txt",
+                "/Volumes/Extern/Work/projects/antlr-ng/tests/grammars/expr-input.txt",
                 "/Volumes/Extern/Work/projects/antlr-ng/tests/grammars/expr.g4",
             ],
             "sourceMaps": true,
             "stopOnEntry": false,
             "smartStep": true,
             "console": "integratedTerminal",
-            "preLaunchTask": "tsc: watch",
             "trace": false
         },
         {
@@ -99,7 +113,6 @@
             "stopOnEntry": false,
             "smartStep": true,
             "console": "integratedTerminal",
-            "preLaunchTask": "tsc: watch",
             "trace": false
         },
         {
@@ -116,7 +129,6 @@
             "stopOnEntry": false,
             "smartStep": true,
             "console": "integratedTerminal",
-            "preLaunchTask": "tsc: watch",
             "trace": false
         },
         {
@@ -126,7 +138,9 @@
             "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
             "args": [
                 "run",
-                "${relativeFile}"
+                "${relativeFile}",
+                "--test-timeout",
+                "0"
             ],
             "autoAttachChildProcesses": true,
             "skipFiles": [
@@ -134,7 +148,26 @@
                 "**/node_modules/**"
             ],
             "console": "integratedTerminal",
-            "smartStep": true
+            "smartStep": true,
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Built-in Test File",
+            "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+            "args": [
+                "run",
+                "tests/specs/generators/built-in.spec.ts",
+                "--test-timeout",
+                "0"
+            ],
+            "autoAttachChildProcesses": true,
+            "skipFiles": [
+                "<node_internals>/**",
+                "**/node_modules/**"
+            ],
+            "console": "integratedTerminal",
+            "smartStep": true,
         }
     ]
 }

@@ -7,3 +7,8 @@ src/generated
 .vscode/numbered-bookmarks.json
 tests/generated
 src/version.ts
+tests/grammars/generated
+docs/.vitepress/dist
+docs/.vitepress/cache
+docs/api/index
+docs/api/codegen
