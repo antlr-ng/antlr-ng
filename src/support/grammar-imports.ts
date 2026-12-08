@@ -4,6 +4,7 @@
  */
 
 import * as nodeFs from "fs";
+import { resolve } from "node:path";
 
 import { CharStream, Token } from "antlr4ng";
 import type { IFs } from "memfs";
@@ -142,7 +143,11 @@ export const copyImportedGrammarsToMemFs = (fs: IFs, grammarFile: string, lib?: 
         }
 
         const realPath = nodeFs.realpathSync(fileName);
-        const isAlias = resolvePath(".", fileName) !== realPath;
+
+        // Compare the paths in native form: `realpathSync` returns native separators, while `resolvePath` normalizes
+        // them to `/`. Without this, no import equals its real path on Windows, so every import looked like an alias
+        // and got a symbolic link to itself, which failed with ELOOP when the file was written.
+        const isAlias = resolve(fileName) !== realPath;
         if (isAlias) {
             // The folder copies of the CLI may already contain the alias as a separate file.
             fs.mkdirSync(dirname(fileName), { recursive: true });

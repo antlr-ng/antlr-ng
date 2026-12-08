@@ -42,7 +42,7 @@ const generatedFiles = (result: IGenerationResult): string[] => {
  * @returns The reported errors as text, without the folder of the grammar files.
  */
 const errors = (result: IGenerationResult): string[] => {
-    return result.queue.errors.map((error) => { return error.toString().replace(/ \S*\/(?=\w+\.g4:)/, " "); });
+    return result.queue.errors.map((error) => { return error.toString().replace(/ \S*[\\/](?=\w+\.g4:)/, " "); });
 };
 
 describe("The language option", () => {
