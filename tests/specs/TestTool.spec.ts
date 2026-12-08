@@ -246,6 +246,166 @@ describe("Tool coverage", () => {
             }
         });
 
+        it("reports grammars with the same name", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/a", { recursive: true });
+            fileSystem.mkdirSync(dir + "/b", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/a/T.g4", "grammar T;\na : 'a' ;\n");
+                fileSystem.writeFileSync(dir + "/b/T.g4", "grammar T;\nb : 'b' ;\n");
+                const config = defineConfig({
+                    grammarFiles: [dir + "/a/T.g4", dir + "/b/T.g4", dir + "/a/T.g4", dir + "/b/../a/./T.g4"],
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                });
+
+                // The file listed twice (also with another spelling) is no duplicate, the grammar in another folder is.
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(config)).toBe(false);
+                expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
+                    `error(${IssueCode.DuplicateGrammarName}): ${dir}/b/T.g4:1:8: grammar T is already defined in ` +
+                    `${dir}/a/T.g4; grammar names must be unique in a build`,
+                ]);
+                expect(fileSystem.existsSync(dir + "/out")).toBe(false);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("reports a copied vocabulary which hides another one with the same name", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/a", { recursive: true });
+            fileSystem.mkdirSync(dir + "/b", { recursive: true });
+            fileSystem.mkdirSync(dir + "/c", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/a/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/a/P.g4", "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                fileSystem.writeFileSync(dir + "/b/V.tokens", "NUM=1\n");
+                fileSystem.writeFileSync(dir + "/b/Q.g4",
+                    "parser grammar Q;\noptions { tokenVocab = V; }\nb : NUM ;\n");
+
+                // R has no vocabulary in its folder, so it uses the copy.
+                fileSystem.writeFileSync(dir + "/c/R.g4", "parser grammar R;\noptions { tokenVocab = V; }\nc : ID ;\n");
+
+                const run = (...files: string[]): string[] => {
+                    fileSystem.rmSync(dir + "/out", { recursive: true, force: true });
+                    const tool = new Tool();
+                    const queue = new ErrorQueue(tool.errorManager);
+                    tool.errorManager.addListener(queue);
+                    tool.generate(defineConfig({
+                        grammarFiles: files.map((file) => { return dir + "/" + file; }),
+                        generationOptions: { outputDirectory: dir + "/out" },
+                        generators: [tsGenerator],
+                    }));
+
+                    return queue.errors.map((e) => { return e.toString(); });
+                };
+
+                expect(run("a/P.g4", "c/R.g4")).toEqual([]);
+                expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
+
+                expect(run("a/P.g4", "b/Q.g4")).toEqual([
+                    `error(${IssueCode.ConflictingVocabFiles}): ${dir}/b/Q.g4:2:23: tokens file ` +
+                    `${dir}/out/V.tokens was copied from ${dir}/a/V.tokens in this build, but the grammar's ` +
+                    `folder contains ${dir}/b/V.tokens; ` +
+                    "vocabularies copied to one output directory must have different names",
+                ]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("reports a copied vocabulary which is found in the lib directory", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/a", { recursive: true });
+            fileSystem.mkdirSync(dir + "/b", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/a/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/a/P.g4", "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                fileSystem.writeFileSync(dir + "/b/V.tokens", "NUM=1\n");
+                fileSystem.writeFileSync(dir + "/b/Q.g4",
+                    "parser grammar Q;\noptions { tokenVocab = V; }\nb : NUM ;\n");
+
+                // The lib and the output directory are the same folder (both are "." by default), so the copy of
+                // a/V.tokens is found in the lib directory.
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/a/P.g4", dir + "/b/Q.g4"],
+                    lib: dir + "/out",
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(false);
+                expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
+                    `error(${IssueCode.ConflictingVocabFiles}): ${dir}/b/Q.g4:2:23: tokens file ` +
+                    `${dir}/out/V.tokens was copied from ${dir}/a/V.tokens in this build, but the grammar's ` +
+                    `folder contains ${dir}/b/V.tokens; ` +
+                    "vocabularies copied to one output directory must have different names",
+                ]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("accepts vocabulary paths which name the same file", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
+                fileSystem.writeFileSync(dir + "/src/Q.g4",
+                    "parser grammar Q;\noptions { tokenVocab = './V'; }\nb : ID ;\n");
+
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/src/P.g4", dir + "/src/Q.g4"],
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(true);
+                expect(queue.errors).toEqual([]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it("reports path-qualified vocabularies which are copied to the same file", () => {
+            const dir = generateRandomFilename("/tmp/deps-");
+            fileSystem.mkdirSync(dir + "/src/a", { recursive: true });
+            fileSystem.mkdirSync(dir + "/src/b", { recursive: true });
+            try {
+                fileSystem.writeFileSync(dir + "/src/a/V.tokens", "ID=1\n");
+                fileSystem.writeFileSync(dir + "/src/b/V.tokens", "NUM=1\n");
+                fileSystem.writeFileSync(dir + "/src/P.g4",
+                    "parser grammar P;\noptions { tokenVocab = 'a/V'; }\na : ID ;\n");
+                fileSystem.writeFileSync(dir + "/src/Q.g4",
+                    "parser grammar Q;\noptions { tokenVocab = 'b/V'; }\nb : NUM ;\n");
+
+                // Both vocabularies are copied without their folder, so they would share out/V.tokens.
+                const tool = new Tool();
+                const queue = new ErrorQueue(tool.errorManager);
+                tool.errorManager.addListener(queue);
+                expect(tool.generate(defineConfig({
+                    grammarFiles: [dir + "/src/P.g4", dir + "/src/Q.g4"],
+                    generationOptions: { outputDirectory: dir + "/out" },
+                    generators: [tsGenerator],
+                }))).toBe(false);
+                expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
+                    `error(${IssueCode.ConflictingVocabFiles}): ${dir}/src/Q.g4:2:23: tokens file ` +
+                    `${dir}/out/V.tokens was copied from ${dir}/src/a/V.tokens in this build, but the grammar's ` +
+                    `folder contains ${dir}/src/b/V.tokens; ` +
+                    "vocabularies copied to one output directory must have different names",
+                ]);
+            } finally {
+                fileSystem.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
         it("uses the current directory for token vocabularies without lib directory", () => {
             const tool = new Tool();
             const g = new LexerGrammar("lexer grammar DepL;\noptions { tokenVocab = Other; }\nA : 'a' ;");

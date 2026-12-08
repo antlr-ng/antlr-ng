@@ -241,6 +241,7 @@ export class CodeGenerator {
                 fileSystem.mkdirSync(outputDirectory, { recursive: true });
                 fileSystem.writeFileSync(target, fileSystem.readFileSync(source, "utf8").toString(),
                     { encoding: "utf8" });
+                this.g.tool.copiedVocabFiles.set(this.g.tool.getCanonicalPath(target), source);
             }
         } catch (cause) {
             if (cause instanceof Error) {
