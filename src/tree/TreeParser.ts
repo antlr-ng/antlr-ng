@@ -43,18 +43,6 @@ export class TreeParser {
         this.input = input ?? new CommonTreeNodeStream(new CommonTree());
     }
 
-    private static getAncestor(t: CommonTree | null, goal: number): CommonTree | null {
-        while (t !== null) {
-            if (t.getType() === goal) {
-                return t;
-            }
-
-            t = t.parent;
-        }
-
-        return null;
-    }
-
     /**
      * Match '.' in tree parser has special meaning. Skip node or entire tree if node has children. If children,
      * scan until corresponding UP node.
@@ -206,5 +194,17 @@ export class TreeParser {
 
         this.errorRecovery = true;
         this.errorManager.toolError(IssueCode.InternalError, e);
+    }
+
+    private static getAncestor(t: CommonTree | null, goal: number): CommonTree | null {
+        while (t !== null) {
+            if (t.getType() === goal) {
+                return t;
+            }
+
+            t = t.parent;
+        }
+
+        return null;
     }
 }

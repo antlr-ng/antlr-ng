@@ -8,7 +8,7 @@ import {
     TokenStream, type Vocabulary,
 } from "antlr4ng";
 
-import type { Grammar } from "../src/tool/Grammar.js";
+import type { Grammar } from "../../src/tool/Grammar.js";
 
 class DummyParser extends Parser {
     public readonly decisionToDFA: DFA[]; // not shared for interp

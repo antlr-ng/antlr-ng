@@ -11,16 +11,16 @@ import { ActionAST } from "../../tool/ast/ActionAST.js";
 import { GrammarAST } from "../../tool/ast/GrammarAST.js";
 import { TerminalAST } from "../../tool/ast/TerminalAST.js";
 
+/**
+ * This special value means "no set", and is used by {@link ElementFrequenciesVisitor.minFrequencies} to ensure that
+ * `combineMin` doesn't merge an empty set (all zeros) with the results of the first alternative.
+ */
+const sentinel = new FrequencySet<string>();
+
 export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
 
-    /**
-     * This special value means "no set", and is used by {@link minFrequencies} to ensure that {@link combineMin}
-     * doesn't merge an empty set (all zeros) with the results of the first alternative.
-     */
-    private static readonly sentinel = new FrequencySet<string>();
-
     public readonly frequencies: Array<FrequencySet<string>> = [new FrequencySet<string>()];
-    public readonly minFrequencies: Array<FrequencySet<string>> = [ElementFrequenciesVisitor.sentinel];
+    public readonly minFrequencies: Array<FrequencySet<string>> = [sentinel];
 
     /**
      * Generate a frequency set as the union of two input sets. If an element is contained in both sets, the value
@@ -55,7 +55,7 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
      * @returns The union of the two sets, with the minimum value chosen whenever both sets contain the same key.
      */
     protected static combineMin(a: FrequencySet<string>, b: FrequencySet<string>): FrequencySet<string> {
-        if (b === ElementFrequenciesVisitor.sentinel) {
+        if (b === sentinel) {
             return a;
         }
 

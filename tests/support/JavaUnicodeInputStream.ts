@@ -23,28 +23,6 @@ export class JavaUnicodeInputStream implements CharStream {
         this.la1 = source.LA(1);
     }
 
-    private static isHexDigit(c: number): boolean {
-        return (c >= 0x30 && c <= 0x39) // '0' to '9'
-            || (c >= 0x61 && c <= 0x66) // 'a' to 'f'
-            || (c >= 0x41 && c <= 0x46); // 'A' to 'F'
-    }
-
-    private static hexValue(c: number): number {
-        if (c >= 0x30 && c <= 0x39) {
-            return c - 0x30;
-        }
-
-        if (c >= 0x61 && c <= 0x66) {
-            return c - 0x61 + 10;
-        }
-
-        if (c >= 0x41 && c <= 0x46) {
-            return c - 0x41 + 10;
-        }
-
-        throw new Error("Invalid hex number");
-    }
-
     public get name(): string {
         return this.source.name;
     }
@@ -200,6 +178,28 @@ export class JavaUnicodeInputStream implements CharStream {
             // is not found. We might need to do the same here.
             this.escapeListIndex = -this.escapeListIndex - 1;
         }
+    }
+
+    private static isHexDigit(c: number): boolean {
+        return (c >= 0x30 && c <= 0x39) // '0' to '9'
+            || (c >= 0x61 && c <= 0x66) // 'a' to 'f'
+            || (c >= 0x41 && c <= 0x46); // 'A' to 'F'
+    }
+
+    private static hexValue(c: number): number {
+        if (c >= 0x30 && c <= 0x39) {
+            return c - 0x30;
+        }
+
+        if (c >= 0x61 && c <= 0x66) {
+            return c - 0x61 + 10;
+        }
+
+        if (c >= 0x41 && c <= 0x46) {
+            return c - 0x41 + 10;
+        }
+
+        throw new Error("Invalid hex number");
     }
 
     private readCharAt(nextIndexPtr: number[], slashCountPtr: number[], indirectionLevelPtr: number[]): number {

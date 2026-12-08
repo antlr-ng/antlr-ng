@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-antlr-ng (ANTLR Next Generation) is a TypeScript-based parser generator that translates grammar files into parser and lexer classes for multiple target languages. It's a production-ready port and enhancement of ANTLR4, supporting 10 target languages: TypeScript, Java, C++, C#, Go, Python3, Dart, Swift, JavaScript, and PHP.
+antlr-ng (ANTLR Next Generation) is a TypeScript-based parser generator that translates grammar files into parser and lexer classes for multiple target languages. It's a production-ready port and enhancement of ANTLR4, supporting 9 target languages: TypeScript, Java, C++, C#, Go, Python3, Dart, Swift, and PHP.
 
 **Key characteristics:**
 - Production-ready tool generating parsers from ANTLR grammar files
@@ -95,6 +95,7 @@ import { Grammar } from "./Grammar";
 
 ```bash
 npm test                          # Run all tests
+npm run coverage                  # Run all tests with coverage
 npm run generate-test-parsers    # Generate test grammar parsers
 ```
 
@@ -126,7 +127,7 @@ npm run build                    # Full build pipeline
 npm run generate-version-file    # Generate version.ts
 npm run generate-antlr-parser    # Generate ANTLR grammar parsers
 npm run esbuild                  # Bundle with esbuild
-tsc -p tsconfig.json            # TypeScript compilation (declarations only)
+tsc -p tsconfig.json             # TypeScript compilation (declarations only)
 ```
 
 ### Development Commands
@@ -136,6 +137,9 @@ npm run TestRig                  # Run TestRig tool
 npm run interpreter              # Run interpreter
 npm run generate-parser          # Generate parser from grammar
 npm run generate-docs            # Generate API documentation with TypeDoc
+npm run docs:dev                 # Serve the documentation site locally
+npm run lint                     # Check sources with ESLint
+npm run lint:fix                 # Check sources and fix what ESLint can fix
 ```
 
 ### Code Generation

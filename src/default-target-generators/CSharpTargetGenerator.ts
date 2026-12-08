@@ -140,6 +140,7 @@ export class CSharpTargetGenerator extends GeneratorBase implements ITargetGener
         this.invariants.tokenLabelType = listenerFile.TokenLabelType ?? "IToken";
 
         const accessLevel = listenerFile.accessLevel ?? "public";
+        const interfaceName = `I${listenerFile.grammarName}Listener`;
         const result: Lines = this.renderFileHeader(listenerFile);
 
         if (options.package) {
@@ -156,14 +157,14 @@ export class CSharpTargetGenerator extends GeneratorBase implements ITargetGener
             `using ParserRuleContext = Antlr4.Runtime.ParserRuleContext;`,
             ``,
             `/// <summary>`,
-            `/// This class provides an empty implementation of <see cref="I${listenerFile.grammarName}Listener"/>,`,
+            `/// This class provides an empty implementation of <see cref="${interfaceName}"/>,`,
             `/// which can be extended to create a listener which only needs to handle a subset`,
             `/// of the available methods.`,
             `/// </summary>`,
             `[System.CodeDom.Compiler.GeneratedCode("ANTLR", "${antlrVersion}")]`,
             `[System.Diagnostics.DebuggerNonUserCode]`,
             `[System.CLSCompliant(false)]`,
-            `${accessLevel} partial class ${listenerFile.grammarName}BaseListener : I${listenerFile.grammarName}Listener {`
+            `${accessLevel} partial class ${listenerFile.grammarName}BaseListener : ${interfaceName} {`
         );
 
         const parserName = listenerFile.parserName;

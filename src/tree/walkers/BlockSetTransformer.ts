@@ -36,83 +36,6 @@ export class BlockSetTransformer extends TreeRewriter {
         this.g = grammar;
     }
 
-    /**
-     * Transforms ^(nil x) to x and nil to null.
-     *
-     * @param root The root node to process.
-     *
-     * @returns The processed root node.
-     */
-    private static rulePostProcessing(root: GrammarAST): GrammarAST | null {
-        let r: GrammarAST | null = root;
-        if (r.isNil()) {
-            if (r.children.length === 0) {
-                r = null;
-            } else if (r.children.length === 1) {
-                r = r.children[0] as GrammarAST;
-
-                // Whoever invokes rule will set parent and child index.
-                r.parent = null;
-                r.childIndex = -1;
-            }
-        }
-
-        return r;
-    }
-
-    /**
-     * If oldRoot is a nil root, just copy or move the children to newRoot. If not a nil root, make oldRoot a child
-     * of newRoot.
-     * ```
-     * old=^(nil a b c), new=r yields ^(r a b c)
-     * old=^(a b c), new=r yields ^(r ^(a b c))
-     * ```
-     * If newRoot is a nil-rooted single child tree, use the single child as the new root node.
-     * ```
-     * old=^(nil a b c), new=^(nil r) yields ^(r a b c)
-     * old=^(a b c), new=^(nil r) yields ^(r ^(a b c))
-     * ```
-     * If oldRoot was null, it's ok, just return newRoot (even if isNil).
-     * ```
-     * old=null, new=r yields r
-     * old=null, new=^(nil r) yields ^(nil r)
-     * ```
-     *
-     * @param newRoot The new root node.
-     * @param oldRoot The old root node.
-     *
-     * @returns newRoot. Throw an error if newRoot is not a simple node or nil root with a single child node. It must
-     *          be a root node. If newRoot is ^(nil x) return x as newRoot.
-     *
-     * Be advised that it's ok for newRoot to point at oldRoot's children, i.e. you don't have to copy the list. We are
-     * constructing these nodes so we should have this control for efficiency.
-     */
-    private static becomeRoot(newRoot: GrammarAST | Token, oldRoot: GrammarAST | null): GrammarAST {
-        if (isToken(newRoot)) {
-            newRoot = new GrammarAST(newRoot);
-        }
-
-        if (oldRoot === null) {
-            return newRoot;
-        }
-
-        // Hhandle ^(nil real-node).
-        if (newRoot.isNil()) {
-            const nc = newRoot.children.length;
-            if (nc === 1) {
-                newRoot = newRoot.children[0] as GrammarAST;
-            } else if (nc > 1) {
-                throw new Error("more than one node as root (TODO: make exception hierarchy)");
-            }
-        }
-
-        // Add oldRoot to newRoot. `addChild` takes care of case where oldRoot is a flat list (i.e. nil-rooted tree).
-        // All children of oldRoot are added to newRoot.
-        newRoot.addChild(oldRoot);
-
-        return newRoot;
-    }
-
     public override topdown = (): GrammarAST | undefined => {
         let result: GrammarAST | undefined;
 
@@ -271,6 +194,83 @@ export class BlockSetTransformer extends TreeRewriter {
 
         return result;
     };
+
+    /**
+     * Transforms ^(nil x) to x and nil to null.
+     *
+     * @param root The root node to process.
+     *
+     * @returns The processed root node.
+     */
+    private static rulePostProcessing(root: GrammarAST): GrammarAST | null {
+        let r: GrammarAST | null = root;
+        if (r.isNil()) {
+            if (r.children.length === 0) {
+                r = null;
+            } else if (r.children.length === 1) {
+                r = r.children[0] as GrammarAST;
+
+                // Whoever invokes rule will set parent and child index.
+                r.parent = null;
+                r.childIndex = -1;
+            }
+        }
+
+        return r;
+    }
+
+    /**
+     * If oldRoot is a nil root, just copy or move the children to newRoot. If not a nil root, make oldRoot a child
+     * of newRoot.
+     * ```
+     * old=^(nil a b c), new=r yields ^(r a b c)
+     * old=^(a b c), new=r yields ^(r ^(a b c))
+     * ```
+     * If newRoot is a nil-rooted single child tree, use the single child as the new root node.
+     * ```
+     * old=^(nil a b c), new=^(nil r) yields ^(r a b c)
+     * old=^(a b c), new=^(nil r) yields ^(r ^(a b c))
+     * ```
+     * If oldRoot was null, it's ok, just return newRoot (even if isNil).
+     * ```
+     * old=null, new=r yields r
+     * old=null, new=^(nil r) yields ^(nil r)
+     * ```
+     *
+     * @param newRoot The new root node.
+     * @param oldRoot The old root node.
+     *
+     * @returns newRoot. Throw an error if newRoot is not a simple node or nil root with a single child node. It must
+     *          be a root node. If newRoot is ^(nil x) return x as newRoot.
+     *
+     * Be advised that it's ok for newRoot to point at oldRoot's children, i.e. you don't have to copy the list. We are
+     * constructing these nodes so we should have this control for efficiency.
+     */
+    private static becomeRoot(newRoot: GrammarAST | Token, oldRoot: GrammarAST | null): GrammarAST {
+        if (isToken(newRoot)) {
+            newRoot = new GrammarAST(newRoot);
+        }
+
+        if (oldRoot === null) {
+            return newRoot;
+        }
+
+        // Hhandle ^(nil real-node).
+        if (newRoot.isNil()) {
+            const nc = newRoot.children.length;
+            if (nc === 1) {
+                newRoot = newRoot.children[0] as GrammarAST;
+            } else if (nc > 1) {
+                throw new Error("more than one node as root (TODO: make exception hierarchy)");
+            }
+        }
+
+        // Add oldRoot to newRoot. `addChild` takes care of case where oldRoot is a flat list (i.e. nil-rooted tree).
+        // All children of oldRoot are added to newRoot.
+        newRoot.addChild(oldRoot);
+
+        return newRoot;
+    }
 
     private setAlt(): GrammarAST | undefined {
         try {
@@ -510,9 +510,7 @@ export class BlockSetTransformer extends TreeRewriter {
 
                         if (this.backtracking === 1) {
                             altStream.add(alt);
-                            if (first2 === undefined) {
-                                first2 = alt;
-                            }
+                            first2 ??= alt;
                         }
 
                         this.match(this.input, Constants.Down);

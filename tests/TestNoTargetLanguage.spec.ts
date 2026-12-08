@@ -36,7 +36,7 @@ describe("TestNoTargetLanguage", () => {
      */
     const readOutput = (dir: string): Map<string, string> => {
         const result = new Map<string, string>();
-        for (const name of fileSystem.readdirSync(dir)) {
+        for (const name of fileSystem.readdirSync(dir, "utf-8") as string[]) {
             if (name.endsWith(".g4")) {
                 continue;
             }
