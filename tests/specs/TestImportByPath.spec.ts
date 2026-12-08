@@ -382,9 +382,21 @@ describe("resolvePath", () => {
 });
 
 describe("copyImportedGrammarsToMemFs", () => {
-    /** memfs stores and reports paths with `/` as separator, also on Windows. */
-    const memFsPath = (path: string): string => {
-        return path.replaceAll("\\", "/");
+    /**
+     * The files in the volume, relative to the temp folder. memfs maps an absolute path to its own root (`C:\x` and
+     * `/x` both become `/x`), so absolute paths cannot be compared with the ones of the physical file system.
+     *
+     * @param volume The volume to list.
+     * @param dir The temp folder with the grammar files.
+     *
+     * @returns The sorted paths of the files in the volume, relative to that folder.
+     */
+    const volumePaths = (volume: Volume, dir: string): string[] => {
+        const folder = dir.split(/[\\/]/).pop()!;
+
+        return Object.keys(volume.toJSON()).map((path) => {
+            return path.slice(path.indexOf(folder) + folder.length + 1);
+        }).sort();
     };
 
     it("copies the files imported by path, recursively", () => {
@@ -402,10 +414,7 @@ describe("copyImportedGrammarsToMemFs", () => {
             const fs = createFsFromVolume(volume);
             copyImportedGrammarsToMemFs(fs, dir + "/main/M.g4");
 
-            expect(Object.keys(volume.toJSON()).sort()).toEqual([
-                memFsPath(dir + "/shared/U.g4"),
-                memFsPath(dir + "/shared/sub/D.g4"),
-            ]);
+            expect(volumePaths(volume, dir)).toEqual(["shared/U.g4", "shared/sub/D.g4"]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
@@ -428,11 +437,11 @@ describe("copyImportedGrammarsToMemFs", () => {
             const volume = new Volume();
             copyImportedGrammarsToMemFs(createFsFromVolume(volume), dir + "/main/M.g4", dir + "/lib");
 
-            expect(Object.keys(volume.toJSON()).sort()).toEqual([
-                memFsPath(dir + "/lib/L.g4"),
-                memFsPath(dir + "/main/A.g4"),
-                memFsPath(dir + "/shared/O'Brien.g4"),
-                memFsPath(dir + "/shared/S.g4"),
+            expect(volumePaths(volume, dir)).toEqual([
+                "lib/L.g4",
+                "main/A.g4",
+                "shared/O'Brien.g4",
+                "shared/S.g4",
             ]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -451,10 +460,12 @@ describe("copyImportedGrammarsToMemFs", () => {
             const fs = createFsFromVolume(volume);
             copyImportedGrammarsToMemFs(fs, dir + "/M.g4");
 
-            expect(Object.keys(volume.toJSON()).sort()).toEqual([memFsPath(dir + "/A.g4"), memFsPath(dir + "/B.g4")]);
+            expect(volumePaths(volume, dir)).toEqual(["A.g4", "B.g4"]);
             expect(fs.lstatSync(dir + "/link/A.g4").isSymbolicLink()).toBe(true);
-            expect(fs.realpathSync(dir + "/link/A.g4")).toBe(memFsPath(dir + "/A.g4"));
-            expect(fs.realpathSync(dir + "/link/B.g4")).toBe(memFsPath(dir + "/B.g4"));
+
+            // memfs reports paths relative to its own root, so compare the file name at the end only.
+            expect(fs.realpathSync(dir + "/link/A.g4")).toEqual(expect.stringMatching(/\/A\.g4$/));
+            expect(fs.realpathSync(dir + "/link/B.g4")).toEqual(expect.stringMatching(/\/B\.g4$/));
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
