@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { CodeGenerator } from "../../src/codegen/CodeGenerator.js";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar } from "../../src/tool/index.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 

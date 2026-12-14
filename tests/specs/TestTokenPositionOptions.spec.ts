@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { IntervalSet, type Token } from "antlr4ng";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { ANTLRv4Parser } from "../../src/generated/ANTLRv4Parser.js";
 import { Grammar } from "../../src/tool/index.js";
 

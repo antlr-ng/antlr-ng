@@ -6,61 +6,103 @@
 import type { ITargetGenerator } from "../src/codegen/ITargetGenerator.js";
 import { noTargetLanguage } from "../src/codegen/TargetLanguage.js";
 import { defineConfig, type IToolConfiguration } from "../src/config/config.js";
-import { CppTargetGenerator } from "../src/default-target-generators/CppTargetGenerator.js";
-import { CSharpTargetGenerator } from "../src/default-target-generators/CSharpTargetGenerator.js";
-import { DartTargetGenerator } from "../src/default-target-generators/DartTargetGenerator.js";
-import { GoTargetGenerator } from "../src/default-target-generators/GoTargetGenerator.js";
-import { JavaTargetGenerator } from "../src/default-target-generators/JavaTargetGenerator.js";
-import { PHPTargetGenerator } from "../src/default-target-generators/PHPTargetGenerator.js";
-import { Python3TargetGenerator } from "../src/default-target-generators/Python3TargetGenerator.js";
-import { SwiftTargetGenerator } from "../src/default-target-generators/SwiftTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../src/default-target-generators/TypeScriptTargetGenerator.js";
 import type { IToolParameters } from "../src/tool-parameters.js";
 
-/**
- * Creates the default generators, which the legacy command line can select with `-Dlanguage`.
- *
- * @returns One instance of each default generator.
- */
-const defaultGenerators = (): ITargetGenerator[] => {
-    return [
-        new CppTargetGenerator(), new CSharpTargetGenerator(), new DartTargetGenerator(), new GoTargetGenerator(),
-        new JavaTargetGenerator(), new PHPTargetGenerator(), new Python3TargetGenerator(), new SwiftTargetGenerator(),
-        new TypeScriptTargetGenerator(),
-    ];
+const defaultGeneratorsPackage = "@antlr-ng/antlr-ng-default-generators";
+
+/** A generator class as exported by the default generators package. */
+interface ITargetGeneratorConstructor {
+    readonly language: string;
+    readonly languageSpecifiers: readonly string[];
+
+    new (): ITargetGenerator;
+}
+
+const isTargetGeneratorConstructor = (value: unknown): value is ITargetGeneratorConstructor => {
+    if (typeof value !== "function") {
+        return false;
+    }
+
+    const candidate = value as { language?: unknown; languageSpecifiers?: unknown; };
+
+    return typeof candidate.language === "string" && Array.isArray(candidate.languageSpecifiers);
 };
 
 /**
- * Selects the default generator for a language given with `-Dlanguage`.
+ * Loads the generator classes exported by the default generators package. It is optional and only needed for the
+ * legacy command line, which selects a generator with `-Dlanguage`. Loading the package creates no generator.
+ *
+ * @returns The generator classes exported by the package.
+ *
+ * @throws {Error} If the package is not installed.
+ */
+const loadDefaultGenerators = async (): Promise<ITargetGeneratorConstructor[]> => {
+    try {
+        const module = await import(defaultGeneratorsPackage) as Record<string, unknown>;
+        const constructors = Object.values(module).filter(isTargetGeneratorConstructor);
+        if (constructors.length === 0) {
+            throw new Error(
+                `The package "${defaultGeneratorsPackage}" does not export any target generators.`);
+        }
+
+        constructors.sort((a, b) => { return a.language.toLowerCase().localeCompare(b.language.toLowerCase()); });
+
+        return constructors;
+    } catch (cause) {
+        if (cause instanceof Error && "code" in cause
+            && (cause as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND") {
+            throw new Error(
+                `The default target generators are not installed. Install "${defaultGeneratorsPackage}" to use ` +
+                "the legacy command line, or pass a config file with your generators.",
+                { cause },
+            );
+        }
+
+        throw cause;
+    }
+};
+
+/**
+ * Selects and creates the default generator for a language given with `-Dlanguage`.
  *
  * @param language The language name, or undefined if not given.
  *
  * @returns The generator for the language, or undefined for `None`, which needs no generator.
+ *
+ * @throws {Error} If the default generators package is missing or the language is not supported.
  */
-const selectGenerator = (language: string | undefined): ITargetGenerator | undefined => {
+const selectGenerator = async (language: string | undefined): Promise<ITargetGenerator | undefined> => {
     if (language === noTargetLanguage) {
         return undefined;
     }
 
+    const constructors = await loadDefaultGenerators();
+
     // Without a language the TypeScript generator is used, as for grammars without a language option.
-    const generators = defaultGenerators();
     if (language === undefined) {
-        return generators.find((generator) => { return generator instanceof TypeScriptTargetGenerator; })!;
+        const constructor = constructors.find((candidate) => {
+            return candidate.language.toLowerCase() === "typescript";
+        });
+        if (!constructor) {
+            throw new Error(`The package "${defaultGeneratorsPackage}" has no TypeScript generator.`);
+        }
+
+        return new constructor();
     }
 
     const name = language.toLowerCase();
-    const generator = generators.find((generator) => {
-        return generator.language.toLowerCase() === name || generator.languageSpecifiers.includes(name);
+    const constructor = constructors.find((candidate) => {
+        return candidate.language.toLowerCase() === name || candidate.languageSpecifiers.includes(name);
     });
 
-    if (!generator) {
-        const available = generators.map((generator) => { return generator.language; }).join(", ");
+    if (!constructor) {
+        const available = constructors.map((candidate) => { return candidate.language; }).join(", ");
 
         throw new Error(`Unknown target language "${language}". Available languages: ${available}, ` +
             `${noTargetLanguage}. Use a config file for other generators.`);
     }
 
-    return generator;
+    return new constructor();
 };
 
 /**
@@ -75,7 +117,7 @@ const selectGenerator = (language: string | undefined): ITargetGenerator | undef
  *
  * @throws {Error} If a parameter is not supported.
  */
-export const createLegacyConfiguration = (parameters: IToolParameters): IToolConfiguration => {
+export const createLegacyConfiguration = async (parameters: IToolParameters): Promise<IToolConfiguration> => {
     // Grammar files are always read as UTF-8.
     const encoding = parameters.encoding?.toLowerCase();
     if (encoding !== undefined && encoding !== "utf-8" && encoding !== "utf8") {
@@ -87,7 +129,7 @@ export const createLegacyConfiguration = (parameters: IToolParameters): IToolCon
         console.warn("--exact-output-dir is ignored. All generated files are written to the output directory.");
     }
 
-    const generator = selectGenerator(parameters.define?.language);
+    const generator = await selectGenerator(parameters.define?.language);
 
     return defineConfig({
         grammarFiles: parameters.grammarFiles,

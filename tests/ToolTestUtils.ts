@@ -23,7 +23,7 @@ import { Constants } from "../src/Constants.js";
 import { LexerATNFactory } from "../src/automata/LexerATNFactory.js";
 import { ParserATNFactory } from "../src/automata/ParserATNFactory.js";
 import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { SemanticPipeline } from "../src/semantics/SemanticPipeline.js";
 import { copyFolderFromMemFs, generateRandomFilename } from "../src/support/fs-helpers.js";
 import type { Constructor } from "../src/support/helpers.js";

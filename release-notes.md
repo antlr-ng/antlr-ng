@@ -8,6 +8,14 @@
 
 ## Unreleased
 
+- Extracted the default target generators (`TypeScript`, `Java`, `Cpp`, `CSharp`, `Go`, `Python3`, `Dart`, `Swift`
+  and `PHP`) into the separate `@antlr-ng/antlr-ng-default-generators` NPM package. `antlr-ng` no longer contains
+  target code and can load any package which implements `ITargetGenerator` through the `generators` configuration
+  field. The legacy command line (`-Dlanguage=...`) loads `@antlr-ng/antlr-ng-default-generators` dynamically and
+  reports an installation
+  hint when the package is missing. The generator package exports all generator classes and uses
+  `@antlr-ng/antlr-ng` as a peer dependency. Config files instantiate the generators they need. The legacy command
+  line selects the class by its static language metadata and creates only the selected generator.
 - Grammars can import other grammars by file path: `import '../shared/Unicode.g4';`. The path is relative to the
   importing grammar, so imported grammars no longer have to be in the same folder or the `lib` folder. Name imports
   (`import A;`) are searched for as before. All imported grammars are now cached by file path: a file that is reached

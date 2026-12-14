@@ -11,15 +11,10 @@
 import { CodeGenerator } from "../../src/codegen/CodeGenerator.js";
 import type { ITargetGenerator } from "../../src/codegen/ITargetGenerator.js";
 import { defineConfig } from "../../src/config/config.js";
-import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
-import { CSharpTargetGenerator } from "../../src/default-target-generators/CSharpTargetGenerator.js";
-import { DartTargetGenerator } from "../../src/default-target-generators/DartTargetGenerator.js";
-import { GoTargetGenerator } from "../../src/default-target-generators/GoTargetGenerator.js";
-import { JavaTargetGenerator } from "../../src/default-target-generators/JavaTargetGenerator.js";
-import { PHPTargetGenerator } from "../../src/default-target-generators/PHPTargetGenerator.js";
-import { Python3TargetGenerator } from "../../src/default-target-generators/Python3TargetGenerator.js";
-import { SwiftTargetGenerator } from "../../src/default-target-generators/SwiftTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import {
+    CppTargetGenerator, CSharpTargetGenerator, DartTargetGenerator, GoTargetGenerator, JavaTargetGenerator,
+    PHPTargetGenerator, Python3TargetGenerator, SwiftTargetGenerator, TypeScriptTargetGenerator,
+} from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar } from "../../src/tool/index.js";
 
 const ruleCount = Number(process.argv[2]);

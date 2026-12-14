@@ -10,7 +10,7 @@ import { ATNState } from "antlr4ng";
 import { ATNPrinter } from "../../src/automata/ATNPrinter.js";
 import { LexerATNFactory } from "../../src/automata/LexerATNFactory.js";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { ANTLRv4Parser } from "../../src/generated/ANTLRv4Parser.js";
 import { convertMapToString } from "../../src/support/helpers.js";
 import { LexerGrammar } from "../../src/tool/LexerGrammar.js";

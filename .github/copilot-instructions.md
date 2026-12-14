@@ -26,7 +26,7 @@ The codebase is organized into several key directories:
 - **src/support/**: Support functions and interfaces
 - **src/tree/**: Parse tree representations and walkers
 - **tests/**: Test suite using Vitest
-- **src/default-target-generators/**: The TypeScript based code generators for the default target languages
+- **@antlr-ng/antlr-ng-default-generators** (separate package): The TypeScript based code generators for the default target languages
 
 ## Code Style and Standards
 
@@ -167,8 +167,10 @@ When working with grammars:
 
 ### Code Generation for Target Languages
 
-- Each target language has a generator class in `src/default-target-generators/` that implements `ITargetGenerator`
-- Extend `GeneratorBase` for new language support
+- Target generators implement `ITargetGenerator` and extend `GeneratorBase`; the generator API is exported by this
+  package (`src/codegen/ITargetGenerator.ts`, `src/codegen/GeneratorBase.ts`, `src/index.ts`)
+- The default generators live in the separate `@antlr-ng/antlr-ng-default-generators` package
+- Generators are configured through the `generators` field of the tool configuration
 - Follow existing patterns in `JavaTargetGenerator`, `TypeScriptTargetGenerator`, etc.
 
 ### ATN (Augmented Transition Network) Operations
@@ -216,8 +218,8 @@ Currently supported target languages:
 - TypeScript
 
 When adding or modifying target language support:
-- Update `targetLanguages` array in `src/codegen/CodeGenerator.ts`
-- Add the generator class to `src/default-target-generators/`
+- Add or update the generator class in the `@antlr-ng/antlr-ng-default-generators` package
+- Export it from the package entry and give it static `language`/`languageSpecifiers` metadata
 - Test with representative grammars from grammars-v4 repository
 
 ## Unicode Support

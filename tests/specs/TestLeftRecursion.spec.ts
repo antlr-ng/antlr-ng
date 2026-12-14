@@ -6,13 +6,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { ITargetGenerator } from "../../src/codegen/ITargetGenerator.js";
-import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
-import { CSharpTargetGenerator } from "../../src/default-target-generators/CSharpTargetGenerator.js";
-import { GoTargetGenerator } from "../../src/default-target-generators/GoTargetGenerator.js";
-import { PHPTargetGenerator } from "../../src/default-target-generators/PHPTargetGenerator.js";
-import { Python3TargetGenerator } from "../../src/default-target-generators/Python3TargetGenerator.js";
-import { SwiftTargetGenerator } from "../../src/default-target-generators/SwiftTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import {
+    CppTargetGenerator, CSharpTargetGenerator, GoTargetGenerator, PHPTargetGenerator, Python3TargetGenerator,
+    SwiftTargetGenerator, TypeScriptTargetGenerator,
+} from "@antlr-ng/antlr-ng-default-generators";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { generate, parserOf } from "../support/GenerationHelper.js";
 

@@ -33,7 +33,7 @@ if (parameters.config) {
     configuration = config as IToolConfiguration;
 } else {
     try {
-        configuration = createLegacyConfiguration(parameters);
+        configuration = await createLegacyConfiguration(parameters);
     } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exit(1);

@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { ToolTestUtils, xpathTestGrammar } from "../ToolTestUtils.js";
 

@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { DFA, Lexer, LexerATNSimulator, ParserRuleContext, PredictionContextCache } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { LeftRecursiveRule } from "../../src/tool/LeftRecursiveRule.js";
 import { MockIntTokenStream } from "../support/MockIntTokenStream.js";

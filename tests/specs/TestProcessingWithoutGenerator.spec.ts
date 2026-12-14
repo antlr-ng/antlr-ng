@@ -8,8 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CharStream, CommonTokenStream } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { JavaTargetGenerator } from "../../src/default-target-generators/JavaTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { JavaTargetGenerator, TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";

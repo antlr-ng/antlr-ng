@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { BlockStartState, DFA, Lexer, LexerATNSimulator, NoViableAltException, type ATNState } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { MockIntTokenStream } from "../support/MockIntTokenStream.js";
 import { ParserInterpreterForTesting } from "../support/ParserInterpreterForTesting.js";

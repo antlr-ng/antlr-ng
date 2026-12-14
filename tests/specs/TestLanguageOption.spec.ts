@@ -6,9 +6,9 @@
 import { describe, expect, it } from "vitest";
 
 import { supportsLanguage } from "../../src/codegen/TargetLanguage.js";
-import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
-import { JavaTargetGenerator } from "../../src/default-target-generators/JavaTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import {
+    CppTargetGenerator, JavaTargetGenerator, TypeScriptTargetGenerator,
+} from "@antlr-ng/antlr-ng-default-generators";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { generate, type IGenerationResult } from "../support/GenerationHelper.js";
 

@@ -1,6 +1,15 @@
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+    resolve: {
+        alias: {
+            // Use the tool sources for generators during development, so they share the tool's model classes instead
+            // of loading a second copy from the built package.
+            "@antlr-ng/antlr-ng": fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+        },
+    },
     test: {
         includeSource: ["src/**/*.{js,ts}"],
         logHeapUsage: true,

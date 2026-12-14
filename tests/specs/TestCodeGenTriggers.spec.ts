@@ -7,10 +7,9 @@ import { describe, expect, it } from "vitest";
 
 import { InterpreterDataReader } from "antlr4ng";
 
-import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
-import { CSharpTargetGenerator } from "../../src/default-target-generators/CSharpTargetGenerator.js";
-import { Python3TargetGenerator } from "../../src/default-target-generators/Python3TargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import {
+    CppTargetGenerator, CSharpTargetGenerator, Python3TargetGenerator, TypeScriptTargetGenerator,
+} from "@antlr-ng/antlr-ng-default-generators";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { generate, lexerOf, parserOf } from "../support/GenerationHelper.js";
 

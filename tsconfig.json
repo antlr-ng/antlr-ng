@@ -28,6 +28,11 @@
         "skipLibCheck": true,
         "resolveJsonModule": true,
         "allowJs": true,
+        "paths": {
+            "@antlr-ng/antlr-ng": [
+                "./src/index.ts",
+            ],
+        },
     },
     "include": [
         "src/**/*.ts",

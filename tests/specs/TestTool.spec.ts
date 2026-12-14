@@ -11,9 +11,9 @@ import { CharStream, CommonTokenStream, LexerInterpreter, SemanticContext } from
 
 import type { ITargetGenerator } from "../../src/codegen/ITargetGenerator.js";
 import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "../../src/config/config.js";
-import { CppTargetGenerator } from "../../src/default-target-generators/CppTargetGenerator.js";
-import { GoTargetGenerator } from "../../src/default-target-generators/GoTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../../src/default-target-generators/TypeScriptTargetGenerator.js";
+import {
+    CppTargetGenerator, GoTargetGenerator, TypeScriptTargetGenerator,
+} from "@antlr-ng/antlr-ng-default-generators";
 import { TokenVocabParser } from "../../src/parse/TokenVocabParser.js";
 import { BuildDependencyGenerator } from "../../src/tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "../../src/tool/ErrorManager.js";

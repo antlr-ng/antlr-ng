@@ -10,8 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { defineConfig } from "../src/config/config.js";
-import { JavaTargetGenerator } from "../src/default-target-generators/JavaTargetGenerator.js";
-import { TypeScriptTargetGenerator } from "../src/default-target-generators/TypeScriptTargetGenerator.js";
+import { JavaTargetGenerator, TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { fileSystem } from "../src/tool-parameters.js";
 import { ToolTestUtils } from "./ToolTestUtils.js";
 
