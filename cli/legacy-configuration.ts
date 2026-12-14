@@ -52,8 +52,10 @@ const loadDefaultGenerators = async (): Promise<ITargetGeneratorConstructor[]> =
         if (cause instanceof Error && "code" in cause
             && (cause as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND") {
             throw new Error(
-                `The default target generators are not installed. Install "${defaultGeneratorsPackage}" to use ` +
-                "the legacy command line, or pass a config file with your generators.",
+                `The target generator package "${defaultGeneratorsPackage}" is not installed. For a global ` +
+                `installation run "npm install -g @antlr-ng/antlr-ng ${defaultGeneratorsPackage}", or add both ` +
+                "packages to your project. Both packages must use the same scope. You can also pass a config file " +
+                "with other target generators.",
                 { cause },
             );
         }

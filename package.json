@@ -91,5 +91,10 @@
     "browserslist": [
         "defaults and fully supports es6-module",
         "maintained node versions"
-    ]
+    ],
+    "allowScripts": {
+        "esbuild@0.28.2": true,
+        "esbuild@0.21.5": true,
+        "fsevents@2.3.3": true
+    }
 }

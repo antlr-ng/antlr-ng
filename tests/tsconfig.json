@@ -19,6 +19,11 @@
             "node",
         ],
         "skipLibCheck": true,
+        "paths": {
+            "@antlr-ng/antlr-ng": [
+                "../src/index.ts",
+            ],
+        },
     },
     "include": [
         "**/*.ts",

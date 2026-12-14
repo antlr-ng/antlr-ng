@@ -1,7 +1,7 @@
-[![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/antlr-ng/antlr-ng/nodejs.yml?branch=main&style=for-the-badge&color=green&logo=github)](https://github.com/mike-lischke/antlr-ng/actions/workflows/nodejs.yml)
-![License](https://img.shields.io/github/license/mike-lischke/antlr-ng?style=for-the-badge&color=lightgreen)
-[![Weekly Downloads](https://img.shields.io/npm/dw/antlr-ng?style=for-the-badge&color=blue)](https://www.npmjs.com/package/antlr-ng)
-[![npm version](https://img.shields.io/npm/v/antlr-ng?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/antlr-ng)
+[![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/antlr-ng/antlr-ng/nodejs.yml?branch=main&style=for-the-badge&color=green&logo=github)](https://github.com/antlr-ng/antlr-ng/actions/workflows/nodejs.yml)
+![License](https://img.shields.io/github/license/antlr-ng/antlr-ng?style=for-the-badge&color=lightgreen)
+[![Weekly Downloads](https://img.shields.io/npm/dw/@antlr-ng/antlr-ng?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@antlr-ng/antlr-ng)
+[![npm version](https://img.shields.io/npm/v/@antlr-ng/antlr-ng?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/@antlr-ng/antlr-ng)
 
 <p align="center">
 <img src="docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
@@ -14,49 +14,126 @@
 
 **Another Tool for Language Recognition**
 
-A tool/package that takes a defined language (provided in a grammar file) and generates  parser and lexer classes in one of the supported target languages. These classes can be used in your project to parse input that should match the language written in that grammar file. Supported target languages are:
+antlr-ng takes a language definition in an ANTLR grammar file and generates parsers, lexers, listeners and visitors for your target language. It is a TypeScript-based parser generator and a complete port of ANTLR4 4.13.2, enhanced with Unicode 16 support and a new, pluggable code generation architecture.
 
-- TypeScript
-- Java
-- C++ (language identifier: Cpp)
-- C# (language identifier: CSharp)
-- Go
-- Python3
-- Dart
-- Swift
-- JavaScript
-- PHP
+## Key Features
 
-This project started as a TypeScript port of the old ANTLR4 tool 4.13.2 (originally written in Java) and includes the entire feature set of the the Java version and is constantly enhanced.
+- Full ANTLR4 grammar support, including left recursion, semantic predicates, lexer modes and grammar imports (also by file path).
+- Target-language agnostic tool: code generation is provided by external target generator packages. A target generator matching the desired target language is required to generate a parser.
+- Configurable through an antlr-ng config file, with one or more target generators passed in via the `generators` field.
+- The familiar command line interface still works (`antlr-ng -Dlanguage=... ...`).
+- Generator API (`ITargetGenerator`, `GeneratorBase`, output model objects) exported for writing custom target generators.
+- Unicode 16 support.
+- Runs on Node.js and uses a virtual file system (`memfs`) internally, which allows using it as a library without touching the disk.
+- No StringTemplate templates anymore: all target generators are written in TypeScript.
 
-## Status
+## Requirements
 
-The tool is production-ready and generates almost exactly the same output like the old ANTLR4 jar (with some minor differences, because of the use of Unicode 16, instead of 11 in ANTLR4). All (relevant) original unit tests have been ported and run successfully. Additionally, the tool was tested with all grammars in the [grammars-v4](https://github.com/antlr/grammars-v4) repository.
+- Node.js 20 or later.
 
-See also the [Version 2 feature planning](https://github.com/mike-lischke/antlr-ng/issues/11) for what's coming up.
+## Installation
 
-The tool currently runs only in a Node.js environment, but it is planned to make it run in browsers later.
+antlr-ng does not contain any target code generation itself. For every parser you want to generate, you need a **target generator package for the target language of the parser** (for example TypeScript, Java, C++, C#, Go, Python3, Dart, Swift or PHP). Target generators are external packages that implement the generator API of antlr-ng.
 
-## Getting Started
+The tool and the target generator must be installed in the same scope (both locally in the project or both globally). A mixed installation (for example, a globally installed `antlr-ng` with the generator only in a local project) is not supported, because a generator has to use the same copy of `@antlr-ng/antlr-ng` as the tool.
 
-There are different ways how to use the antlr-ng tool. All scenarios need Node.js being installed on your box. The [antlr-ng website](https://www.antlr-ng.org) explains everything you need to run the antlr-ng tool (see Documentation -> Getting Started).
+For convenience, the package `@antlr-ng/antlr-ng-default-generators` provides the default target generators for the languages supported by antlr-ng 1.x. It is a migration aid; using it is **not mandatory** if you want to use another target generator package. Any package that exports generator classes implementing `ITargetGenerator` can be used. (There are no other target generator packages available yet.)
 
-## Release Notes
+### Global Installation (Command Line)
 
-See [release-notes.md](./release-notes.md).
+> [!WARNING]
+> The legacy command line (running antlr-ng without a config file) is deprecated and will be removed in antlr-ng 3.0. Use an antlr-ng config file instead.
+>
+> The legacy command line always uses `@antlr-ng/antlr-ng-default-generators` (the package name is hardcoded), so that package must be installed in the same scope even if you want to use another target generator.
 
-# What is the ANTLR Next Generation Project?
+Install the tool and the default generators globally:
 
-## History
+```bash
+npm install -g @antlr-ng/antlr-ng @antlr-ng/antlr-ng-default-generators
+```
 
-ANTLR (ANother Tool for Language Recognition) emerged from the Purdue Compiler Construction Tool Set [PCCTS](https://www.antlr2.org/history.html), originating in 1988 when Terence Parr, working under Professor Hank Dietz at Purdue University, began developing a parser generator. Initially called YUCC and released in February 1990, the tool evolved through critical milestones: version 1.00 introduced LL(1) parsing in 1992, version 2.2.0 added grammar inheritance, and subsequent versions expanded language support and parsing capabilities.
+The legacy command line works as in 1.x:
 
-Key contributors like Sam Harwell, who co-authored ANTLR 4, and Eric Vergnaud, who developed Python and JavaScript targets, helped transform ANTLR into a robust parser generator (see [Q&A with T. Parr on ANTLR](https://dzone.com/articles/qa-with-terence-parr-on-antlr)). Under Parr's continued leadership, ANTLR has become a widely-used tool for language recognition, supporting multiple programming languages and platforms. The project reached significant maturity with ANTLR 4's Adaptive LL(*) parsing algorithm, representing a sophisticated approach to parsing complex languages.
+```bash
+antlr-ng -Dlanguage=TypeScript -o generated MyGrammar.g4
+```
 
-## Future
+Without `-Dlanguage` the TypeScript generator is used. The command line loads `@antlr-ng/antlr-ng-default-generators` dynamically and creates only the generator for the selected language. Other target generator packages cannot be selected on the legacy command line; use a config file for them.
 
-ANTLR4, the latest major release of the tool, has reached a high level of maturity and development has essentially stopped. At the time of writing, there are over 800 issue reports and nearly 150 pull requests. Most of the reported issues or PRs have nothing to do with the tool itself, but were created for problems in one of the target runtimes included in the ANTLR4 repository. This shows how important it is to make a cut and separate the ANTLR tool from it's runtimes. This is one of the main goals of the **ANTLR Next Generation Project**.
+### TypeScript Project (Config File)
 
-This project is conceived as a biotope of various parts, rooted in a new ANTLR tool (in this repository) and accompanied by various things made specifically for it (such as IDE plugins, debuggers, command line tools, documents and blogs), as well as individual target runtimes that are no longer part of the ANTLR repository. These are maintained by their owners, who know the language the target is for by heart and are responsible for release and maintenance.
+Installing into a TypeScript project takes a bit more setup, but works the same way: install the tool and a target generator for the target language into the project's `package.json`:
 
-By simplifying the code base, such as removing very old parts of the code, tidying everything up and laying the groundwork for new development, it is hoped that antlr-ng will grow and open doors for future improvements and all those great ideas that the community brought to ANTLR4 but never had a chance to get in.
+```bash
+npm install --save-dev @antlr-ng/antlr-ng
+npm install --save-dev @antlr-ng/antlr-ng-default-generators
+```
+
+The second command installs the default generators for convenience. Replace it with another target generator package if one exists for your target language.
+
+Create a configuration file (for example `antlr-ng.config.mjs`; TypeScript projects can use a `.ts` or `.mts` config when their Node runtime or loader supports it):
+
+```javascript
+import { defineConfig } from "@antlr-ng/antlr-ng";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
+
+export default defineConfig({
+    grammarFiles: ["MyGrammar.g4"],
+    generationOptions: {
+        outputDirectory: "generated",
+        generateListener: true,
+        generateVisitor: true,
+    },
+    generators: [new TypeScriptTargetGenerator()],
+});
+```
+
+Run the tool:
+
+```bash
+npx antlr-ng -c antlr-ng.config.mjs
+```
+
+A grammar with `options { language = TypeScript; }` (or `-Dlanguage=TypeScript`) selects the matching configured generator; without a language option all configured generators generate the grammar. `language = None` writes only the language-independent metadata (`.interp` and `.tokens` files).
+
+## Using antlr-ng as a Library
+
+```typescript
+import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
+import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
+
+const tool = new Tool();
+const success = tool.generate(defineConfig({
+    grammarFiles: ["MyGrammar.g4"],
+    generationOptions: { outputDirectory: "generated" },
+    generators: [new TypeScriptTargetGenerator()],
+}));
+```
+
+The package exports `Tool`, `Grammar`, `LexerGrammar`, `defineConfig`, `useFileSystem`, the configuration types, the target generator API (`ITargetGenerator`, `GeneratorBase`, `OutputModelObjects`) and related model/AST types. By default the tool uses an in-memory file system (`memfs`); call `useFileSystem` to supply your own.
+
+## Target Generators
+
+Target generators are TypeScript classes that extend `GeneratorBase` and implement `ITargetGenerator`. They are exported by generator packages and instantiated in the `generators` array of an antlr-ng config. The default package ships generators for:
+
+- TypeScript (`TypeScriptTargetGenerator`)
+- Java (`JavaTargetGenerator`)
+- C++ (`CppTargetGenerator`)
+- C# (`CSharpTargetGenerator`)
+- Go (`GoTargetGenerator`)
+- Python3 (`Python3TargetGenerator`)
+- Dart (`DartTargetGenerator`)
+- Swift (`SwiftTargetGenerator`)
+- PHP (`PHPTargetGenerator`)
+
+See the [default generators repository](https://github.com/antlr-ng/antlr-ng-default-generators) for details about these generators and how to write your own.
+
+## Documentation
+
+- [antlr-ng website](https://www.antlr-ng.org) – documentation, getting started and guides.
+- [Release notes](./release-notes.md)
+- [README for antlr-ng 1.x](./legacy-readme.md) – the previous version, including its project background and supported targets.
+
+## About the ANTLR Next Generation Project
+
+antlr-ng started as a TypeScript port of the ANTLR4 4.13.2 tool and is part of the ANTLR Next Generation project. The project aims to separate the parser generator tool from target generators and target runtimes, so that target languages can be maintained by people who know the language. See the [antlr-ng website](https://www.antlr-ng.org) and the [1.x README](./legacy-readme.md) for the project history and background.
