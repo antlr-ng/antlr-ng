@@ -3,7 +3,8 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-export { type IToolParameters, useFileSystem } from "./tool-parameters.js";
+export { type IToolParameters } from "./tool-parameters.js";
+export { type IFileStats, type IFileSystem, MemoryFileSystem } from "./support/MemoryFileSystem.js";
 
 export * from "./Tool.js";
 export * from "./tool/Issue.js";

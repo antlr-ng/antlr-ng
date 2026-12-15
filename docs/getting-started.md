@@ -42,25 +42,24 @@ This replaces `antlr4 -Dlanguage=Java -listener -visitor -o output grammars/MyGr
 
 ## Using the Tool Code in Your TypeScript Project
 
-For specialized handling it is useful to run the tool directly. You can load a grammar and process it, to get its ATN or just do a syntax check. Other options are running unit tests or generate files in memory. The tool pipeline is running on a virtual filesystem (memfs) which allows to work independent of Node.js. This fs must be setup to contain all files needed for processing and will receive generated files. This allows to run <span className="antlrng">antlr-ng</span> in a browser environment as well. This is the setup used for the <span className="antlrng">antlr-ng</span> playground on this website.
+For specialized handling it is useful to run the tool directly. You can load a grammar and process it, to get its ATN or just do a syntax check. Other options are running unit tests or generate files in memory. The tool pipeline runs on a lightweight in-memory file system (`MemoryFileSystem`) which allows to work independently of Node.js. This file system must be filled with all files needed for processing and receives generated files. This allows to run <span className="antlrng">antlr-ng</span> in a browser environment as well. This is the setup used for the <span className="antlrng">antlr-ng</span> playground on this website.
 
 ### Generating Code in Memory
 
-`Tool.generate` takes the same configuration as the configuration file. It reads the grammars from the virtual file system and writes the generated files to it:
+`Tool.generate` takes the same configuration as the configuration file. It reads the grammars from the file system passed to the tool and writes the generated files to it:
 
 ```typescript
-import { memfs } from "memfs";
-import { defineConfig, Tool, useFileSystem } from "antlr-ng";
+import { defineConfig, MemoryFileSystem, Tool } from "antlr-ng";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
-// Prepare a fresh virtual file system and tell the tool to use it.
-const { fs } = memfs();
-useFileSystem(fs);
+// Prepare a fresh in-memory file system and pass it to the tool.
+const fileSystem = new MemoryFileSystem();
 
-fs.mkdirSync("/grammars", { recursive: true });
-fs.writeFileSync("/grammars/Expr.g4", "grammar Expr;\ns : ID+ EOF ;\nID : [a-z]+ ;\nWS : [ \\n]+ -> skip ;\n");
+fileSystem.mkdirSync("/grammars", { recursive: true });
+fileSystem.writeFileSync("/grammars/Expr.g4",
+    "grammar Expr;\ns : ID+ EOF ;\nID : [a-z]+ ;\nWS : [ \\n]+ -> skip ;\n");
 
-const tool = new Tool();
+const tool = new Tool(fileSystem);
 const success = tool.generate(defineConfig({
     grammarFiles: ["/grammars/Expr.g4"],
     generationOptions: { outputDirectory: "/generated" },
@@ -68,7 +67,7 @@ const success = tool.generate(defineConfig({
 }));
 
 // ExprLexer.ts, ExprParser.ts and the token files are now in /generated.
-const parserCode = fs.readFileSync("/generated/ExprParser.ts", "utf8");
+const parserCode = fileSystem.readFileSync("/generated/ExprParser.ts", "utf8");
 ```
 
 Errors and warnings are printed to the console. `tool.getNumErrors()` returns the number of errors, and listeners added with `tool.errorManager.addListener()` receive each issue.

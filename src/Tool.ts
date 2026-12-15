@@ -27,7 +27,8 @@ import { SemanticPipeline } from "./semantics/SemanticPipeline.js";
 import { GrammarType } from "./support/GrammarType.js";
 import { LogManager } from "./support/LogManager.js";
 import { ParseTreeToASTConverter } from "./support/ParseTreeToASTConverter.js";
-import { basename, dirname, fileSystem, resolvePath } from "./support/fs-helpers.js";
+import { basename, dirname, resolvePath } from "./support/fs-helpers.js";
+import { MemoryFileSystem, type IFileSystem } from "./support/MemoryFileSystem.js";
 import { BuildDependencyGenerator } from "./tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "./tool/ErrorManager.js";
 import type { Grammar } from "./tool/Grammar.js";
@@ -54,9 +55,16 @@ export class Tool implements ITool {
      */
     public readonly copiedVocabFiles = new Map<string, string>();
 
-    private readonly logMgr = new LogManager();
+    private readonly logMgr: LogManager;
     /** Imported grammars, keyed by their normalized file path. */
     private readonly importedGrammars = new Map<string, Grammar>();
+
+    /**
+     * @param fileSystem The file system used for all grammar reading and output file writing.
+     */
+    public constructor(public readonly fileSystem: IFileSystem = new MemoryFileSystem()) {
+        this.logMgr = new LogManager(fileSystem);
+    }
 
     /**
      * Initiates a full generation process with the given parameters.
@@ -386,8 +394,8 @@ export class Tool implements ITool {
 
     public parseGrammar(fileName: string): GrammarRootAST | undefined {
         try {
-            const content = fileSystem.readFileSync(fileName, { encoding: "utf-8" });
-            const input = CharStream.fromString(content as string);
+            const content = this.fileSystem.readFileSync(fileName, "utf-8");
+            const input = CharStream.fromString(content);
             input.name = basename(fileName);
 
             return this.parse(input);
@@ -448,7 +456,7 @@ export class Tool implements ITool {
             }
 
             const fileName = path === "" ? "" : resolvePath(dirname(g.fileName), path);
-            if (fileName === "" || !fileSystem.existsSync(fileName)) {
+            if (fileName === "" || !this.fileSystem.existsSync(fileName)) {
                 this.errorManager.grammarError(IssueCode.CannotFindImportedGrammar, g.fileName, importNode.token!,
                     path === "" ? importNode.getText() : fileName);
 
@@ -482,7 +490,7 @@ export class Tool implements ITool {
      */
     public getCanonicalPath(fileName: string): string {
         try {
-            return fileSystem.realpathSync(fileName, { encoding: "utf8" }) as string;
+            return this.fileSystem.realpathSync(fileName, "utf8");
         } catch {
             return resolvePath(".", fileName);
         }
@@ -504,8 +512,8 @@ export class Tool implements ITool {
         if (!imported) {
             g.tool.logInfo({ component: "grammar", msg: `load ${fileName} from ${g.fileName}` });
 
-            const content = fileSystem.readFileSync(fileName, { encoding: "utf-8" });
-            const input = CharStream.fromString(content as string);
+            const content = this.fileSystem.readFileSync(fileName, "utf-8");
+            const input = CharStream.fromString(content);
             input.name = basename(fileName);
 
             const result = this.parse(input);
@@ -543,17 +551,17 @@ export class Tool implements ITool {
 
     public getImportedGrammarFile(g: Grammar, fileName: string): string | undefined {
         let candidate = fileName;
-        if (!fileSystem.existsSync(candidate)) {
+        if (!this.fileSystem.existsSync(candidate)) {
             // Check the parent dir of input directory..
             const parentDir = dirname(g.fileName);
             candidate = parentDir + "/" + fileName;
 
             // Try in lib dir.
-            if (!fileSystem.existsSync(candidate)) {
+            if (!this.fileSystem.existsSync(candidate)) {
                 const libDirectory = this.toolConfiguration.lib;
                 if (libDirectory) {
                     candidate = resolvePath(libDirectory, fileName);
-                    if (!fileSystem.existsSync(candidate)) {
+                    if (!this.fileSystem.existsSync(candidate)) {
                         return undefined;
                     }
 
@@ -708,8 +716,8 @@ export class Tool implements ITool {
     }
 
     static {
-        ClassFactory.createTool = () => {
-            return new Tool();
+        ClassFactory.createTool = (fileSystem?: IFileSystem) => {
+            return new Tool(fileSystem);
         };
     }
 }

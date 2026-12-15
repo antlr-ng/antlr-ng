@@ -32,6 +32,7 @@ import type { IGrammar, ITool } from "../types.js";
 import type { IGenerationOptions } from "../config/config.js";
 import { Utils } from "../misc/Utils.js";
 import { basename } from "../support/fs-helpers.js";
+import type { IFileSystem } from "../support/MemoryFileSystem.js";
 import type { Constructor } from "../support/helpers.js";
 import type { CommonTree } from "../tree/CommonTree.js";
 import type { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
@@ -226,7 +227,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
 
     public constructor(tool: ITool, ast: GrammarRootAST);
     /** For testing */
-    public constructor(grammarText: string, tokenVocabSource?: LexerGrammar);
+    public constructor(grammarText: string, tokenVocabSource?: LexerGrammar, fileSystem?: IFileSystem);
     public constructor(...args: unknown[]) {
         if (typeof args[0] !== "string") {
             [this.tool, this.ast] = args as [ITool, GrammarRootAST];
@@ -239,13 +240,18 @@ export class Grammar implements IGrammar, IAttributeResolver {
             // This branch for all testing scenarios. Must at least give the grammar text.
             const grammarText = args[0];
             let tokenVocabSource: LexerGrammar | undefined;
+            let fileSystem: IFileSystem | undefined;
 
             if (args.length > 1) {
                 tokenVocabSource = args[1] as LexerGrammar;
             }
 
+            if (args.length > 2) {
+                fileSystem = args[2] as IFileSystem;
+            }
+
             this.fileName = Constants.GrammarFromStringName;
-            this.tool = ClassFactory.createTool();
+            this.tool = ClassFactory.createTool(fileSystem);
 
             const hush = {
                 info: (msg: string): void => { /* ignored */ },
@@ -288,12 +294,12 @@ export class Grammar implements IGrammar, IAttributeResolver {
     }
 
     public static forFile<T extends Grammar>(c: Constructor<T>, fileName: string, grammarText: string,
-        tokenVocabSource?: Grammar, listener?: ToolListener): T {
-        const ctor = c as new (text: string, source?: Grammar) => T;
-        const grammar = new ctor(grammarText, tokenVocabSource);
+        tokenVocabSource?: Grammar, listener?: ToolListener, fileSystem?: IFileSystem): T {
+        const ctor = c as new (text: string, source?: Grammar, fs?: IFileSystem) => T;
+        const grammar = new ctor(grammarText, tokenVocabSource, fileSystem);
 
         grammar.fileName = fileName;
-        grammar.tool = ClassFactory.createTool();
+        grammar.tool = ClassFactory.createTool(fileSystem);
 
         const hush = {
             info: (msg: string): void => { /* ignored */ },

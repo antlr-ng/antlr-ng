@@ -15,7 +15,7 @@ import { basename, join } from "node:path";
 import { defineConfig } from "../../src/config/config.js";
 import { generateRandomFilename } from "../../src/support/fs-helpers.js";
 import { convertMapToString } from "../../src/support/helpers.js";
-import { fileSystem } from "../../src/tool-parameters.js";
+import { fileSystem } from "../support/TestFileSystem.js";
 import { Grammar } from "../../src/tool/index.js";
 import { Issue } from "../../src/tool/Issue.js";
 import { IssueCode } from "../../src/tool/Issues.js";
@@ -429,7 +429,7 @@ describe("TestCompositeGrammars", () => {
 
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master);
+            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
 
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
@@ -636,7 +636,7 @@ describe("TestCompositeGrammars", () => {
                 "WS : (' '|'\\n') -> skip ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master);
+            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
             const queue = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(queue);
 
@@ -678,7 +678,7 @@ describe("TestCompositeGrammars", () => {
                 "s : x ;\n" +
                 "WS : (' '|'\\n') -> skip ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master);
+            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -720,7 +720,7 @@ describe("TestCompositeGrammars", () => {
                 "a : M ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master);
+            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
             g.name = "M";
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
@@ -794,7 +794,7 @@ describe("TestCompositeGrammars", () => {
                 "a : M ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master);
+            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -844,7 +844,7 @@ describe("TestCompositeGrammars", () => {
                 "a : M x ;\n"; // x MUST BE VISIBLE TO M
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master);
+            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -906,7 +906,7 @@ describe("TestCompositeGrammars", () => {
 
             fileSystem.writeFileSync(join(tempDir, "G3.g4"), grammar3String);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/G3.g4", grammar3String);
+            const g = Grammar.forFile(Grammar, tempDir + "/G3.g4", grammar3String, undefined, undefined, fileSystem);
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 

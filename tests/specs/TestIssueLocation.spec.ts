@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { defineConfig } from "../../src/config/config.js";
 import { generateRandomFilename } from "../../src/support/fs-helpers.js";
-import { fileSystem } from "../../src/tool-parameters.js";
+import { fileSystem } from "../support/TestFileSystem.js";
 import { ErrorManager } from "../../src/tool/ErrorManager.js";
 import type { Issue } from "../../src/tool/Issue.js";
 import { IssueCode } from "../../src/tool/Issues.js";

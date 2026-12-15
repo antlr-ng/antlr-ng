@@ -21,7 +21,7 @@ import { Issue } from "../../src/tool/Issue.js";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { ToolListener } from "../../src/tool/ToolListener.js";
 import { generateRandomFilename } from "../../src/support/fs-helpers.js";
-import { fileSystem } from "../../src/tool-parameters.js";
+import { fileSystem } from "../support/TestFileSystem.js";
 import { Grammar, LexerGrammar, Tool } from "../../src/tool/index.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
 import { dummyConfiguration, generate, tsGenerator } from "../support/GenerationHelper.js";
@@ -29,7 +29,7 @@ import { dummyConfiguration, generate, tsGenerator } from "../support/Generation
 describe("Tool coverage", () => {
     describe("BuildDependencyGenerator", () => {
         it("lists generated files and dependencies of a combined grammar", () => {
-            const tool = new Tool();
+            const tool = new Tool(fileSystem);
             const g = new Grammar("grammar Dep;\noptions { tokenVocab = Other; }\na : A ;\nA : 'a' ;");
             g.fileName = "Dep.g4";
 
@@ -71,7 +71,7 @@ describe("Tool coverage", () => {
             }
 
             try {
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const g = new Grammar("parser grammar Dep;\noptions { tokenVocab = Other; }\na : A ;");
                 g.fileName = `${source}/Dep.g4`;
 
@@ -130,20 +130,20 @@ describe("Tool coverage", () => {
                 });
 
                 // Processing without code generation (e.g. for an interpreter) writes nothing.
-                const g = new Grammar(grammar);
+                const g = new Grammar(grammar, undefined, fileSystem);
                 g.fileName = dir + "/src/P.g4";
                 g.tool.process(g, config, false);
                 expect(g.tool.getNumErrors()).toBe(0);
                 expect(fileSystem.existsSync(dir + "/out/V.tokens")).toBe(false);
 
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 expect(tool.generate(config)).toBe(true);
                 expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
                 expect(fileSystem.existsSync(dir + "/out/P.ts")).toBe(true);
 
                 // An existing vocabulary in the output directory is kept.
                 fileSystem.writeFileSync(dir + "/out/V.tokens", "ID=1\nOTHER=2\n");
-                expect(new Tool().generate(config)).toBe(true);
+                expect(new Tool(fileSystem).generate(config)).toBe(true);
                 expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\nOTHER=2\n");
             } finally {
                 fileSystem.rmSync(dir, { recursive: true, force: true });
@@ -165,12 +165,12 @@ describe("Tool coverage", () => {
                 });
 
                 // Like generated vocabularies, the copy has no sub folder.
-                expect(new Tool().generate(config)).toBe(true);
+                expect(new Tool(fileSystem).generate(config)).toBe(true);
                 expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
                 expect(fileSystem.existsSync(dir + "/out/sub")).toBe(false);
 
                 // The tool uses the copy from now on, and the dependency list names it.
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const g = tool.loadGrammar(dir + "/src/P.g4");
                 const parser = new TokenVocabParser(g, dir + "/out", config.lib);
                 expect(parser.load().get("ID")).toBe(1);
@@ -204,7 +204,7 @@ describe("Tool coverage", () => {
                     generators: [tsGenerator],
                 });
 
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
                 expect(tool.generate(config)).toBe(false);
@@ -232,7 +232,7 @@ describe("Tool coverage", () => {
                 fileSystem.writeFileSync(dir + "/src/V.tokens", "ID=1\n");
                 fileSystem.writeFileSync(dir + "/src/P.g4",
                     "parser grammar P;\noptions { tokenVocab = V; }\na : ID ;\n");
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
                 expect(tool.generate(defineConfig({
@@ -266,7 +266,7 @@ describe("Tool coverage", () => {
                 });
 
                 // The file listed twice (also with another spelling) is no duplicate, the grammar in another folder is.
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
                 expect(tool.generate(config)).toBe(false);
@@ -297,7 +297,7 @@ describe("Tool coverage", () => {
 
                 const run = (...files: string[]): string[] => {
                     fileSystem.rmSync(dir + "/out", { recursive: true, force: true });
-                    const tool = new Tool();
+                    const tool = new Tool(fileSystem);
                     const queue = new ErrorQueue(tool.errorManager);
                     tool.errorManager.addListener(queue);
                     tool.generate(defineConfig({
@@ -336,7 +336,7 @@ describe("Tool coverage", () => {
 
                 // The lib and the output directory are the same folder (both are "." by default), so the copy of
                 // a/V.tokens is found in the lib directory.
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
                 expect(tool.generate(defineConfig({
@@ -366,7 +366,7 @@ describe("Tool coverage", () => {
                 fileSystem.writeFileSync(dir + "/src/Q.g4",
                     "parser grammar Q;\noptions { tokenVocab = './V'; }\nb : ID ;\n");
 
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
                 expect(tool.generate(defineConfig({
@@ -393,7 +393,7 @@ describe("Tool coverage", () => {
                     "parser grammar Q;\noptions { tokenVocab = 'b/V'; }\nb : NUM ;\n");
 
                 // Both vocabularies are copied without their folder, so they would share out/V.tokens.
-                const tool = new Tool();
+                const tool = new Tool(fileSystem);
                 const queue = new ErrorQueue(tool.errorManager);
                 tool.errorManager.addListener(queue);
                 expect(tool.generate(defineConfig({
@@ -413,7 +413,7 @@ describe("Tool coverage", () => {
         });
 
         it("uses the current directory for token vocabularies without lib directory", () => {
-            const tool = new Tool();
+            const tool = new Tool(fileSystem);
             const g = new LexerGrammar("lexer grammar DepL;\noptions { tokenVocab = Other; }\nA : 'a' ;");
             g.fileName = "DepL.g4";
 
@@ -427,7 +427,7 @@ describe("Tool coverage", () => {
         });
 
         it("escapes spaces in the output directory", () => {
-            const tool = new Tool();
+            const tool = new Tool(fileSystem);
             const g = new LexerGrammar("lexer grammar DepS;\nA : 'a' ;");
             g.fileName = "DepS.g4";
 
@@ -437,7 +437,7 @@ describe("Tool coverage", () => {
         });
 
         it("includes imported grammars", () => {
-            const tool = new Tool();
+            const tool = new Tool(fileSystem);
             const root = new Grammar("grammar Root;\nimport Imported;\na : b ;");
             root.fileName = "Root.g4";
             const imported = new Grammar("parser grammar Imported;\nb : B ;");
@@ -842,7 +842,8 @@ describe("Tool coverage", () => {
                 fileSystem.writeFileSync(dir + "/Inner.g4", "parser grammar Inner;\nc : A ;\n");
                 fileSystem.writeFileSync(dir + "/Middle.g4", "parser grammar Middle;\nimport Inner;\nb : c ;\n");
 
-                const root = new Grammar("grammar Outer;\nimport Middle;\na : b ;\nA : 'a' ;\n");
+                const root = new Grammar("grammar Outer;\nimport Middle;\na : b ;\nA : 'a' ;\n",
+                    undefined, fileSystem);
                 root.fileName = dir + "/Outer.g4";
                 root.tool.toolConfiguration = defineConfig({ lib: dir, generators: [tsGenerator] });
                 root.loadImportedGrammars(new Set());

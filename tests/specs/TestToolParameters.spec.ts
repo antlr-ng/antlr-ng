@@ -5,10 +5,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { fs } from "memfs";
-
 import { parseToolParameters } from "../../cli/legacy-parameters.js";
-import { fileSystem, useFileSystem } from "../../src/support/fs-helpers.js";
 
 describe("Tool parameters coverage", () => {
     it("parses all options", () => {
@@ -154,17 +151,5 @@ describe("Tool parameters coverage", () => {
     it("requires grammar files without a config file", () => {
         expectFailure([], "No grammar files given. Use a config file or list the grammar files.");
         expectFailure(["-o", "out"], "No grammar files given. Use a config file or list the grammar files.");
-    });
-
-    it("allows switching the virtual file system", () => {
-        const current = fileSystem;
-        try {
-            const other = { existsSync: () => { return false; } } as unknown as typeof fs;
-            useFileSystem(other);
-            expect(fileSystem).toBe(other);
-        } finally {
-            useFileSystem(current);
-            expect(fileSystem).toBe(current);
-        }
     });
 });

@@ -4,17 +4,12 @@
  */
 
 import * as nodeFs from "fs";
-import { resolve } from "node:path";
-
-import type { IFs } from "memfs";
 
 import { Constants } from "../src/Constants.js";
 import { CharSupport } from "../src/misc/CharSupport.js";
 import { dirname, resolvePath } from "../src/support/fs-helpers.js";
+import type { IFileSystem } from "../src/support/MemoryFileSystem.js";
 import { findGrammarImports, type IGrammarImport } from "../src/support/grammar-imports.js";
-
-/** A directory entry as returned by memfs' `readdirSync` with `withFileTypes`. */
-type IDirent = InstanceType<IFs["Dirent"]>;
 
 /**
  * Determines the status of a file in the physical file system, following symbolic links.
@@ -44,7 +39,8 @@ const statOrUndefined = (path: string): nodeFs.Stats | undefined => {
  * @param recursive If true, the copy operation is done recursively.
  * @param filter An optional filter to apply to the file names to copy.
  */
-export const copyFolderToMemFs = (fs: IFs, source: string, target: string, recursive: boolean, filter?: RegExp) => {
+export const copyFolderToMemFs = (fs: IFileSystem, source: string, target: string, recursive: boolean,
+    filter?: RegExp) => {
     copyFolder(fs, source, target, recursive, new Set<string>(), filter);
 };
 
@@ -58,7 +54,7 @@ export const copyFolderToMemFs = (fs: IFs, source: string, target: string, recur
  * @param ancestors The real paths of the folders being copied, from the top level folder to the parent of `source`.
  * @param filter An optional filter to apply to the file names to copy.
  */
-const copyFolder = (fs: IFs, source: string, target: string, recursive: boolean, ancestors: Set<string>,
+const copyFolder = (fs: IFileSystem, source: string, target: string, recursive: boolean, ancestors: Set<string>,
     filter?: RegExp): void => {
     const realSource = nodeFs.realpathSync(source);
     ancestors.add(realSource);
@@ -87,14 +83,14 @@ const copyFolder = (fs: IFs, source: string, target: string, recursive: boolean,
                 continue;
             }
 
-            fs.mkdirSync(targetPath);
+            fs.mkdirSync(targetPath, { recursive: true });
             copyFolder(fs, sourcePath, targetPath, true, ancestors, filter);
         } else {
             if (filter && !filter.test(entry.name)) {
                 continue;
             }
 
-            fs.writeFileSync(targetPath, nodeFs.readFileSync(sourcePath));
+            fs.writeFileSync(targetPath, nodeFs.readFileSync(sourcePath, "utf8"));
         }
     }
     dir.closeSync();
@@ -110,29 +106,29 @@ const copyFolder = (fs: IFs, source: string, target: string, recursive: boolean,
  * @param recursive If true, the copy operation is done recursively.
  * @param filter An optional filter to apply to the file names to copy.
  */
-export const copyFolderFromMemFs = (fs: IFs, source: string, target: string, recursive: boolean, filter?: RegExp) => {
-    const entries = fs.readdirSync(source, { withFileTypes: true, encoding: "utf-8" }) as IDirent[];
-    for (const entry of entries) {
-        const name = entry.name.toString();
+export const copyFolderFromMemFs = (fs: IFileSystem, source: string, target: string, recursive: boolean,
+    filter?: RegExp) => {
+    const entries = fs.readdirSync(source);
+    for (const name of entries) {
         if (name.startsWith(".")) {
             continue;
         }
 
         const sourcePath = source + "/" + name;
         const targetPath = target + "/" + name;
-        if (entry.isDirectory()) {
+        if (fs.statSync(sourcePath).isDirectory()) {
             if (!recursive) {
                 continue;
             }
 
-            nodeFs.mkdirSync(targetPath);
+            nodeFs.mkdirSync(targetPath, { recursive: true });
             copyFolderFromMemFs(fs, sourcePath, targetPath, recursive, filter);
         } else {
             if (filter && !filter.test(name)) {
                 continue;
             }
 
-            nodeFs.writeFileSync(targetPath, fs.readFileSync(sourcePath));
+            nodeFs.writeFileSync(targetPath, fs.readFileSync(sourcePath), "utf8");
         }
     }
 };
@@ -194,7 +190,7 @@ const findImportedFile = (grammarFile: string, grammarImport: IGrammarImport, li
  * @param lib The lib folder, if any.
  * @param visited The real paths of the files handled so far.
  */
-export const copyImportedGrammarsToMemFs = (fs: IFs, grammarFile: string, lib?: string,
+export const copyImportedGrammarsToMemFs = (fs: IFileSystem, grammarFile: string, lib?: string,
     visited = new Set<string>()): void => {
     if (!nodeFs.existsSync(grammarFile)) {
         return;
@@ -208,23 +204,9 @@ export const copyImportedGrammarsToMemFs = (fs: IFs, grammarFile: string, lib?: 
         }
 
         const realPath = nodeFs.realpathSync(fileName);
-
-        // Compare the paths in native form: `realpathSync` returns native separators, while `resolvePath` normalizes
-        // them to `/`. Without this, no import equals its real path on Windows, so every import looked like an alias
-        // and got a symbolic link to itself, which failed with ELOOP when the file was written.
-        const isAlias = resolve(fileName) !== realPath;
-        if (isAlias) {
-            // The folder copies of the CLI may already contain the alias as a separate file.
-            fs.mkdirSync(dirname(fileName), { recursive: true });
-            if (fs.lstatSync(fileName, { throwIfNoEntry: false })?.isSymbolicLink() !== true) {
-                fs.rmSync(fileName, { force: true });
-                fs.symlinkSync(realPath, fileName);
-            }
-        }
-
         if (!visited.has(realPath)) {
             fs.mkdirSync(dirname(realPath), { recursive: true });
-            fs.writeFileSync(realPath, nodeFs.readFileSync(realPath));
+            fs.writeFileSync(realPath, nodeFs.readFileSync(realPath, "utf8"));
             copyImportedGrammarsToMemFs(fs, realPath, lib, visited);
         }
     }

@@ -15,9 +15,7 @@ import {
     PredictionMode, type ATNSimulator, type Recognizer
 } from "antlr4ng";
 
-import { memfs } from "memfs";
 import type { IndexedObject } from "../src/support/helpers.js";
-import { useFileSystem } from "../src/support/fs-helpers.js";
 import { pathToFileURL } from "node:url";
 import { parseBoolean } from "./cli-options.js";
 
@@ -62,10 +60,6 @@ const testRigOptions = program.opts<ITestRigCliParameters>();
 testRigOptions.grammar = program.args[0];
 testRigOptions.startRuleName = program.args[1];
 testRigOptions.inputFiles = program.args.slice(2);
-
-// Prepare the virtual file system.
-const { fs } = memfs();
-useFileSystem(fs);
 
 /**
  * Run a lexer/parser combo, optionally printing tree string. Optionally taking input file.

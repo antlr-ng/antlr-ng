@@ -11,7 +11,7 @@ import { GrammarToken } from "../../src/parse/GrammarToken.js";
 import { ScopeParser } from "../../src/parse/ScopeParser.js";
 import { TokenVocabParser } from "../../src/parse/TokenVocabParser.js";
 import { generateRandomFilename } from "../../src/support/fs-helpers.js";
-import { fileSystem } from "../../src/tool-parameters.js";
+import { fileSystem } from "../support/TestFileSystem.js";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { Grammar } from "../../src/tool/index.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
@@ -89,7 +89,8 @@ describe("Parse coverage", () => {
 
     describe("TokenVocabParser", () => {
         const createGrammar = (name: string): Grammar => {
-            const g = new Grammar(`parser grammar ${name};\noptions { tokenVocab = ${name}Vocab; }\na : A ;`);
+            const g = new Grammar(`parser grammar ${name};\noptions { tokenVocab = ${name}Vocab; }\na : A ;`,
+                undefined, fileSystem);
 
             return g;
         };

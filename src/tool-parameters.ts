@@ -3,8 +3,6 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-export { fileSystem, useFileSystem } from "./support/fs-helpers.js";
-
 /**
  * @deprecated Use config files instead.
  *

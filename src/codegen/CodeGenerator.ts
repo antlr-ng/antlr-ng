@@ -12,7 +12,7 @@ import { OutputModelController } from "./OutputModelController.js";
 import { ParserFactory } from "./ParserFactory.js";
 
 import type { IGenerationOptions } from "../config/config.js";
-import { basename, dirname, fileSystem } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { convertArrayToString } from "../support/helpers.js";
 import { DOTGenerator } from "../tool/DOTGenerator.js";
 import { LexerGrammar } from "../tool/LexerGrammar.js";
@@ -165,7 +165,7 @@ export class CodeGenerator {
         let fileName = "";
         try {
             fileName = this.getOutputFile(g, g.name + ".interp");
-            fileSystem.writeFileSync(fileName, content);
+            this.g.tool.fileSystem.writeFileSync(fileName, content);
         } catch (cause) {
             if (cause instanceof Error) {
                 this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName, cause.message);
@@ -194,7 +194,7 @@ export class CodeGenerator {
                     const dot = dotGenerator.getDOTFromState(g.atn!.ruleToStartState[r.index]!, g.isLexer());
                     const name = r.g.name + "." + r.name;
                     fileName = this.getOutputFile(g, name + ".dot");
-                    fileSystem.writeFileSync(fileName, dot);
+                    this.g.tool.fileSystem.writeFileSync(fileName, dot);
                 } catch (cause) {
                     if (cause instanceof Error) {
                         this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName, cause.message);
@@ -254,10 +254,10 @@ export class CodeGenerator {
         const outputDirectory = this.generationOptions.outputDirectory;
         const target = outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
         try {
-            if (!fileSystem.existsSync(target)) {
-                fileSystem.mkdirSync(outputDirectory, { recursive: true });
-                fileSystem.writeFileSync(target, fileSystem.readFileSync(source, "utf8").toString(),
-                    { encoding: "utf8" });
+            const fs = this.g.tool.fileSystem;
+            if (!fs.existsSync(target)) {
+                fs.mkdirSync(outputDirectory, { recursive: true });
+                fs.writeFileSync(target, fs.readFileSync(source, "utf8"), { encoding: "utf8" });
                 this.g.tool.copiedVocabFiles.set(this.g.tool.getCanonicalPath(target), source);
             }
         } catch (cause) {
@@ -272,7 +272,7 @@ export class CodeGenerator {
     public writeFile(code: string, fileName: string): void {
         try {
             fileName = this.getOutputFile(this.g, fileName);
-            fileSystem.writeFileSync(fileName, code, { encoding: "utf8" });
+            this.g.tool.fileSystem.writeFileSync(fileName, code, { encoding: "utf8" });
         } catch (cause) {
             if (cause instanceof Error) {
                 this.g.tool.errorManager.toolError(IssueCode.CannotWriteFile, cause, fileName, cause.message);
@@ -388,8 +388,9 @@ export class CodeGenerator {
         const outputDir = this.getOutputDirectory(g.fileName);
         const outputFile = outputDir + "/" + fileName;
 
-        if (!fileSystem.existsSync(outputDir)) {
-            fileSystem.mkdirSync(outputDir, { recursive: true });
+        const fs = this.g.tool.fileSystem;
+        if (!fs.existsSync(outputDir)) {
+            fs.mkdirSync(outputDir, { recursive: true });
         }
 
         return outputFile;

@@ -3,7 +3,8 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { basename, fileSystem } from "./fs-helpers.js";
+import { basename } from "./fs-helpers.js";
+import type { IFileSystem } from "./MemoryFileSystem.js";
 
 interface ILogEntry {
     component?: string;
@@ -14,6 +15,9 @@ interface ILogEntry {
 
 export class LogManager {
     private records: ILogEntry[] = [];
+
+    public constructor(private readonly fileSystem: IFileSystem) {
+    }
 
     public log(info: { component?: string, msg: string; }): void {
         // Extract the file name and line number from the stack trace.
@@ -39,7 +43,7 @@ export class LogManager {
     public save(filename?: string): string {
         filename ??= `./antlr-ng-${Date.now()}.log`;
 
-        fileSystem.writeFileSync(filename, this.toString());
+        this.fileSystem.writeFileSync(filename, this.toString());
 
         return filename;
     }

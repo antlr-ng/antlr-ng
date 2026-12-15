@@ -6,15 +6,13 @@
  */
 
 import { Option, program } from "commander";
-import { memfs } from "memfs";
 import * as nodeFs from "node:fs";
-import { dirname } from "node:path";
+import { resolve } from "node:path";
 
 import { CharStream, CommonToken, CommonTokenStream, DecisionInfo, ParseInfo } from "antlr4ng";
 
 import { defineConfig } from "../src/config/config.js";
-import { copyFolderToMemFs } from "./node-fs-helpers.js";
-import { useFileSystem } from "../src/support/fs-helpers.js";
+import { NodeFileSystem } from "./NodeFileSystem.js";
 import { Tool } from "../src/Tool.js";
 import type { GrammarParserInterpreter } from "../src/tool/GrammarParserInterpreter.js";
 import { Grammar, LexerGrammar } from "../src/tool/index.js";
@@ -51,9 +49,7 @@ interpreterOptions.startRuleName = program.args[0];
 interpreterOptions.inputFile = program.args[1];
 interpreterOptions.grammars = program.args.slice(2);
 
-// Prepare the virtual file system.
-const { fs } = memfs();
-useFileSystem(fs);
+const fs = new NodeFileSystem();
 
 /** Interpret a lexer/parser, optionally printing tree string and dumping profile info */
 export class Interpreter {
@@ -107,13 +103,16 @@ export class Interpreter {
         let g: Grammar;
         let lg = null;
 
-        const tool = new Tool();
+        const tool = new Tool(fs);
         const listener = new ToolListener(tool.errorManager);
 
+        const grammarFiles = interpreterOptions.grammars.map((grammarFile) => {
+            return resolve(grammarFile);
+        });
         const parameters = defineConfig({
-            grammarFiles: interpreterOptions.grammars,
+            grammarFiles,
             generationOptions: {
-                outputDirectory: ".",
+                outputDirectory: resolve("."),
                 generateListener: false,
                 generateVisitor: false,
                 atn: false,
@@ -124,27 +123,25 @@ export class Interpreter {
             },
             forceAtn: false,
             log: false,
-            lib: ".",
+            lib: resolve("."),
 
             // No code is generated, so no target generator is needed. The tool builds the ATN without one.
             generators: [],
         });
 
-        if (interpreterOptions.grammars.length === 1) {
+        if (grammarFiles.length === 1) {
             // Must be a combined grammar.
-            const grammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8");
-            g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], grammarContent, undefined,
-                listener);
+            const grammarContent = await nodeFs.promises.readFile(grammarFiles[0], "utf8");
+            g = Grammar.forFile(IgnoreTokenVocabGrammar, grammarFiles[0], grammarContent, undefined, listener, fs);
             g.tool.process(g, parameters, false);
         } else {
-            const lexerGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[1], "utf8");
-            lg = new LexerGrammar(lexerGrammarContent);
+            const lexerGrammarContent = await nodeFs.promises.readFile(grammarFiles[1], "utf8");
+            lg = new LexerGrammar(lexerGrammarContent, undefined, fs);
             lg.tool.errorManager.addListener(listener);
             lg.tool.process(lg, parameters, false);
 
-            const parserGrammarContent = await fs.promises.readFile(interpreterOptions.grammars[0], "utf8");
-            g = Grammar.forFile(IgnoreTokenVocabGrammar, interpreterOptions.grammars[0], parserGrammarContent, lg,
-                listener);
+            const parserGrammarContent = await nodeFs.promises.readFile(grammarFiles[0], "utf8");
+            g = Grammar.forFile(IgnoreTokenVocabGrammar, grammarFiles[0], parserGrammarContent, lg, listener, fs);
             g.tool.process(g, parameters, false);
         }
 
@@ -233,15 +230,6 @@ export class Interpreter {
         }
         writer.close();
     }
-}
-
-// Copy all files to the memfs file system. We use the same path in both file systems. It doesn't matter for memfs.
-for (const grammarFile of interpreterOptions.grammars) {
-    const parentDir = dirname(grammarFile);
-
-    fs.mkdirSync(parentDir, { recursive: true });
-    copyFolderToMemFs(fs, parentDir, parentDir, false, /\.g4/);
-    copyFolderToMemFs(fs, parentDir, parentDir, false, /\.tokens/);
 }
 
 const interpreter = new Interpreter();

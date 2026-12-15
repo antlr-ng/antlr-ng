@@ -6,6 +6,7 @@
 import type { ATN, TokenStream } from "antlr4ng";
 
 import type { GrammarRootAST } from "./tool/ast/GrammarRootAST.js";
+import type { IFileSystem } from "./support/MemoryFileSystem.js";
 import type {
     IGrammar, IGrammarParserInterpreter, IGrammarRootAST, ILexerGrammar, IParserATNFactory, ITool
 } from "./types.js";
@@ -18,5 +19,5 @@ export class ClassFactory {
     public static createParserATNFactory: (g: IGrammar) => IParserATNFactory;
     public static createGrammarParserInterpreter: (g: IGrammar, atn: ATN,
         input: TokenStream) => IGrammarParserInterpreter;
-    public static createTool: () => ITool;
+    public static createTool: (fileSystem?: IFileSystem) => ITool;
 }

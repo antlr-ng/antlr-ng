@@ -5,22 +5,14 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import * as nodeFs from "fs";
-import { createFsFromVolume, Volume } from "memfs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { resolve } from "path";
-import { pathToFileURL } from "url";
-import { copyFolderFromMemFs, copyFolderToMemFs, copyImportedGrammarsToMemFs } from "./node-fs-helpers.js";
+import { NodeFileSystem } from "./NodeFileSystem.js";
 import { parseToolParameters } from "./legacy-parameters.js";
-import { dirname, useFileSystem } from "../src/support/fs-helpers.js";
 import { Tool } from "../src/Tool.js";
 import { type IToolConfiguration } from "../src/config/config.js";
 import { createLegacyConfiguration } from "./legacy-configuration.js";
-
-// Start with a fresh virtual file system.
-const volume = new Volume();
-const fs = createFsFromVolume(volume);
-useFileSystem(fs);
 
 /** Load arguments and perpare the tool configuration. */
 const parameters = parseToolParameters(process.argv.slice(2));
@@ -40,51 +32,18 @@ if (parameters.config) {
     }
 }
 
-// Copy all files to the memfs file system. We use the same files for all files. It doesn't matter for memfs.
-if (configuration.lib) {
-    fs.mkdirSync(configuration.lib, { recursive: true });
-    copyFolderToMemFs(fs, configuration.lib, configuration.lib, false);
-}
+// The tool uses absolute paths internally. Resolve all configuration paths against the real working directory.
+configuration.grammarFiles = configuration.grammarFiles.map((grammarFile) => {
+    return resolve(grammarFile);
+});
+configuration.lib = resolve(configuration.lib);
+configuration.generationOptions.outputDirectory = resolve(configuration.generationOptions.outputDirectory);
 
-// Also copy the grammar and token files.
-for (const grammarFile of configuration.grammarFiles) {
-    const parentDir = dirname(grammarFile);
-
-    fs.mkdirSync(parentDir, { recursive: true });
-    copyFolderToMemFs(fs, parentDir, parentDir, false, /\.g4/);
-    copyFolderToMemFs(fs, parentDir, parentDir, false, /\.tokens/);
-
-    // Imported grammars can be anywhere.
-    copyImportedGrammarsToMemFs(fs, grammarFile, configuration.lib);
-}
-
-const outputDirectory = configuration.generationOptions.outputDirectory;
-if (outputDirectory && nodeFs.existsSync(outputDirectory)) {
-    fs.mkdirSync(outputDirectory, { recursive: true });
-    copyFolderToMemFs(fs, outputDirectory, outputDirectory, false, /\.tokens$/);
-}
-
-// The log file is written to the current directory of the virtual file system.
-if (configuration.log) {
-    fs.mkdirSync(".", { recursive: true });
-}
-
-const tool = new Tool();
+const tool = new Tool(new NodeFileSystem());
 const success = tool.generate(configuration);
-
-if (configuration.log) {
-    copyFolderFromMemFs(fs, ".", ".", false, /^antlr-ng-\d+\.log$/);
-}
 
 if (!success) {
     process.exit(1);
-}
-
-// Copy the generated files to the physical output directory. When only dependencies are listed, nothing is generated.
-if (!configuration.generationOptions.generateDependencies) {
-    nodeFs.mkdirSync(configuration.generationOptions.outputDirectory, { recursive: true });
-    copyFolderFromMemFs(fs, configuration.generationOptions.outputDirectory,
-        configuration.generationOptions.outputDirectory, false);
 }
 
 process.exit(0);

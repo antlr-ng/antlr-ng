@@ -6,7 +6,8 @@
 import { Token } from "antlr4ng";
 
 import { Constants } from "../Constants.js";
-import { basename, dirname, fileSystem } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
+import type { IFileSystem } from "../support/MemoryFileSystem.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { IGrammar } from "../types.js";
 
@@ -21,8 +22,11 @@ export class TokenVocabParser {
 
     protected readonly g: IGrammar;
 
+    private readonly fileSystem: IFileSystem;
+
     public constructor(g: IGrammar, private outputDirectory: string, private libDirectory?: string) {
         this.g = g;
+        this.fileSystem = g.tool.fileSystem;
     }
 
     /**
@@ -94,11 +98,11 @@ export class TokenVocabParser {
 
         try {
             let name = (this.libDirectory ?? ".") + "/" + vocabName + Constants.VocabFileExtension;
-            if (fileSystem.existsSync(name)) {
+            if (this.fileSystem.existsSync(name)) {
                 // The lib directory can be the output directory (both are "." by default), so this can be a copy too.
                 this.checkCopiedVocabFile(name, vocabName);
 
-                return fileSystem.readFileSync(name, "utf8").toString();
+                return this.fileSystem.readFileSync(name, "utf8");
             }
 
             // We did not find the vocab file in the lib directory, so we need to look for it in the output directory
@@ -106,10 +110,10 @@ export class TokenVocabParser {
             // folder of a path-qualified vocabulary is not used there, as for generated and copied vocabularies.
             if (this.outputDirectory) {
                 name = this.outputDirectory + "/" + basename(vocabName) + Constants.VocabFileExtension;
-                if (fileSystem.existsSync(name)) {
+                if (this.fileSystem.existsSync(name)) {
                     this.checkCopiedVocabFile(name, vocabName);
 
-                    return fileSystem.readFileSync(name, "utf8").toString();
+                    return this.fileSystem.readFileSync(name, "utf8");
                 }
             }
 
@@ -117,10 +121,10 @@ export class TokenVocabParser {
             name = dirname(this.g.fileName);
             if (name) {
                 name = name + "/" + vocabName + Constants.VocabFileExtension;
-                if (fileSystem.existsSync(name)) {
+                if (this.fileSystem.existsSync(name)) {
                     this.sourceVocabFile = name;
 
-                    return fileSystem.readFileSync(name, "utf8").toString();
+                    return this.fileSystem.readFileSync(name, "utf8");
                 }
             }
 
@@ -160,7 +164,8 @@ export class TokenVocabParser {
         }
 
         const ownFile = grammarDir + "/" + vocabName + Constants.VocabFileExtension;
-        if (fileSystem.existsSync(ownFile) && tool.getCanonicalPath(ownFile) !== tool.getCanonicalPath(copiedFrom)) {
+        if (this.fileSystem.existsSync(ownFile)
+            && tool.getCanonicalPath(ownFile) !== tool.getCanonicalPath(copiedFrom)) {
             const option = this.g.ast.getOptionAST("tokenVocab");
             tool.errorManager.grammarError(IssueCode.ConflictingVocabFiles, this.g.fileName,
                 option?.token ?? null, fileName, copiedFrom, ownFile);

@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { defineConfig } from "../src/config/config.js";
 import { JavaTargetGenerator, TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
-import { fileSystem } from "../src/tool-parameters.js";
+import { fileSystem } from "./support/TestFileSystem.js";
 import { ToolTestUtils } from "./ToolTestUtils.js";
 
 /**
@@ -35,7 +35,7 @@ describe("TestNoTargetLanguage", () => {
      */
     const readOutput = (dir: string): Map<string, string> => {
         const result = new Map<string, string>();
-        for (const name of fileSystem.readdirSync(dir, "utf-8") as string[]) {
+        for (const name of fileSystem.readdirSync(dir, "utf-8")) {
             if (name.endsWith(".g4")) {
                 continue;
             }

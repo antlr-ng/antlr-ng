@@ -30,7 +30,6 @@
     "dependencies": {
         "antlr4ng": "3.0.16",
         "commander": "15.1.0",
-        "memfs": "4.80.1",
         "unicode-properties": "2.0.2"
     },
     "devDependencies": {

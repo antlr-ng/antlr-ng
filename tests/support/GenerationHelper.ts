@@ -10,7 +10,7 @@ import { LexerATNFactory } from "../../src/automata/LexerATNFactory.js";
 import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "../../src/config/config.js";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { generateRandomFilename } from "../../src/support/fs-helpers.js";
-import { fileSystem } from "../../src/tool-parameters.js";
+import { fileSystem } from "./TestFileSystem.js";
 import { Grammar, LexerGrammar, Tool } from "../../src/tool/index.js";
 import { ErrorQueue } from "./ErrorQueue.js";
 
@@ -100,17 +100,17 @@ export const generate = (grammars: IGrammarSource[] | string, options?: Partial<
         });
         configure?.(config);
 
-        const tool = new Tool();
+        const tool = new Tool(fileSystem);
         const queue = new ErrorQueue(tool.errorManager);
         tool.errorManager.addListener(queue);
         const success = tool.generate(config);
 
         const files = new Map<string, string>();
-        const entries = fileSystem.readdirSync(workDir, "utf-8") as string[];
+        const entries = fileSystem.readdirSync(workDir, "utf-8");
         for (const entry of entries) {
             const fullPath = join(workDir, entry);
             if (fileSystem.statSync(fullPath).isFile()) {
-                files.set(entry, fileSystem.readFileSync(fullPath, "utf8") as string);
+                files.set(entry, fileSystem.readFileSync(fullPath, "utf8"));
             }
         }
 

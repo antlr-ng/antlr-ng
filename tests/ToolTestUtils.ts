@@ -26,8 +26,9 @@ import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { SemanticPipeline } from "../src/semantics/SemanticPipeline.js";
 import { copyFolderFromMemFs } from "../cli/node-fs-helpers.js";
-import { fileSystem, generateRandomFilename } from "../src/support/fs-helpers.js";
+import { generateRandomFilename } from "../src/support/fs-helpers.js";
 import type { Constructor } from "../src/support/helpers.js";
+import { fileSystem } from "./support/TestFileSystem.js";
 import { ToolListener } from "../src/tool/ToolListener.js";
 import { Tool, type Grammar, type LexerGrammar } from "../src/tool/index.js";
 import { ErrorQueue } from "./support/ErrorQueue.js";
@@ -235,7 +236,7 @@ export class ToolTestUtils {
             expect(queue.errors.length).toBe(0);
 
             // Copy generated files from the virtual filesystem to the physical filesystem.
-            const generatedFiles = fileSystem.readdirSync(workDir, "utf-8") as string[];
+            const generatedFiles = fileSystem.readdirSync(workDir, "utf-8");
             for (const file of generatedFiles) {
                 if (file.endsWith(".ts")) {
                     writeFileSync(join(workDir, file), fileSystem.readFileSync(join(workDir, file), "utf8"));
@@ -310,7 +311,7 @@ export class ToolTestUtils {
 
     /** Run antlr-ng on stuff in workdir and error queue back. */
     public static antlrOnFile(parameters: IToolConfiguration, defaultListener: boolean): ErrorQueue {
-        const tool = new Tool();
+        const tool = new Tool(fileSystem);
 
         const queue = new ErrorQueue(tool.errorManager);
         tool.errorManager.addListener(queue);
@@ -325,7 +326,7 @@ export class ToolTestUtils {
 
     public static semanticProcess(g: Grammar, options: IGenerationOptions): void {
         if (!g.ast.hasErrors) {
-            const tool = new Tool();
+            const tool = new Tool(fileSystem);
             const sem = new SemanticPipeline(g);
             sem.process(tsGenerator, options);
             for (const imp of g.getImportedGrammars()) {

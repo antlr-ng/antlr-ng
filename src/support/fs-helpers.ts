@@ -3,17 +3,45 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { type IFs, fs as defaultFs } from "memfs";
-
-export let fileSystem: IFs = defaultFs;
-
 /**
- * Changes the default memfs file system to another one.
+ * Converts a file name into an absolute, normalized, slash-separated path. All file systems used by the tool work
+ * with such paths internally.
  *
- * @param fs The file system to use.
+ * @param fileName The file name to normalize.
+ *
+ * @returns The normalized absolute path.
  */
-export const useFileSystem = (fs: IFs): void => {
-    fileSystem = fs;
+export const normalizePath = (fileName: string): string => {
+    let path = fileName.replaceAll("\\", "/");
+    let prefix = "";
+    if (path.startsWith("//") && !path.startsWith("///")) {
+        prefix = "//";
+        path = path.substring(2);
+    }
+
+    if (/^[a-zA-Z]:\//.test(path)) {
+        path = `/${path}`;
+    }
+
+    if (!path.startsWith("/")) {
+        path = `/${path}`;
+    }
+
+    const segments: string[] = [];
+    for (const segment of path.split("/")) {
+        if (segment.length === 0 || segment === ".") {
+            continue;
+        }
+
+        if (segment === "..") {
+            segments.pop();
+            continue;
+        }
+
+        segments.push(segment);
+    }
+
+    return `${prefix}/${segments.join("/")}`;
 };
 
 export const basename = (path: string, ext?: string): string => {

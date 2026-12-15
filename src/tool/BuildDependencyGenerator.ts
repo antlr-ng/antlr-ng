@@ -9,7 +9,7 @@ import { Constants } from "../Constants.js";
 import { Tool } from "../Tool.js";
 import { CodeGenerator } from "../codegen/CodeGenerator.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
-import { basename, dirname, fileSystem } from "../support/fs-helpers.js";
+import { basename, dirname } from "../support/fs-helpers.js";
 import { GrammarType } from "../support/GrammarType.js";
 import { isTokenName } from "../support/helpers.js";
 import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
@@ -237,7 +237,7 @@ export class BuildDependencyGenerator {
     private isVocabInOutputDirectory(vocabName: string): boolean {
         const libDir = this.libDir ?? ".";
 
-        return !fileSystem.existsSync(libDir + "/" + vocabName + Constants.VocabFileExtension);
+        return !this.tool.fileSystem.existsSync(libDir + "/" + vocabName + Constants.VocabFileExtension);
     }
 
     /**
@@ -254,7 +254,7 @@ export class BuildDependencyGenerator {
         const fileName = vocabName + Constants.VocabFileExtension;
         if (!this.isVocabInOutputDirectory(vocabName)
             || this.generator.getOutputDirectory(this.g.fileName) === grammarDir
-            || !fileSystem.existsSync(grammarDir + "/" + fileName)) {
+            || !this.tool.fileSystem.existsSync(grammarDir + "/" + fileName)) {
             return undefined;
         }
 

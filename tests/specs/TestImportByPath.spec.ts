@@ -3,19 +3,22 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { createFsFromVolume, Volume } from "memfs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { copyFolderToMemFs, copyImportedGrammarsToMemFs } from "../../cli/node-fs-helpers.js";
+import { copyImportedGrammarsToMemFs } from "../../cli/node-fs-helpers.js";
+import { NodeFileSystem } from "../../cli/NodeFileSystem.js";
 import { defineConfig } from "../../src/config/config.js";
-import { fileSystem, generateRandomFilename, resolvePath } from "../../src/support/fs-helpers.js";
+import { generateRandomFilename, resolvePath } from "../../src/support/fs-helpers.js";
+import { MemoryFileSystem, type IFileSystem } from "../../src/support/MemoryFileSystem.js";
+import { fileSystem } from "../support/TestFileSystem.js";
 import { findGrammarImports } from "../../src/support/grammar-imports.js";
+import { Tool } from "../../src/Tool.js";
 import { Grammar } from "../../src/tool/Grammar.js";
 import { IssueCode } from "../../src/tool/Issues.js";
-import type { ErrorQueue } from "../support/ErrorQueue.js";
+import { ErrorQueue } from "../support/ErrorQueue.js";
 import { tsGenerator } from "../support/GenerationHelper.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 
@@ -67,7 +70,7 @@ describe("Imports by path", () => {
      * @returns The content of the file.
      */
     const generated = (fileName: string): string => {
-        return fileSystem.readFileSync(`${dir}/out/${fileName}`, "utf-8") as string;
+        return fileSystem.readFileSync(`${dir}/out/${fileName}`, "utf-8");
     };
 
     it("loads a grammar relative to the importing grammar", () => {
@@ -383,20 +386,29 @@ describe("resolvePath", () => {
 
 describe("copyImportedGrammarsToMemFs", () => {
     /**
-     * The files in the volume, relative to the temp folder. memfs maps an absolute path to its own root (`C:\x` and
-     * `/x` both become `/x`), so absolute paths cannot be compared with the ones of the physical file system.
+     * Lists all files in a memory file system, relative to the temp folder.
      *
-     * @param volume The volume to list.
+     * @param fs The file system to list.
      * @param dir The temp folder with the grammar files.
      *
-     * @returns The sorted paths of the files in the volume, relative to that folder.
+     * @returns The sorted paths of the files, relative to that folder.
      */
-    const volumePaths = (volume: Volume, dir: string): string[] => {
-        const folder = dir.split(/[\\/]/).pop()!;
+    const memoryPaths = (fs: IFileSystem, dir: string): string[] => {
+        const paths: string[] = [];
+        const visit = (directory: string, prefix: string): void => {
+            for (const entry of fs.readdirSync(directory)) {
+                const path = `${directory}/${entry}`;
+                const relative = prefix ? `${prefix}/${entry}` : entry;
+                if (fs.statSync(path).isDirectory()) {
+                    visit(path, relative);
+                } else {
+                    paths.push(relative);
+                }
+            }
+        };
+        visit(dir, "");
 
-        return Object.keys(volume.toJSON()).map((path) => {
-            return path.slice(path.indexOf(folder) + folder.length + 1);
-        }).sort();
+        return paths.sort();
     };
 
     it("copies the files imported by path, recursively", () => {
@@ -410,11 +422,10 @@ describe("copyImportedGrammarsToMemFs", () => {
             writeFileSync(dir + "/shared/U.g4", "lexer grammar U;\nimport 'sub/D.g4', 'missing.g4';\nX : 'x' ;\n");
             writeFileSync(dir + "/shared/sub/D.g4", "lexer grammar D;\nimport '../U.g4';\nD : 'd' ;\n");
 
-            const volume = new Volume();
-            const fs = createFsFromVolume(volume);
+            const fs = new MemoryFileSystem();
             copyImportedGrammarsToMemFs(fs, dir + "/main/M.g4");
 
-            expect(volumePaths(volume, dir)).toEqual(["shared/U.g4", "shared/sub/D.g4"]);
+            expect(memoryPaths(fs, dir)).toEqual(["shared/U.g4", "shared/sub/D.g4"]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
@@ -434,10 +445,10 @@ describe("copyImportedGrammarsToMemFs", () => {
             writeFileSync(dir + "/shared/O'Brien.g4", "lexer grammar OBrien;\nX : 'x' ;\n");
             writeFileSync(dir + "/shared/S.g4", "lexer grammar S;\nY : 'y' ;\n");
 
-            const volume = new Volume();
-            copyImportedGrammarsToMemFs(createFsFromVolume(volume), dir + "/main/M.g4", dir + "/lib");
+            const fs = new MemoryFileSystem();
+            copyImportedGrammarsToMemFs(fs, dir + "/main/M.g4", dir + "/lib");
 
-            expect(volumePaths(volume, dir)).toEqual([
+            expect(memoryPaths(fs, dir)).toEqual([
                 "lib/L.g4",
                 "main/A.g4",
                 "shared/O'Brien.g4",
@@ -456,44 +467,37 @@ describe("copyImportedGrammarsToMemFs", () => {
             writeFileSync(dir + "/A.g4", "parser grammar A;\nimport 'link/B.g4';\na : B ;\n");
             writeFileSync(dir + "/B.g4", "lexer grammar B;\nimport 'link/A.g4';\nB : 'b' ;\n");
 
-            const volume = new Volume();
-            const fs = createFsFromVolume(volume);
+            const fs = new MemoryFileSystem();
             copyImportedGrammarsToMemFs(fs, dir + "/M.g4");
 
-            expect(volumePaths(volume, dir)).toEqual(["A.g4", "B.g4"]);
-            expect(fs.lstatSync(dir + "/link/A.g4").isSymbolicLink()).toBe(true);
-
-            // memfs reports paths relative to its own root, so compare the file name at the end only.
-            expect(fs.realpathSync(dir + "/link/A.g4")).toEqual(expect.stringMatching(/\/A\.g4$/));
-            expect(fs.realpathSync(dir + "/link/B.g4")).toEqual(expect.stringMatching(/\/B\.g4$/));
+            // The memory file system only stores real paths, symbolic links are handled by the CLI file system.
+            expect(memoryPaths(fs, dir)).toEqual(["A.g4", "B.g4"]);
+            expect(fs.existsSync(dir + "/link/A.g4")).toBe(false);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
     });
 
     it("lets the tool load a grammar and its alias once", () => {
-        // Like the CLI: copy the grammar's folder and its imports into the virtual file system, then run the tool.
         const dir = realpathSync(mkdtempSync(tmpdir() + "/AntlrImportAlias-"));
         try {
             writeFileSync(dir + "/M.g4", "grammar M;\nimport 'S.g4', 'Alias.g4';\ns : a ;\n");
             writeFileSync(dir + "/S.g4", "grammar S;\n@members {/* S members */}\na : X ;\nX : 'x' ;\n");
             symlinkSync("S.g4", dir + "/Alias.g4");
 
-            fileSystem.mkdirSync(dir, { recursive: true });
-            copyFolderToMemFs(fileSystem, dir, dir, false, /\.g4/);
-            copyImportedGrammarsToMemFs(fileSystem, dir + "/M.g4");
-
-            const queue = ToolTestUtils.antlrOnFile(defineConfig({
+            const tool = new Tool(new NodeFileSystem());
+            const queue = new ErrorQueue(tool.errorManager);
+            tool.errorManager.addListener(queue);
+            expect(tool.generate(defineConfig({
                 generators: [tsGenerator],
                 generationOptions: { outputDirectory: `${dir}/out` },
                 grammarFiles: [`${dir}/M.g4`],
-            }), false);
+            }))).toBe(true);
             expect(queue.all).toEqual([]);
-            const parser = fileSystem.readFileSync(`${dir}/out/MParser.ts`, "utf-8") as string;
+            const parser = readFileSync(`${dir}/out/MParser.ts`, "utf-8");
             expect(parser.split("/* S members */")).toHaveLength(2);
         } finally {
             rmSync(dir, { recursive: true, force: true });
-            fileSystem.rmSync(dir, { recursive: true, force: true });
         }
     });
 });

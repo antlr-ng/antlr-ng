@@ -24,7 +24,7 @@ antlr-ng takes a language definition in an ANTLR grammar file and generates pars
 - The familiar command line interface still works (`antlr-ng -Dlanguage=... ...`).
 - Generator API (`ITargetGenerator`, `GeneratorBase`, output model objects) exported for writing custom target generators.
 - Unicode 16 support.
-- Runs on Node.js and uses a virtual file system (`memfs`) internally, which allows using it as a library without touching the disk.
+- Runs on Node.js and uses a lightweight in-memory file system (`MemoryFileSystem`) internally, which allows using it as a library without touching the disk or in a browser.
 - No StringTemplate templates anymore: all target generators are written in TypeScript.
 
 ## Requirements
@@ -99,18 +99,20 @@ A grammar with `options { language = TypeScript; }` (or `-Dlanguage=TypeScript`)
 ## Using antlr-ng as a Library
 
 ```typescript
-import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
+import { defineConfig, MemoryFileSystem, Tool } from "@antlr-ng/antlr-ng";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
-const tool = new Tool();
+const fileSystem = new MemoryFileSystem();
+fileSystem.writeFileSync("/MyGrammar.g4", "grammar MyGrammar;\ns : ID+ EOF ;\nID : [a-z]+ ;\n");
+const tool = new Tool(fileSystem);
 const success = tool.generate(defineConfig({
-    grammarFiles: ["MyGrammar.g4"],
-    generationOptions: { outputDirectory: "generated" },
+    grammarFiles: ["/MyGrammar.g4"],
+    generationOptions: { outputDirectory: "/generated" },
     generators: [new TypeScriptTargetGenerator()],
 }));
 ```
 
-The package exports `Tool`, `Grammar`, `LexerGrammar`, `defineConfig`, `useFileSystem`, the configuration types, the target generator API (`ITargetGenerator`, `GeneratorBase`, `OutputModelObjects`) and related model/AST types. By default the tool uses an in-memory file system (`memfs`); call `useFileSystem` to supply your own.
+The package exports `Tool`, `Grammar`, `LexerGrammar`, `defineConfig`, `MemoryFileSystem`, `IFileSystem`, the configuration types, the target generator API (`ITargetGenerator`, `GeneratorBase`, `OutputModelObjects`) and related model/AST types. The tool works on absolute paths in a file system implementation. If none is passed to the `Tool` constructor, it creates an empty `MemoryFileSystem`. Pass a populated `MemoryFileSystem` or your own `IFileSystem` implementation to read grammars and write generated files elsewhere. The command line tool maps the same interface directly to the host file system.
 
 ## Target Generators
 
