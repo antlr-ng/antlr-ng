@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fs } from "memfs";
 
-import { fileSystem, parseToolParameters, useFileSystem } from "../../src/tool-parameters.js";
+import { parseToolParameters } from "../../cli/legacy-parameters.js";
+import { fileSystem, useFileSystem } from "../../src/support/fs-helpers.js";
 
 describe("Tool parameters coverage", () => {
     it("parses all options", () => {

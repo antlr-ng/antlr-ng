@@ -12,3 +12,4 @@ src/version.ts
 tests/grammars/generated
 docs/api/index
 docs/api/codegen
+*.code-workspace

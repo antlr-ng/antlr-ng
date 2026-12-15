@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { createFsFromVolume, Volume } from "memfs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { copyFolderToMemFs, copyImportedGrammarsToMemFs } from "../../cli/node-fs-helpers.js";
 import { defineConfig } from "../../src/config/config.js";
-import { copyFolderToMemFs, generateRandomFilename, resolvePath } from "../../src/support/fs-helpers.js";
-import { copyImportedGrammarsToMemFs, findGrammarImports } from "../../src/support/grammar-imports.js";
-import { fileSystem } from "../../src/tool-parameters.js";
+import { fileSystem, generateRandomFilename, resolvePath } from "../../src/support/fs-helpers.js";
+import { findGrammarImports } from "../../src/support/grammar-imports.js";
 import { Grammar } from "../../src/tool/Grammar.js";
 import { IssueCode } from "../../src/tool/Issues.js";
 import type { ErrorQueue } from "../support/ErrorQueue.js";
@@ -276,10 +276,10 @@ describe("Imports by path", () => {
         expect(generated("YParser.ts")).toContain("YParser.NEW");
     });
 
-    it("identifies a file found by name relative to the current directory", () => {
+    it("identifies a file found by name relative to the file system root", () => {
         // The name import finds lib/S.g4 through a relative lib folder, the path import through an absolute path.
         const relativeDir = `AntlrImportCwd-${Date.now()}`;
-        const absoluteDir = `${process.cwd()}/${relativeDir}`;
+        const absoluteDir = `/${relativeDir}`;
         fileSystem.mkdirSync(`${absoluteDir}/lib`, { recursive: true });
         try {
             fileSystem.writeFileSync(`${absoluteDir}/M.g4`, "grammar M;\nimport S, './lib/S.g4';\ns : a ;\n");

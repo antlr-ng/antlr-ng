@@ -3,8 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { fileSystem } from "../tool-parameters.js";
-import { basename } from "./fs-helpers.js";
+import { basename, fileSystem } from "./fs-helpers.js";
 
 interface ILogEntry {
     component?: string;

@@ -6,10 +6,9 @@
 import { Token } from "antlr4ng";
 
 import { Constants } from "../Constants.js";
-import { basename, dirname } from "../support/fs-helpers.js";
+import { basename, dirname, fileSystem } from "../support/fs-helpers.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { IGrammar } from "../types.js";
-import { fileSystem } from "../tool-parameters.js";
 
 const linePattern = /\s*(?<tokenID>\w+|'(\\'|[^'])*')\s*=\s*(?<tokenTypeS>\d*)/;
 

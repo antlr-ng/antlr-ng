@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { createFsFromVolume, Volume } from "memfs";
 import { describe, expect, it } from "vitest";
 
-import { copyFolderToMemFs } from "../../src/support/fs-helpers.js";
+import { copyFolderToMemFs } from "../../cli/node-fs-helpers.js";
 
 /**
  * Creates a source folder `src` (with `L.g4` and `sub/S.g4`) and a folder `other` (with `O.g4`) in a new temporary

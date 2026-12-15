@@ -4,7 +4,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -68,5 +68,20 @@ describe("antlr-ng CLI with legacy parameters", () => {
         expect(result.status).toBe(1);
         expect(result.stderr).toContain('Unknown target language "Foo".');
         expect(result.files).toEqual([]);
+    }, 30000);
+
+    it("loads imports from a relative lib folder", () => {
+        const dir = mkdtempSync(tmpdir() + "/AntlrRunnerCli-");
+        dirs.push(dir);
+        writeFileSync(dir + "/M.g4", "grammar M;\nimport S;\ns : a ;\n");
+        mkdirSync(dir + "/lib");
+        writeFileSync(dir + "/lib/S.g4", "grammar S;\na : X ;\nX : 'x' ;\n");
+
+        const result = spawnSync(process.execPath,
+            ["--import", tsx, cli, "--lib", "lib", "-o", "out", "-Dlanguage=None", "M.g4"],
+            { cwd: dir, encoding: "utf-8" });
+
+        expect(result.status, result.stderr).toBe(0);
+        expect(existsSync(dir + "/out/M.interp")).toBe(true);
     }, 30000);
 });

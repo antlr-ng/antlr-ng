@@ -12,9 +12,8 @@ import { OutputModelController } from "./OutputModelController.js";
 import { ParserFactory } from "./ParserFactory.js";
 
 import type { IGenerationOptions } from "../config/config.js";
-import { basename, dirname } from "../support/fs-helpers.js";
+import { basename, dirname, fileSystem } from "../support/fs-helpers.js";
 import { convertArrayToString } from "../support/helpers.js";
-import { fileSystem } from "../tool-parameters.js";
 import { DOTGenerator } from "../tool/DOTGenerator.js";
 import { LexerGrammar } from "../tool/LexerGrammar.js";
 import type { ITargetGenerator } from "./ITargetGenerator.js";

@@ -6,7 +6,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { createLegacyConfiguration } from "../../cli/legacy-configuration.js";
-import { parseToolParameters } from "../../src/tool-parameters.js";
+import { parseToolParameters } from "../../cli/legacy-parameters.js";
 import { generate } from "../support/GenerationHelper.js";
 
 const warn = vi.spyOn(console, "warn").mockImplementation(() => { /**/ });

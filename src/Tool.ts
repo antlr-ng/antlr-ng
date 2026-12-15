@@ -27,8 +27,7 @@ import { SemanticPipeline } from "./semantics/SemanticPipeline.js";
 import { GrammarType } from "./support/GrammarType.js";
 import { LogManager } from "./support/LogManager.js";
 import { ParseTreeToASTConverter } from "./support/ParseTreeToASTConverter.js";
-import { basename, dirname, resolvePath } from "./support/fs-helpers.js";
-import { fileSystem } from "./tool-parameters.js";
+import { basename, dirname, fileSystem, resolvePath } from "./support/fs-helpers.js";
 import { BuildDependencyGenerator } from "./tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "./tool/ErrorManager.js";
 import type { Grammar } from "./tool/Grammar.js";
@@ -553,8 +552,7 @@ export class Tool implements ITool {
             if (!fileSystem.existsSync(candidate)) {
                 const libDirectory = this.toolConfiguration.lib;
                 if (libDirectory) {
-                    // memfs resolves relative paths against its own root, so make the lib folder absolute here.
-                    candidate = resolvePath(process.cwd(), `${libDirectory}/${fileName}`);
+                    candidate = resolvePath(libDirectory, fileName);
                     if (!fileSystem.existsSync(candidate)) {
                         return undefined;
                     }
@@ -573,10 +571,6 @@ export class Tool implements ITool {
 
     public getNumErrors(): number {
         return this.errorManager.errors;
-    }
-
-    public exit(e: number): void {
-        process.exit(e);
     }
 
     public panic(): void {

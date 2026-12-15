@@ -10,10 +10,10 @@ import { createFsFromVolume, Volume } from "memfs";
 
 import { resolve } from "path";
 import { pathToFileURL } from "url";
+import { copyFolderFromMemFs, copyFolderToMemFs, copyImportedGrammarsToMemFs } from "./node-fs-helpers.js";
+import { parseToolParameters } from "./legacy-parameters.js";
+import { dirname, useFileSystem } from "../src/support/fs-helpers.js";
 import { Tool } from "../src/Tool.js";
-import { copyFolderFromMemFs, copyFolderToMemFs, dirname } from "../src/support/fs-helpers.js";
-import { copyImportedGrammarsToMemFs } from "../src/support/grammar-imports.js";
-import { parseToolParameters, useFileSystem } from "../src/tool-parameters.js";
 import { type IToolConfiguration } from "../src/config/config.js";
 import { createLegacyConfiguration } from "./legacy-configuration.js";
 

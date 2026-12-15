@@ -23,6 +23,35 @@ export default tslint.config(
         ],
     },
     {
+        // The package sources are bundled for browsers. Keep Node-specific APIs and CLI tooling out of them.
+        files: ["src/**/*.ts"],
+        rules: {
+            "no-restricted-globals": [
+                "error",
+                {
+                    name: "process",
+                    message: "Node.js globals are not available in browser builds. Move Node-specific code to cli/.",
+                },
+            ],
+            "no-restricted-imports": [
+                "error",
+                {
+                    paths: [
+                        { name: "commander", message: "Use the CLI layer for command line parameter parsing." },
+                        { name: "fs", message: "Use the virtual file system or Node helpers in cli/." },
+                        { name: "path", message: "Use the path helpers in src/support/fs-helpers.ts." },
+                    ],
+                    patterns: [
+                        {
+                            group: ["node:*"],
+                            message: "Node built-in modules are not available in browser builds. Use cli/ instead.",
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+    {
         plugins: {
             "@stylistic": stylistic,
             "jsdoc": jsdoc,

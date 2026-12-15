@@ -13,8 +13,8 @@ import { dirname } from "node:path";
 import { CharStream, CommonToken, CommonTokenStream, DecisionInfo, ParseInfo } from "antlr4ng";
 
 import { defineConfig } from "../src/config/config.js";
-import { copyFolderToMemFs } from "../src/support/fs-helpers.js";
-import { useFileSystem } from "../src/tool-parameters.js";
+import { copyFolderToMemFs } from "./node-fs-helpers.js";
+import { useFileSystem } from "../src/support/fs-helpers.js";
 import { Tool } from "../src/Tool.js";
 import type { GrammarParserInterpreter } from "../src/tool/GrammarParserInterpreter.js";
 import { Grammar, LexerGrammar } from "../src/tool/index.js";

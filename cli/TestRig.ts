@@ -17,7 +17,7 @@ import {
 
 import { memfs } from "memfs";
 import type { IndexedObject } from "../src/support/helpers.js";
-import { useFileSystem } from "../src/tool-parameters.js";
+import { useFileSystem } from "../src/support/fs-helpers.js";
 import { pathToFileURL } from "node:url";
 import { parseBoolean } from "./cli-options.js";
 
