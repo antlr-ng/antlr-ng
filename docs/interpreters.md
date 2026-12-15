@@ -1,6 +1,6 @@
 # Parser and Lexer Interpreters
 
-For small parsing tasks it is sometimes convenient to use <span class="antlr-ng">antlr-ng</span> in interpreted mode, rather than generating a parser in a particular target, compiling it and running it as part of your application. Interpreters are particularly useful for REPL applications (see also [Other Useful Tools](/repl).
+For small parsing tasks it is sometimes convenient to use <span className="antlrng">antlr-ng</span> in interpreted mode, rather than generating a parser in a particular target, compiling it and running it as part of your application. Interpreters are particularly useful for REPL applications (see also [Other Useful Tools](/repl)).
 
 Interpreters are part of the runtimes and hence can be used even in your favourite programming language. However, grammar classes are not, so a different approach is required there. Both are explained below.
 
@@ -12,30 +12,38 @@ Since interpreters don't use generated parsers + lexers they cannot execute any 
 
 ## TypeScript Interpreter Setup
 
+The grammars must be processed before the interpreters can be created, because processing builds the ATNs the interpreters run on. No code is generated, so the configuration needs no target generator.
+
 ```typescript
-import { LexerGrammar, Grammar } from "antlr-ng";
+import { defineConfig, LexerGrammar, Grammar } from "antlr-ng";
 import { CharStream, CommonTokenStream } from "antlr4ng";
+
+const configuration = defineConfig({});
 
 const lg = new LexerGrammar(
     "lexer grammar L;\n" +
     "A : 'a' ;\n" +
     "B : 'b' ;\n" +
     "C : 'c' ;\n");
+lg.tool.process(lg, configuration, false);
 
 const g = new Grammar(
     "parser grammar T;\n" +
     "s : (A|B)* C ;\n",
     lg);
+g.tool.process(g, configuration, false);
 
-const lexEngine = lg.createLexerInterpreter(CharStream.fromString(input));
+const lexEngine = lg.createLexerInterpreter(CharStream.fromString("abac"));
 const tokens = new CommonTokenStream(lexEngine);
 const parser = g.createParserInterpreter(tokens);
-const t = parser.parse(g.rules.get(startRule).index);
+const t = parser.parse(g.rules.get("s")!.index);
+
+console.log(t.toStringTree(parser)); // (s a b a c)
 ```
 
 ## Non-TypeScript Target Interpreter Setup
 
-The <span class="antlr-ng">antlr-ng</span> runtimes do not contain any grammar parsing classes. Hence we cannot use `LexerGrammar` and `Grammar` to parse grammars for the interpreter. Instead we directly instantiate `LexerInterpreter` and `ParserInterpreter` objects. They require some data (namely symbol information and the ATNs) which only the <span class="antlr-ng">antlr-ng</span> tool can give us. However, on each generation run <span class="antlr-ng">antlr-ng</span> not only produces your parser + lexer files but also interpreter data files (*.interp) which contain all you need to feed the interpreters.
+The <span className="antlrng">antlr-ng</span> runtimes do not contain any grammar parsing classes. Hence we cannot use `LexerGrammar` and `Grammar` to parse grammars for the interpreter. Instead we directly instantiate `LexerInterpreter` and `ParserInterpreter` objects. They require some data (namely symbol information and the ATNs) which only the <span className="antlrng">antlr-ng</span> tool can give us. Set the `generateInterpreterData` generation option in the [configuration](/tool-options#generationoptions) to have a generation run produce interpreter data files (*.interp) next to your parser and lexer files, which contain all you need to feed the interpreters.
 
 A support class (`InterpreterDataReader`) is used to load the data for your convenience, which makes this very easy to use. Btw. even the TypeScript target can go this route instead of using the non-runtime classes `Grammar` and `LexerGrammar`. Sometimes it might not be feasible to use the `antlr-ng` package for whatever reason.
 

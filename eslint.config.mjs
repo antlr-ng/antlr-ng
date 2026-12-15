@@ -16,7 +16,11 @@ export default tslint.config(
     jsdoc.configs["flat/recommended"],
     {
         // This must be in its own object to avoid a bug in the ESLint parser.
-        ignores: ["**/generated/*", "**/.antlr/*", "src/version.ts"],
+        ignores: [
+            "**/generated/*",
+            "**/.antlr/*",
+            "src/version.ts",
+        ],
     },
     {
         plugins: {
@@ -32,8 +36,6 @@ export default tslint.config(
                         "eslint.config.mjs",
                         "build/*.ts",
                         "vitest.config.ts",
-                        "docs/.vitepress/config.ts",
-                        "docs/.vitepress/theme/index.ts",
                     ],
                     defaultProject: "tsconfig.json",
                 },

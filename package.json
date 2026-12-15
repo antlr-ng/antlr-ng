@@ -49,11 +49,9 @@
         "tsx": "4.23.15",
         "typedoc": "0.28.20",
         "typedoc-plugin-markdown": "4.14.1",
-        "typedoc-vitepress-theme": "1.1.4",
         "typescript": "6.0.3",
         "typescript-eslint": "8.75.0",
         "typescript-native": "npm:typescript@7.0.2",
-        "vitepress": "1.6.4",
         "vitest": "5.1.2"
     },
     "scripts": {
@@ -62,8 +60,8 @@
         "esbuild": "tsx build/build.ts",
         "test": "npm run generate-version-file && vitest --no-watch --no-coverage",
         "coverage": "vitest --no-watch --coverage --testTimeout=120000",
-        "lint": "eslint src cli tests build vitest.config.ts docs/.vitepress eslint.config.mjs",
-        "lint:fix": "eslint src cli tests build vitest.config.ts docs/.vitepress eslint.config.mjs --fix",
+        "lint": "eslint src cli tests build vitest.config.ts eslint.config.mjs",
+        "lint:fix": "eslint src cli tests build vitest.config.ts eslint.config.mjs --fix",
         "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
         "check": "npm run tsc:native -- -p tsconfig.json --noEmit",
         "TestRig": "tsx cli/TestRig.ts",
@@ -79,10 +77,7 @@
         "generate-parser": "antlr-ng -Dlanguage=TypeScript --exact-output-dir",
         "generate-unicode-data": "tsx ./build/generate-unicode-data.ts",
         "generate-version-file": "tsx ./build/generate-version-file.ts",
-        "generate-docs": "typedoc --options typedoc.json",
-        "docs:dev": "vitepress dev docs",
-        "docs:build": "vitepress build docs",
-        "docs:preview": "vitepress preview docs"
+        "generate-docs": "typedoc --options typedoc.json"
     },
     "exports": {
         "types": "./dist/src/index.d.ts",

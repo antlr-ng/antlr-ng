@@ -137,7 +137,6 @@ npm run TestRig                  # Run TestRig tool
 npm run interpreter              # Run interpreter
 npm run generate-parser          # Generate parser from grammar
 npm run generate-docs            # Generate API documentation with TypeDoc
-npm run docs:dev                 # Serve the documentation site locally
 npm run lint                     # Check sources with ESLint
 npm run lint:fix                 # Check sources and fix what ESLint can fix
 ```

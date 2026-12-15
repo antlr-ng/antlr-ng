@@ -5,8 +5,7 @@
         "src/codegen/ITargetGenerator.ts"
     ],
     "plugin": [
-        "typedoc-plugin-markdown",
-        "typedoc-vitepress-theme"
+        "typedoc-plugin-markdown"
     ],
     "titleLink": "https://www.antlr-ng.org/",
     "indexFormat": "table",
@@ -14,7 +13,6 @@
     "disableSources": true,
     "sanitizeComments": true,
     "readme": "none",
-    "docsRoot": "./docs",
     "out": "./docs/api",
     "gitRemote": "antlr-ng",
     "gitRevision": "main",

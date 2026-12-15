@@ -13,9 +13,9 @@
 
 1. **TypeScript Implementation**: The entire codebase has been transformed from Java to TypeScript, providing better integration with modern web and Node.js projects.
 2. **Multi-language Support**: <span class="antlrng">antlr-ng</span> can generate parser and lexer classes for multiple target languages, including TypeScript/JavaScript, Java, C++, C#, Go, Python3, Dart, Swift, and PHP.
-3. **Dynamic Configuration**: One of the planned features is to allow dynamically loading generators for target languages. This opens the door for many new features like customization of the generation process, private target generators, complex file generation, etc.
+3. **Pluggable Target Generators**: Since version 2.0, code generation is performed by target generators. They are provided by separate packages, configured in an `antlr-ng` configuration file. This allows adjusting the generation process, using private target generators, and adding support for new target languages without changing the tool itself.
 
-> **Note:** This documentation is a work in progress and will be updated as the project evolves. Some pages are rendered from markdown files, which have been copied from the ANTLR4 documentation and adapted for <span class="antlrng">antlr-ng</span>.
+> **Note:** This documentation describes <span class="antlrng">antlr-ng</span> 2.x and is a work in progress. Some pages have been copied from the ANTLR4 documentation and adapted for <span class="antlrng">antlr-ng</span>. The documentation for 1.x is still available through the version switcher at the top of the site.
 
 ## Usage and Integration
 
@@ -23,16 +23,17 @@ For a detailed description of how to use <span class="antlrng">antlr-ng</span> s
 
 ## Compatibility and Migration
 
-The <span class="antlrng">antlr-ng</span> tool aims to be a drop-in replacement for ANTLR4, with full compatibility for existing grammars and generated parsers. Developers can migrate their projects to <span class="antlrng">antlr-ng</span> with minimal effort, leveraging the enhanced features and performance benefits of the new tool.
+The <span class="antlrng">antlr-ng</span> tool aims to be a drop-in replacement for ANTLR4, with full compatibility for existing grammars and generated parsers. Version 1.x is a drop-in replacement for the ANTLR4 Java jar. Version 2.0 moves target code generation into separate generator packages and configures the tool with a configuration file. The legacy command line options are still accepted, but deprecated. See [Getting Started](/getting-started) and [Tool Configuration](/tool-options) for the new setup.
+
+1.x documentation is preserved in the version switcher of this site, so existing projects can continue to use the version 1.x documentation.
 
 ## Future Developments
 
 The <span class="antlrng">antlr-ng</span> project is actively evolving, with several planned improvements:
 
 1. **Browser Compatibility**: Future versions aim to support running <span class="antlrng">antlr-ng</span> directly in web browsers, expanding its versatility.
-2. **Dynamic Loading of Generators**: Since TypeScript is a scripting language it is easy to load additional scripts at runtime, allowing tool users (not only target developers) to customize the generation process.
-3. **Better Import Handling**: Allows users to control grammar import at the rule level.
-4. **Separation of Tool and Targets**: <span class="antlrng">antlr-ng</span> finally separates itself from the target generators, in a way which makes target support development completely independent.
+2. **Better Import Handling**: Allows users to control grammar import at the rule level.
+3. **More Target Generators**: Target generators are now independent packages, which makes target development completely independent from the tool.
 
 ## Advantages of Using <span class="antlrng">antlr-ng</span>
 

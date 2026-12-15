@@ -88,7 +88,7 @@ Just as with parser rules, lexer rules allow subrules in parentheses and EBNF op
 
 ## Recursive Lexer Rules
 
-<span class="antlr-ng">antlr-ng</span> lexer rules can be recursive, unlike most lexical grammar tools. This comes in really handy when you want to match nested tokens like nested action blocks: `{...{...}...}`.
+<span class="antlrng">antlr-ng</span> lexer rules can be recursive, unlike most lexical grammar tools. This comes in really handy when you want to match nested tokens like nested action blocks: `{...{...}...}`.
 
 ```antlr
 lexer grammar Recur;
@@ -130,7 +130,7 @@ error(126): P.g4:3:4: cannot create implicit token for string literal '&' in non
 
 ## Lexer Rule Actions
 
-An <span class="antlr-ng">antlr-ng</span> lexer creates a token object after matching a lexical rule. Each request for a token starts in `Lexer.nextToken()`, which calls `emit` once it has identified a token. `emit` collects information from the current state of the lexer to build the token. It accesses fields `type`, `text`, `channel`, `tokenStartCharIndex`, `tokenStartLine`, and `column`. You can set the state of these with the various setter methods such as `setType`. For example, the following rule turns `enum` into an identifier if `enumIsKeyword` is false.
+An <span class="antlrng">antlr-ng</span> lexer creates a token object after matching a lexical rule. Each request for a token starts in `Lexer.nextToken()`, which calls `emit` once it has identified a token. `emit` collects information from the current state of the lexer to build the token. It accesses fields `type`, `text`, `channel`, `tokenStartCharIndex`, `tokenStartLine`, and `column`. You can set the state of these with the various setter methods such as `setType`. For example, the following rule turns `enum` into an identifier if `enumIsKeyword` is false.
 
 ```antlr
 ENUM : 'enum' {if (!enumIsKeyword) setType(Identifier);} ;
@@ -140,7 +140,7 @@ There can be at most a single action for a lexical rule, regardless of how many 
 
 ## Lexer Commands
 
-To avoid tying a grammar to a particular target language, <span class="antlr-ng">antlr-ng</span> supports lexer commands. Unlike arbitrary embedded actions, these commands follow specific syntax and are limited to a few common commands. Lexer commands appear at the end of the outermost alternative of a lexer rule definition. Like arbitrary actions, there can only be one per token rule. A lexer command consists of the `->` operator followed by one or more command names that can optionally take parameters:
+To avoid tying a grammar to a particular target language, <span class="antlrng">antlr-ng</span> supports lexer commands. Unlike arbitrary embedded actions, these commands follow specific syntax and are limited to a few common commands. Lexer commands appear at the end of the outermost alternative of a lexer rule definition. Like arbitrary actions, there can only be one per token rule. A lexer command consists of the `->` operator followed by one or more command names that can optionally take parameters:
 
 ```antlr
 TokenName : «alternative» -> command-name
