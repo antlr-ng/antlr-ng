@@ -8,7 +8,7 @@ A configuration file is a JavaScript or TypeScript module whose default export i
 
 ```typescript
 // antlr-ng.config.mts
-import { defineConfig } from "antlr-ng";
+import { defineConfig } from "@antlr-ng/antlr-ng";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 export default defineConfig({
@@ -22,7 +22,7 @@ export default defineConfig({
 ```
 
 > [!NOTE]
-> The default target generators are in the separate package `@antlr-ng/antlr-ng-default-generators` (TypeScript, Java, C++, C#, Go, Python3, Dart, Swift and PHP). You can also use other generator packages. The tool and its generators must be installed in the same scope, because a generator has to use the same copy of `antlr-ng` as the tool.
+> The default target generators are in the separate package `@antlr-ng/antlr-ng-default-generators` (TypeScript, Java, C++, C#, Go, Python3, Dart, Swift and PHP). You can also use other generator packages. The tool and its generators must be installed in the same scope, because a generator has to use the same copy of `@antlr-ng/antlr-ng` as the tool.
 
 Pass the file with `-c` (or `--config`):
 
@@ -33,7 +33,7 @@ npx antlr-ng -c antlr-ng.config.mts
 The configuration file is loaded with `import()`, so it must be an ES module:
 
 - Use `.mjs` or `.mts` as the file extension, or put `"type": "module"` in the `package.json` next to it. Otherwise a `.js` or `.ts` file is loaded as CommonJS. A TypeScript config loaded as CommonJS gets its own copy of the <span className="antlrng">antlr-ng</span> classes, and code generation fails with an error like `internal error: Unhandled source op type: CodeBlockForOuterMostAlt`.
-- A TypeScript configuration file needs a Node.js version that can load TypeScript, or a loader like [tsx](https://tsx.is) (`node --import tsx node_modules/antlr-ng/dist/cli/runner.js -c antlr-ng.config.mts`). Otherwise use a JavaScript file.
+- A TypeScript configuration file needs a Node.js version that can load TypeScript, or a loader like [tsx](https://tsx.is) (`node --import tsx node_modules/@antlr-ng/antlr-ng/dist/cli/runner.js -c antlr-ng.config.mts`). Otherwise use a JavaScript file.
 
 A configuration file cannot be combined with other command line options or with grammar files on the command line. Everything goes into the file.
 

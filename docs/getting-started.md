@@ -1,13 +1,13 @@
 # Getting Started
 
-The <span className="antlrng">antlr-ng</span> node package can be used in two ways: as a command line tool or as a library in your TypeScript/JavaScript project. It needs [Node.js](https://www.nodejs.org) being installed on your box. Any version 20.x or later can be used and any platform which runs Node.js also can run <span className="antlrng">antlr-ng</span>.
+The <span className="antlrng">antlr-ng</span> node package can be used in two ways: as a command line tool or as a library in your TypeScript/JavaScript project. It needs [Node.js](https://www.nodejs.org) being installed on your box. Any version 22.12 or later can be used and any platform which runs Node.js also can run <span className="antlrng">antlr-ng</span>.
 
 ## Using the Tool On the Command Line
 
 Install <span className="antlrng">antlr-ng</span> and the default target generators in your project:
 
 ```bash
-npm i --save-dev antlr-ng @antlr-ng/antlr-ng-default-generators
+npm i --save-dev @antlr-ng/antlr-ng @antlr-ng/antlr-ng-default-generators
 ```
 
 If you don't have NPM installed, you can download Node.js from https://www.nodejs.org which includes NPM.
@@ -15,7 +15,7 @@ If you don't have NPM installed, you can download Node.js from https://www.nodej
 <span className="antlrng">antlr-ng</span> itself only processes grammars. The code for a target language is produced by a target generator, which is listed in a configuration file together with the grammars and the options. Create an `antlr-ng.config.mjs` in the root of your project:
 
 ```javascript
-import { defineConfig } from "antlr-ng";
+import { defineConfig } from "@antlr-ng/antlr-ng";
 import { JavaTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 export default defineConfig({
@@ -49,7 +49,7 @@ For specialized handling it is useful to run the tool directly. You can load a g
 `Tool.generate` takes the same configuration as the configuration file. It reads the grammars from the file system passed to the tool and writes the generated files to it:
 
 ```typescript
-import { defineConfig, MemoryFileSystem, Tool } from "antlr-ng";
+import { defineConfig, MemoryFileSystem, Tool } from "@antlr-ng/antlr-ng";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 // Prepare a fresh in-memory file system and pass it to the tool.
@@ -78,7 +78,7 @@ A grammar object can also be created directly from a grammar string. `process` c
 
 ```typescript
 import { CharStream, CommonTokenStream, type ParseTree } from "antlr4ng";
-import { defineConfig, Grammar, LexerGrammar } from "antlr-ng";
+import { defineConfig, Grammar, LexerGrammar } from "@antlr-ng/antlr-ng";
 
 const configuration = defineConfig({});
 

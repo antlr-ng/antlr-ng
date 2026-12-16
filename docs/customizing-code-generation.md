@@ -21,7 +21,7 @@ To change parts of the generated code, extend the generator and override the met
 
 ```typescript
 // LicensedTypeScriptGenerator.ts
-import { type Lines, OutputModelObjects } from "antlr-ng";
+import { type Lines, OutputModelObjects } from "@antlr-ng/antlr-ng";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 export class LicensedTypeScriptGenerator extends TypeScriptTargetGenerator {
@@ -37,7 +37,7 @@ export class LicensedTypeScriptGenerator extends TypeScriptTargetGenerator {
 Then use it in the configuration file instead of the original generator:
 
 ```typescript
-import { defineConfig } from "antlr-ng";
+import { defineConfig } from "@antlr-ng/antlr-ng";
 import { LicensedTypeScriptGenerator } from "./LicensedTypeScriptGenerator.js";
 
 export default defineConfig({
@@ -58,7 +58,7 @@ The generator reads the lookup table of render functions in `setUp()`, after the
 
 ## Writing a New Generator
 
-A generator for a new language extends `GeneratorBase` from the `antlr-ng` package. `GeneratorBase` implements the parts which are the same for most languages: the dispatch from model objects to render methods, the rendering of action code, string literal conversion, file names and some helpers like `renderList`. It leaves the language-specific parts abstract:
+A generator for a new language extends `GeneratorBase` from the `@antlr-ng/antlr-ng` package. `GeneratorBase` implements the parts which are the same for most languages: the dispatch from model objects to render methods, the rendering of action code, string literal conversion, file names and some helpers like `renderList`. It leaves the language-specific parts abstract:
 
 - **Identity:** `id` (a unique ID like `"generator.mycompany.kotlin"`), `version`, `language` (a readable name), `languageSpecifiers` (names that identify the language, e.g. `["kotlin", "kt"]`) and `codeFileExtension` (e.g. `".kt"`).
 - **Reserved words:** `reservedWords`, the identifiers of the target language. Grammar symbols with these names are escaped (by default with a `_` suffix, see `escapeWord`).
@@ -77,7 +77,7 @@ A generator can take settings for its target as constructor parameters, since it
 
 ## Generator API
 
-The `antlr-ng` package exports the API for generators:
+The `@antlr-ng/antlr-ng` package exports the API for generators:
 
 | Export | Purpose |
 | --- | --- |

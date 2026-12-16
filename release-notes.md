@@ -6,8 +6,17 @@
 
 # antlr-ng Release Notes
 
-## Unreleased
+## 2.0.0
 
+- antlr-ng now requires Node.js 22.12 or later.
+- Replaced the `memfs` dependency with the built-in `MemoryFileSystem`, a small Map-based implementation of the new
+  `IFileSystem` interface. The file system is passed to the `Tool` constructor (`new Tool(fileSystem)`), which
+  defaults to a fresh `MemoryFileSystem`. `useFileSystem` is removed. The CLI maps `IFileSystem` directly to
+  `node:fs` (`NodeFileSystem`) instead of copying folders into a virtual file system. All paths passed to the tool
+  must be absolute. The package entry exports `MemoryFileSystem`, `IFileSystem` and `IFileStats`.
+- The tool sources no longer use Node.js APIs, so they can run in a browser. The Commander-based command line parsing
+  and the Node.js file system helpers moved into the CLI modules, lib-relative grammar imports are resolved through
+  the configured file system instead of `process.cwd()`, and the unused `Tool.exit` method was removed.
 - Extracted the default target generators (`TypeScript`, `Java`, `Cpp`, `CSharp`, `Go`, `Python3`, `Dart`, `Swift`
   and `PHP`) into the separate `@antlr-ng/antlr-ng-default-generators` NPM package. `antlr-ng` no longer contains
   target code and can load any package which implements `ITargetGenerator` through the `generators` configuration
@@ -35,20 +44,20 @@
   `SerializedJavaATN` model and the `forJava` special casing in the code generator were removed.
 - Added the Dart target generator (`DartTargetGenerator`), which replaces the StringTemplate based Dart target.
 - Removed StringTemplate completely: the `stringtemplate4ts` dependency, the `templates/` folder (it only held the
-  unused JavaScript template group) and the `copy-templates` step. The CLIs no longer copy templates into the virtual
-  file system. `JavaScript` is no longer a target language: JavaScript projects use the TypeScript target and
-  transpile its output.
+  unused JavaScript template group) and the `copy-templates` step. The CLIs no longer copy templates. `JavaScript` is
+  no longer a target language: JavaScript projects use the TypeScript target and transpile its output.
 - `Issue` now exposes where an issue was found: `fileName`, `line`, `column`, and for issues at a token also
   `endLine` and `endColumn` (exclusive; columns count code points). `message` returns the issue text without
   severity, code and location, and `error` returns the causing exception. This lets tools such as language servers
   show an issue at its exact range instead of parsing the rendered string. `ErrorManager.syntaxError` takes the
   offending token as a new optional last parameter.
-- The package entry now exports `useFileSystem` and `LexerGrammar`, which the documentation already imported from
-  `antlr-ng`. It also exports what config files and target generators need: `defineConfig` with the configuration
-  types (`IToolConfiguration`, `IGenerationOptions`, `IToolMessageOptions`), the generator API (`ITargetGenerator`
-  and its types, `GeneratorBase`, `NamedActions`), the output model as the `OutputModelObjects` namespace, and
-  `Rule`, `GrammarASTWithOptions`, `OptionalBlockAST`, `Character` and `antlrVersion`. A generator outside this
-  package can now be written against `antlr-ng` alone. The built-in generators import only from the package entry.
+- The package entry now exports `MemoryFileSystem`, `IFileSystem` and `LexerGrammar`, which the documentation already
+  imported from `@antlr-ng/antlr-ng`. It also exports what config files and target generators need: `defineConfig`
+  with the configuration types (`IToolConfiguration`, `IGenerationOptions`, `IToolMessageOptions`), the generator
+  API (`ITargetGenerator` and its types, `GeneratorBase`, `NamedActions`), the output model as the
+  `OutputModelObjects` namespace, and `Rule`, `GrammarASTWithOptions`, `OptionalBlockAST`, `Character` and
+  `antlrVersion`. A generator outside this package can now be written against `antlr-ng` alone. The built-in
+  generators import only from the package entry.
 - Fixed imports that used `src/...` paths instead of relative ones. The build kept them as they were, so
   `GeneratorHelper` could not be loaded from the published package, and the declaration files of the configuration
   and some analysis classes pointed to a missing `src` package. `tsconfig.json` no longer sets `baseUrl`, so the type

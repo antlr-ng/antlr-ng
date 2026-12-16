@@ -15,7 +15,7 @@ Since interpreters don't use generated parsers + lexers they cannot execute any 
 The grammars must be processed before the interpreters can be created, because processing builds the ATNs the interpreters run on. No code is generated, so the configuration needs no target generator.
 
 ```typescript
-import { defineConfig, LexerGrammar, Grammar } from "antlr-ng";
+import { defineConfig, LexerGrammar, Grammar } from "@antlr-ng/antlr-ng";
 import { CharStream, CommonTokenStream } from "antlr4ng";
 
 const configuration = defineConfig({});

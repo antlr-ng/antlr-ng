@@ -4,7 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/@antlr-ng/antlr-ng?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/@antlr-ng/antlr-ng)
 
 <p align="center">
-<img src="docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 
@@ -29,7 +29,7 @@ antlr-ng takes a language definition in an ANTLR grammar file and generates pars
 
 ## Requirements
 
-- Node.js 20 or later.
+- Node.js 22.12 or later.
 
 ## Installation
 
@@ -134,7 +134,7 @@ See the [default generators repository](https://github.com/antlr-ng/antlr-ng-def
 
 - [antlr-ng website](https://www.antlr-ng.org) – documentation, getting started and guides.
 - [Release notes](./release-notes.md)
-- [README for antlr-ng 1.x](./legacy-readme.md) – the previous version, including its project background and supported targets.
+- [README for antlr-ng 1.x](https://github.com/antlr-ng/antlr-ng/blob/main/legacy-readme.md) – the previous version, including its project background and supported targets.
 
 ## About the ANTLR Next Generation Project
 

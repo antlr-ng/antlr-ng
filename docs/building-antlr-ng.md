@@ -19,6 +19,11 @@ npm run build
 
 which will start vite and generate the `dist` folder with the transformed code.
 
+The tests use the default target generators package from a sibling checkout, because it is a local dev dependency. Clone
+https://github.com/antlr-ng/antlr-ng-default-generators next to the antlr-ng folder (for example
+`git clone --branch v1.0.0 https://github.com/antlr-ng/antlr-ng-default-generators.git ../antlr-ng-default-generators`)
+and build it (`npm i && npm run build`) after building antlr-ng.
+
 If you want to build the full package run:
 
 ```bash

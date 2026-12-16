@@ -51,7 +51,7 @@ saved in a file called `expr.g4`. For more details about the grammar syntax chec
 Create a configuration file `antlr-ng.config.mjs` next to it, which generates TypeScript code in the same folder:
 
 ```javascript
-import { defineConfig } from "antlr-ng";
+import { defineConfig } from "@antlr-ng/antlr-ng";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 export default defineConfig({
