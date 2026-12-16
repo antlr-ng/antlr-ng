@@ -3,8 +3,13 @@
 [![Weekly Downloads](https://img.shields.io/npm/dw/antlr-ng?style=for-the-badge&color=blue)](https://www.npmjs.com/package/antlr-ng)
 [![npm version](https://img.shields.io/npm/v/antlr-ng?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/antlr-ng)
 
+> [!WARNING]
+> antlr-ng 1.x is deprecated and no longer maintained. Use `@antlr-ng/antlr-ng` 2.0 or later together with a target
+> generator package such as `@antlr-ng/antlr-ng-default-generators` instead. See the
+> [current README](https://github.com/antlr-ng/antlr-ng/blob/main/readme.md) for the new setup.
+
 <p align="center">
-<img src="https://raw.githubusercontent.com/mike-lischke/website-antlr-ng/main/src/assets/images/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 <hr />

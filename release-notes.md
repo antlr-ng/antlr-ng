@@ -6,6 +6,14 @@
 
 # antlr-ng Release Notes
 
+## 1.0.11
+
+This is the final release of antlr-ng 1.x. antlr-ng 1.x is deprecated. Use `@antlr-ng/antlr-ng` 2.0 or later
+together with a target generator package such as `@antlr-ng/antlr-ng-default-generators` instead.
+
+- Added a deprecation warning to the README.
+- Fixed the logo link in the README.
+
 ## 1.0.10
 
 - Fixed Bug #63: Newest ANTLRv4*.g4/LexerAdaptor.ts doesn't work for a couple of grammars
