@@ -42,7 +42,7 @@ This replaces `antlr4 -Dlanguage=Java -listener -visitor -o output grammars/MyGr
 
 ## Using the Tool Code in Your TypeScript Project
 
-For specialized handling it is useful to run the tool directly. You can load a grammar and process it, to get its ATN or just do a syntax check. Other options are running unit tests or generate files in memory. The tool pipeline runs on a lightweight in-memory file system (`MemoryFileSystem`) which allows to work independently of Node.js. This file system must be filled with all files needed for processing and receives generated files. This allows to run <span className="antlrng">antlr-ng</span> in a browser environment as well. This is the setup used for the <span className="antlrng">antlr-ng</span> playground on this website.
+For specialized handling it is useful to run the tool directly. You can load a grammar and process it, to get its ATN or just do a syntax check. Other options are running unit tests or generate files in memory. The tool pipeline runs on a lightweight in-memory file system (`MemoryFileSystem`) which allows to work independently of Node.js. This file system must be filled with all files needed for processing and receives generated files. This allows to run <span className="antlrng">antlr-ng</span> in a browser environment as well. This is the setup used for the [antlr-ng playground](/playground) on this website.
 
 ### Generating Code in Memory
 

@@ -1,6 +1,12 @@
 # Tool Configuration
 
-Starting with version 2.0, <span className="antlrng">antlr-ng</span> is configured with a configuration file. The file lists the grammars to process, the target generators that produce the code and the options for both. Command line options are still accepted, but they are deprecated (see [below](#command-line-options)).
+Starting with version 2.0, <span className="antlrng">antlr-ng</span> is configured with a configuration file. The file lists the grammars to process, the target generators that produce the code and the options for both.
+
+> [!IMPORTANT]
+> The command line options from version 1 are deprecated. They still work when no configuration file is given, but
+> they will be removed in antlr-ng 3.0. Use a configuration file for new projects and migrate existing projects as
+> soon as possible. The [Legacy Command Line Options](#legacy-command-line-options) section shows how the old options
+> map to the configuration.
 
 ## The Configuration File
 
@@ -147,9 +153,17 @@ Grammar options which override the options in all grammars, e.g. `{ superClass: 
 
 With `options { language = None; }` in a grammar, <span className="antlrng">antlr-ng</span> processes it and writes the interpreter data and token files, but no code. No generator is needed for such a grammar.
 
-## Command Line Options
+## Legacy Command Line Options
 
-The command line options from version 1 are still accepted when no configuration file is given, but they are deprecated. The generator is chosen with `-Dlanguage`, from the default generators: TypeScript if it is not given, and none for `None`. An unknown language is reported as an error. Like in version 1, a run generates a listener (unless `-l false`), the base listener and visitor for targets which have them, the interpreter data files, and for C++ the header files.
+> [!WARNING]
+> The command line options from version 1 are deprecated. They are still accepted when no configuration file is given,
+> so existing build scripts keep working for now, but they will be removed in antlr-ng 3.0. Migrate existing projects
+> to a configuration file as soon as possible, and do not start new projects with the legacy command line.
+
+For backward compatibility, the version 1 options are still accepted when no configuration file is given. The
+generator is chosen with `-Dlanguage`, from the default generators: TypeScript if it is not given, and none for
+`None`. An unknown language is reported as an error. Like in version 1, a run generates a listener (unless `-l false`),
+the base listener and visitor for targets which have them, the interpreter data files, and for C++ the header files.
 
 ```bash
 npx antlr-ng -Dlanguage=Cpp -o generated grammars/MyGrammar.g4

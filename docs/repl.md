@@ -103,7 +103,7 @@ that is: a token list, a trace, no diagnostics (since there were no errors) and 
 
 ## Interpreter
 
-The other tool in the collection is the interpreter, which doesn't even need to generate any target files. Instead it directly runs the grammar in interpreter mode, which is almost the same as the normal mode (same prediction etc.) but without any action or predicate code.
+The other tool in the collection is the interpreter, which doesn't even need to generate any target files. Instead it directly runs the grammar in interpreter mode, which is almost the same as the normal mode (same prediction etc.) but without any action or predicate code. The [antlr-ng Playground](/playground) uses exactly this approach to run grammars directly in the browser.
 
 ```bash
 > interpreter -h
