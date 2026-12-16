@@ -26,6 +26,78 @@ import { LexerGrammar } from "../tool/LexerGrammar.js";
 import { Rule } from "../tool/Rule.js";
 import { SymbolCollector } from "./SymbolCollector.js";
 
+/** The parameters of {@link SymbolChecks.checkDeclarationRuleConflicts}. */
+export interface IDeclarationConflictParameters {
+    /** The rule which declares the attributes. */
+    rule: Rule;
+
+    /** The attributes to check (arguments, return values or locals). */
+    attributes: AttributeDict | undefined;
+
+    /** The names an attribute must not have (rule or token names). */
+    names: Set<string>;
+
+    /** The error to report for a conflict. */
+    errorType: IssueCode;
+}
+
+/** The parameters of {@link SymbolChecks.checkLocalConflictingDeclarations}. */
+export interface ILocalDeclarationConflictParameters {
+    /** The rule which declares the attributes. */
+    rule: Rule;
+
+    /** The attributes to check. */
+    attributes: AttributeDict | undefined;
+
+    /** The attributes they must not conflict with. */
+    referenceAttributes: AttributeDict | undefined;
+
+    /** The error to report for a conflict. */
+    errorType: IssueCode;
+}
+
+/** The parameters of {@link SymbolChecks.checkLabelPairs}. */
+interface ILabelPairsParameters {
+    /** The rule which contains the labels. */
+    rule: Rule;
+
+    /** The labels seen so far, by name. */
+    labelNameSpace: Map<string, LabelElementPair>;
+
+    /** The labels to check. */
+    pairs: LabelElementPair[];
+}
+
+/** The parameters of {@link SymbolChecks.checkForTypeMismatch}. */
+interface ITypeMismatchParameters {
+    /** The rule which contains the labels. */
+    rule: Rule;
+
+    /** The first definition of the label. */
+    prevLabelPair: LabelElementPair;
+
+    /** The new definition of the label. */
+    labelPair: LabelElementPair;
+}
+
+/** The parameters of {@link SymbolChecks.checkForOverlap}. */
+interface IOverlapParameters {
+    /** The grammar which contains the rules. */
+    g: Grammar;
+
+    /** The rule to which the first values belong. */
+    rule1: Rule;
+
+    /** The rule to which the second values belong. Can be the same as `rule1`. */
+    rule2: Rule;
+
+    /** The string literals of `rule1`. */
+    firstTokenStringValues: string[];
+
+    /** The string literals of `rule2`. */
+    secondTokenStringValues: string[];
+}
+
 /**
  * Check for symbol problems; no side-effects.  Inefficient to walk rules
  *  and such multiple times, but I like isolating all error checking outside
@@ -132,10 +204,10 @@ export class SymbolChecks {
 
                         for (const internalPairs of labelPairs.values()) {
                             labelNameSpace.clear();
-                            this.checkLabelPairs(r, labelNameSpace, internalPairs);
+                            this.checkLabelPairs({ rule: r, labelNameSpace, pairs: internalPairs });
                         }
                     } else {
-                        this.checkLabelPairs(r, labelNameSpace, pairs);
+                        this.checkLabelPairs({ rule: r, labelNameSpace, pairs });
                     }
                 }
             }
@@ -171,21 +243,38 @@ export class SymbolChecks {
     }
 
     public checkForAttributeConflicts(r: Rule): void {
-        this.checkDeclarationRuleConflicts(r, r.args, new Set(this.nameToRuleMap.keys()),
-            IssueCode.ArgConflictsWithRule);
-        this.checkDeclarationRuleConflicts(r, r.args, this.tokenIDs, IssueCode.ArgConflictsWithToken);
+        const ruleNames = new Set(this.nameToRuleMap.keys());
+        this.checkDeclarationRuleConflicts({
+            rule: r, attributes: r.args, names: ruleNames, errorType: IssueCode.ArgConflictsWithRule,
+        });
+        this.checkDeclarationRuleConflicts({
+            rule: r, attributes: r.args, names: this.tokenIDs, errorType: IssueCode.ArgConflictsWithToken,
+        });
 
-        this.checkDeclarationRuleConflicts(r, r.retvals, new Set(this.nameToRuleMap.keys()),
-            IssueCode.RetvalConflictsWithRule);
-        this.checkDeclarationRuleConflicts(r, r.retvals, this.tokenIDs, IssueCode.RetvalConflictsWithToken);
+        this.checkDeclarationRuleConflicts({
+            rule: r, attributes: r.retvals, names: ruleNames, errorType: IssueCode.RetvalConflictsWithRule,
+        });
+        this.checkDeclarationRuleConflicts({
+            rule: r, attributes: r.retvals, names: this.tokenIDs, errorType: IssueCode.RetvalConflictsWithToken,
+        });
 
-        this.checkDeclarationRuleConflicts(r, r.locals, new Set(this.nameToRuleMap.keys()),
-            IssueCode.LocalConflictsWithRule);
-        this.checkDeclarationRuleConflicts(r, r.locals, this.tokenIDs, IssueCode.LocalConflictsWithToken);
+        this.checkDeclarationRuleConflicts({
+            rule: r, attributes: r.locals, names: ruleNames, errorType: IssueCode.LocalConflictsWithRule,
+        });
+        this.checkDeclarationRuleConflicts({
+            rule: r, attributes: r.locals, names: this.tokenIDs, errorType: IssueCode.LocalConflictsWithToken,
+        });
 
-        this.checkLocalConflictingDeclarations(r, r.retvals, r.args, IssueCode.RetValueConflictsWithArg);
-        this.checkLocalConflictingDeclarations(r, r.locals, r.args, IssueCode.LocalConflictsWithArg);
-        this.checkLocalConflictingDeclarations(r, r.locals, r.retvals, IssueCode.LocalConflictsWithRetval);
+        this.checkLocalConflictingDeclarations({
+            rule: r, attributes: r.retvals, referenceAttributes: r.args, errorType: IssueCode.RetValueConflictsWithArg,
+        });
+        this.checkLocalConflictingDeclarations({
+            rule: r, attributes: r.locals, referenceAttributes: r.args, errorType: IssueCode.LocalConflictsWithArg,
+        });
+        this.checkLocalConflictingDeclarations({
+            rule: r, attributes: r.locals, referenceAttributes: r.retvals,
+            errorType: IssueCode.LocalConflictsWithRetval,
+        });
     }
 
     public checkForModeConflicts(g: Grammar): void {
@@ -236,14 +325,20 @@ export class SymbolChecks {
                 for (let i = 0; i < stringLiteralRules.length; i++) {
                     const firstTokenStringValues = stringLiteralValues[i];
                     const rule1 = stringLiteralRules[i];
-                    this.checkForOverlap(g, rule1, rule1, firstTokenStringValues, stringLiteralValues[i]);
+                    this.checkForOverlap({
+                        g, rule1, rule2: rule1, firstTokenStringValues,
+                        secondTokenStringValues: stringLiteralValues[i],
+                    });
 
                     // Check fragment rules only with themselves.
                     if (!rule1.isFragment()) {
                         for (let j = i + 1; j < stringLiteralRules.length; j++) {
                             const rule2 = stringLiteralRules[j];
                             if (!rule2.isFragment()) {
-                                this.checkForOverlap(g, rule1, rule2, firstTokenStringValues, stringLiteralValues[j]);
+                                this.checkForOverlap({
+                                    g, rule1, rule2, firstTokenStringValues,
+                                    secondTokenStringValues: stringLiteralValues[j],
+                                });
                             }
                         }
                     }
@@ -282,22 +377,22 @@ export class SymbolChecks {
         }
     }
 
-    protected checkDeclarationRuleConflicts(r: Rule, attributes: AttributeDict | undefined, ruleNames: Set<string>,
-        errorType: IssueCode): void {
+    protected checkDeclarationRuleConflicts(
+        { rule, attributes, names, errorType }: IDeclarationConflictParameters): void {
         if (!attributes) {
             return;
         }
 
         for (const attribute of attributes.attributes.values()) {
-            if (ruleNames.has(attribute.name)) {
+            if (names.has(attribute.name)) {
                 this.g.tool.errorManager.grammarError(errorType, this.g.fileName,
-                    attribute.token ?? (r.ast.children[0] as GrammarAST).token!, attribute.name, r.name);
+                    attribute.token ?? (rule.ast.children[0] as GrammarAST).token!, attribute.name, rule.name);
             }
         }
     }
 
-    protected checkLocalConflictingDeclarations(r: Rule, attributes: AttributeDict | undefined,
-        referenceAttributes: AttributeDict | undefined, errorType: IssueCode): void {
+    protected checkLocalConflictingDeclarations(
+        { rule, attributes, referenceAttributes, errorType }: ILocalDeclarationConflictParameters): void {
         if (!attributes || !referenceAttributes) {
             return;
         }
@@ -305,7 +400,7 @@ export class SymbolChecks {
         const conflictingKeys = attributes.intersection(referenceAttributes);
         for (const key of conflictingKeys) {
             this.g.tool.errorManager.grammarError(errorType, this.g.fileName,
-                attributes.get(key)?.token ?? (r.ast.children[0] as GrammarAST).token!, key, r.name);
+                attributes.get(key)?.token ?? (rule.ast.children[0] as GrammarAST).token!, key, rule.name);
         }
     }
 
@@ -318,15 +413,15 @@ export class SymbolChecks {
         }
     }
 
-    private checkLabelPairs(r: Rule, labelNameSpace: Map<string, LabelElementPair>, pairs: LabelElementPair[]): void {
+    private checkLabelPairs({ rule, labelNameSpace, pairs }: ILabelPairsParameters): void {
         for (const p of pairs) {
-            this.checkForLabelConflict(r, p.label);
+            this.checkForLabelConflict(rule, p.label);
             const name = p.label.getText();
             const prev = labelNameSpace.get(name);
             if (!prev) {
                 labelNameSpace.set(name, p);
             } else {
-                this.checkForTypeMismatch(r, prev, p);
+                this.checkForTypeMismatch({ rule, prevLabelPair: prev, labelPair: p });
             }
         }
     }
@@ -350,7 +445,7 @@ export class SymbolChecks {
         }
     }
 
-    private checkForTypeMismatch(r: Rule, prevLabelPair: LabelElementPair, labelPair: LabelElementPair): void {
+    private checkForTypeMismatch({ rule, prevLabelPair, labelPair }: ITypeMismatchParameters): void {
         // label already defined; if same type, no problem
         if (prevLabelPair.type !== labelPair.type) {
             // Current behavior: take a token of rule declaration in case of left-recursive rule
@@ -358,8 +453,8 @@ export class SymbolChecks {
             // See https://github.com/antlr/antlr4/pull/1585
             // Such behavior is referring to the fact that the warning is typically reported on the actual label
             // redefinition, but for left-recursive rules the warning is reported on the enclosing rule.
-            const token = r instanceof LeftRecursiveRule
-                ? (r.ast.children[0] as GrammarAST).token!
+            const token = rule instanceof LeftRecursiveRule
+                ? (rule.ast.children[0] as GrammarAST).token!
                 : labelPair.label.token;
             this.g.tool.errorManager.grammarError(IssueCode.LabelTypeConflict, this.g.fileName, token!,
                 labelPair.label.getText(), labelPair.type + "!=" + prevLabelPair.type);
@@ -369,8 +464,8 @@ export class SymbolChecks {
             (prevLabelPair.type === LabelType.RuleLabel || prevLabelPair.type === LabelType.RuleListLabel) &&
             (labelPair.type === LabelType.RuleLabel || labelPair.type === LabelType.RuleListLabel)) {
 
-            const token = r instanceof LeftRecursiveRule
-                ? (r.ast.children[0] as GrammarAST).token!
+            const token = rule instanceof LeftRecursiveRule
+                ? (rule.ast.children[0] as GrammarAST).token!
                 : labelPair.label.token;
             const prevLabelOp = prevLabelPair.type === LabelType.RuleListLabel ? "+=" : "=";
             const labelOp = labelPair.type === LabelType.RuleListLabel ? "+=" : "=";
@@ -435,8 +530,8 @@ export class SymbolChecks {
      * TOKEN1: 'asdf';
      * TOKEN2: 'asdf';
      */
-    private checkForOverlap(g: Grammar, rule1: Rule, rule2: Rule, firstTokenStringValues: string[],
-        secondTokenStringValues: string[]): void {
+    private checkForOverlap(
+        { g, rule1, rule2, firstTokenStringValues, secondTokenStringValues }: IOverlapParameters): void {
         for (let i = 0; i < firstTokenStringValues.length; i++) {
             const secondTokenInd = rule1 === rule2 ? i + 1 : 0;
             const str1 = firstTokenStringValues[i];

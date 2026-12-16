@@ -51,7 +51,7 @@ export class ActionAST extends GrammarASTWithOptions {
         return v.visit(this);
     }
 
-    public setScope(scope: GrammarAST): void {
+    public setScope(scope: GrammarAST | null): void {
         this.scope = scope;
     }
 

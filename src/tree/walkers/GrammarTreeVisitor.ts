@@ -39,6 +39,105 @@ export const isRuleModifier = (type: number): boolean => {
 };
 
 /** The tree grammar visitor to walk the AST created from a parsed grammar. */
+/** The parameters of {@link GrammarTreeVisitor.globalNamedAction}. */
+export interface IGlobalNamedActionParameters {
+    /** The scope of the action, e.g. `parser` in `@parser::members`, or null if there is none. */
+    scope: GrammarAST | null;
+
+    /** The name of the action. */
+    id: GrammarAST;
+
+    /** The action itself. */
+    action: ActionAST;
+}
+
+/** The parameters of {@link GrammarTreeVisitor.discoverRule}. */
+export interface IDiscoverRuleParameters {
+    /** The rule node. */
+    rule: RuleAST | undefined;
+
+    /** The name of the rule. */
+    id: GrammarAST | undefined;
+
+    /** The rule modifiers, like `public` or `fragment`. */
+    modifiers: Array<GrammarAST | null>;
+
+    /** The argument action (`rule[int x]`), if any. */
+    arg: ActionAST | undefined;
+
+    /** The return values action (`returns [int y]`), if any. */
+    returns: ActionAST | undefined;
+
+    /** The throws specification, if any. */
+    throws: GrammarAST | undefined;
+
+    /** The rule options, if any. */
+    options: GrammarAST | undefined;
+
+    /** The locals action (`locals [int z]`), if any. */
+    locals: ActionAST | undefined;
+
+    /** The named actions of the rule (`@init`, `@after`, ...). */
+    actions: Array<GrammarAST | null>;
+
+    /** The rule block. */
+    block: GrammarAST | null;
+}
+
+/** The parameters of {@link GrammarTreeVisitor.finishRule}. */
+export interface IFinishRuleParameters {
+    /** The rule node. */
+    rule: RuleAST | null;
+
+    /** The name of the rule. */
+    id: GrammarAST | null;
+
+    /** The rule block. */
+    block: GrammarAST | null;
+}
+
+/** The parameters of {@link GrammarTreeVisitor.discoverLexerRule}. */
+export interface IDiscoverLexerRuleParameters {
+    /** The rule node. */
+    rule: RuleAST | null;
+
+    /** The name of the rule. */
+    id: GrammarAST | null;
+
+    /** The rule modifiers (`fragment`). */
+    modifiers: GrammarAST[];
+
+    /** The rule options, if any. */
+    options: GrammarAST | null;
+
+    /** The rule block. */
+    block: GrammarAST;
+}
+
+/** The parameters of {@link GrammarTreeVisitor.elementOption}. */
+export interface IElementOptionParameters {
+    /** The element the option is set for. */
+    element: GrammarASTWithOptions;
+
+    /** The name of the option. */
+    id: GrammarAST;
+
+    /** The value of the option, or null if the option has no value (`<fail>`). */
+    valueAST: GrammarAST | null;
+}
+
+/** The parameters of {@link GrammarTreeVisitor.label}. */
+export interface ILabelParameters {
+    /** The label operator (`=` or `+=`). */
+    op: GrammarAST | null;
+
+    /** The name of the label. */
+    id: GrammarAST | null;
+
+    /** The labeled element. */
+    element: GrammarAST;
+}
+
 export class GrammarTreeVisitor extends TreeParser {
     protected currentRuleName?: string;
     protected currentOuterAltNumber = 1; // 1..n
@@ -100,20 +199,15 @@ export class GrammarTreeVisitor extends TreeParser {
     protected blockOption(id: GrammarAST | null, valueAST: GrammarAST | null): void { /**/ }
     protected defineToken(id: GrammarAST): void { /**/ }
     protected defineChannel(id: GrammarAST): void { /**/ }
-    protected globalNamedAction(scope: GrammarAST | null, id: GrammarAST, action: ActionAST): void { /**/ }
+    protected globalNamedAction(parameters: IGlobalNamedActionParameters): void { /**/ }
     protected importGrammar(label: GrammarAST | null, id: GrammarAST): void { /**/ }
 
     protected modeDef(m: GrammarAST | null, id: GrammarAST | null): void { /**/ }
 
     protected discoverRules(rules: GrammarAST): void { /**/ }
-    protected discoverRule(rule: RuleAST | undefined, id: GrammarAST | undefined, modifiers: Array<GrammarAST | null>,
-        arg: ActionAST | undefined, returns: ActionAST | undefined, throws: GrammarAST | undefined,
-        options: GrammarAST | undefined, locals: ActionAST | undefined,
-        actions: Array<GrammarAST | null>,
-        block: GrammarAST | null): void { /**/ }
-    protected finishRule(rule: RuleAST | null, id: GrammarAST | null, block: GrammarAST | null): void { /**/ }
-    protected discoverLexerRule(rule: RuleAST | null, id: GrammarAST | null, modifiers: GrammarAST[],
-        options: GrammarAST | null, block: GrammarAST): void { /**/ }
+    protected discoverRule(parameters: IDiscoverRuleParameters): void { /**/ }
+    protected finishRule(parameters: IFinishRuleParameters): void { /**/ }
+    protected discoverLexerRule(parameters: IDiscoverLexerRuleParameters): void { /**/ }
     protected ruleCatch(arg: GrammarAST, action: ActionAST): void { /**/ }
     protected finallyAction(action: ActionAST): void { /**/ }
     protected discoverOuterAlt(alt: AltAST): void { /**/ }
@@ -121,12 +215,12 @@ export class GrammarTreeVisitor extends TreeParser {
     protected ruleRef(ref: GrammarAST, arg: ActionAST): void { /**/ }
     protected tokenRef(ref: TerminalAST): void { /**/ }
 
-    protected elementOption(t: GrammarASTWithOptions, id: GrammarAST, valueAST: GrammarAST | null): void { /**/ }
+    protected elementOption(parameters: IElementOptionParameters): void { /**/ }
 
     protected stringRef(ref: TerminalAST): void { /**/ }
     protected actionInAlt(action: ActionAST): void { /**/ }
     protected sempredInAlt(pred: PredAST): void { /**/ }
-    protected label(op: GrammarAST | null, id: GrammarAST | null, element: GrammarAST): void { /**/ }
+    protected label(parameters: ILabelParameters): void { /**/ }
 
     protected lexerCommand(outerAltNumber: number, id: GrammarAST): void { /**/ }
 
@@ -536,7 +630,7 @@ export class GrammarTreeVisitor extends TreeParser {
             const action = this.match<ActionAST>(this.input, ANTLRv4Parser.ACTION)!;
             this.match(this.input, Constants.Up);
 
-            this.globalNamedAction(sc ?? null, name, action);
+            this.globalNamedAction({ scope: sc ?? null, id: name, action });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -646,8 +740,13 @@ export class GrammarTreeVisitor extends TreeParser {
                 }
             }
 
-            this.discoverLexerRule(rule as RuleAST, tokenRef, mods, opts ?? null,
-                this.input.lookaheadType(1) as GrammarAST);
+            this.discoverLexerRule({
+                rule: rule as RuleAST,
+                id: tokenRef,
+                modifiers: mods,
+                options: opts ?? null,
+                block: this.input.lookaheadType(1) as GrammarAST,
+            });
             this.lexerRuleBlock();
 
             this.currentRuleName = undefined;
@@ -733,14 +832,23 @@ export class GrammarTreeVisitor extends TreeParser {
                 }
             }
 
-            this.discoverRule(rule as RuleAST, ruleRef, mods, argAction as ActionAST,
-                ret?.children[0] as ActionAST, thr, opts ?? undefined,
-                loc?.children[0] as ActionAST | null ?? undefined, actions, this.input.lookaheadType(1) as GrammarAST);
+            this.discoverRule({
+                rule: rule as RuleAST,
+                id: ruleRef,
+                modifiers: mods,
+                arg: argAction as ActionAST,
+                returns: ret?.children[0] as ActionAST,
+                throws: thr,
+                options: opts ?? undefined,
+                locals: loc?.children[0] as ActionAST | null ?? undefined,
+                actions,
+                block: this.input.lookaheadType(1) as GrammarAST,
+            });
             const ruleBlock17 = this.ruleBlock();
 
             this.exceptionGroup();
 
-            this.finishRule(rule as RuleAST | null, ruleRef ?? null, ruleBlock17);
+            this.finishRule({ rule: rule as RuleAST | null, id: ruleRef ?? null, block: ruleBlock17 });
             this.currentRuleName = undefined;
             this.match(this.input, Constants.Up);
         } catch (re) {
@@ -1681,7 +1789,7 @@ export class GrammarTreeVisitor extends TreeParser {
 
             const element = this.element();
             this.match(this.input, Constants.Up);
-            this.label(start, id, element);
+            this.label({ op: start, id, element });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -2343,7 +2451,7 @@ export class GrammarTreeVisitor extends TreeParser {
             const lookahead = this.input.lookahead(1);
             if (lookahead === ANTLRv4Parser.ID) {
                 const id = this.match(this.input, ANTLRv4Parser.ID)!;
-                this.elementOption(t, id, null);
+                this.elementOption({ element: t, id, valueAST: null });
             } else if (lookahead === ANTLRv4Parser.ASSIGN) {
                 if (this.input.lookahead(2) === Constants.Down) {
                     if (this.input.lookahead(3) === ANTLRv4Parser.ID) {
@@ -2355,7 +2463,7 @@ export class GrammarTreeVisitor extends TreeParser {
                                 const v = this.match(this.input, ANTLRv4Parser.ID)!;
                                 this.match(this.input, Constants.Up);
 
-                                this.elementOption(t, id, v);
+                                this.elementOption({ element: t, id, valueAST: v });
 
                                 break;
                             }
@@ -2367,7 +2475,7 @@ export class GrammarTreeVisitor extends TreeParser {
                                 const v = this.match(this.input, ANTLRv4Parser.STRING_LITERAL)!;
                                 this.match(this.input, Constants.Up);
 
-                                this.elementOption(t, id, v);
+                                this.elementOption({ element: t, id, valueAST: v });
 
                                 break;
                             }
@@ -2379,7 +2487,7 @@ export class GrammarTreeVisitor extends TreeParser {
                                 const v = this.match(this.input, ANTLRv4Parser.ACTION)!;
                                 this.match(this.input, Constants.Up);
 
-                                this.elementOption(t, id, v);
+                                this.elementOption({ element: t, id, valueAST: v });
 
                                 break;
                             }
@@ -2391,7 +2499,7 @@ export class GrammarTreeVisitor extends TreeParser {
                                 const v = this.match(this.input, ANTLRv4Parser.INT)!;
                                 this.match(this.input, Constants.Up);
 
-                                this.elementOption(t, id, v);
+                                this.elementOption({ element: t, id, valueAST: v });
 
                                 break;
                             }

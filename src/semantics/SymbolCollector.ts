@@ -5,15 +5,16 @@
 
 /* eslint-disable jsdoc/require-param */
 
-import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
+import {
+    GrammarTreeVisitor, type IDiscoverLexerRuleParameters, type IDiscoverRuleParameters, type IElementOptionParameters,
+    type IGlobalNamedActionParameters, type ILabelParameters
+} from "../tree/walkers/GrammarTreeVisitor.js";
 
 import { ActionAST } from "../tool/ast/ActionAST.js";
 import { AltAST } from "../tool/ast/AltAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
-import { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
 import type { GrammarRootAST } from "../tool/ast/GrammarRootAST.js";
 import { PredAST } from "../tool/ast/PredAST.js";
-import { RuleAST } from "../tool/ast/RuleAST.js";
 import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import { Grammar } from "../tool/Grammar.js";
 import { LabelElementPair } from "../tool/LabelElementPair.js";
@@ -53,7 +54,7 @@ export class SymbolCollector extends GrammarTreeVisitor {
         this.visitGrammar(ast as GrammarRootAST);
     }
 
-    public override globalNamedAction(scope: GrammarAST, id: GrammarAST, action: ActionAST): void {
+    public override globalNamedAction({ scope, id, action }: IGlobalNamedActionParameters): void {
         action.setScope(scope);
         this.namedActions.push(id.parent as GrammarAST);
         action.resolver = this.g;
@@ -69,15 +70,12 @@ export class SymbolCollector extends GrammarTreeVisitor {
         this.channelDefs.push(id);
     }
 
-    public override discoverRule(rule: RuleAST, id: GrammarAST, modifiers: GrammarAST[], arg: ActionAST,
-        returns: ActionAST, throws: GrammarAST, options: GrammarAST, locals: ActionAST, actions: GrammarAST[],
-        block: GrammarAST): void {
-        this.currentRule = this.g.getRule(id.getText());
+    public override discoverRule({ id }: IDiscoverRuleParameters): void {
+        this.currentRule = this.g.getRule(id!.getText());
     }
 
-    public override discoverLexerRule(rule: RuleAST, id: GrammarAST, modifiers: GrammarAST[], options: GrammarAST,
-        block: GrammarAST): void {
-        this.currentRule = this.g.getRule(id.getText());
+    public override discoverLexerRule({ id }: IDiscoverLexerRuleParameters): void {
+        this.currentRule = this.g.getRule(id!.getText());
     }
 
     public override discoverOuterAlt(alt: AltAST): void {
@@ -105,14 +103,14 @@ export class SymbolCollector extends GrammarTreeVisitor {
         action.resolver = this.currentRule!;
     }
 
-    public override label(op: GrammarAST, id: GrammarAST, element: GrammarAST): void {
-        const lp = new LabelElementPair(this.g, id, element, op.getType());
+    public override label({ op, id, element }: ILabelParameters): void {
+        const lp = new LabelElementPair(this.g, id!, element, op!.getType());
 
-        const list = this.currentRule!.alt[this.currentOuterAltNumber].labelDefs.get(id.getText());
+        const list = this.currentRule!.alt[this.currentOuterAltNumber].labelDefs.get(id!.getText());
         if (list) {
             list.push(lp);
         } else {
-            this.currentRule!.alt[this.currentOuterAltNumber].labelDefs.set(id.getText(), [lp]);
+            this.currentRule!.alt[this.currentOuterAltNumber].labelDefs.set(id!.getText(), [lp]);
         }
     }
 
@@ -166,8 +164,8 @@ export class SymbolCollector extends GrammarTreeVisitor {
         this.setActionResolver(valueAST);
     }
 
-    public override elementOption(t: GrammarASTWithOptions, id: GrammarAST, valueAST: GrammarAST): void {
-        this.setActionResolver(valueAST);
+    public override elementOption({ valueAST }: IElementOptionParameters): void {
+        this.setActionResolver(valueAST!);
     }
 
     /** In case of option id={...}, set resolve in case they use $foo */

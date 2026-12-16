@@ -7,19 +7,19 @@ import { describe, expect, it } from "vitest";
 
 import { ANTLRv4Parser } from "../../src/generated/ANTLRv4Parser.js";
 import { GrammarAST } from "../../src/tool/ast/GrammarAST.js";
-import type { RuleAST } from "../../src/tool/ast/RuleAST.js";
 import { ErrorManager } from "../../src/tool/ErrorManager.js";
 import { Grammar } from "../../src/tool/index.js";
 import { CommonTreeNodeStream } from "../../src/tree/CommonTreeNodeStream.js";
-import { GrammarTreeVisitor, isRuleModifier } from "../../src/tree/walkers/GrammarTreeVisitor.js";
+import {
+    GrammarTreeVisitor, type IDiscoverRuleParameters, isRuleModifier,
+} from "../../src/tree/walkers/GrammarTreeVisitor.js";
 import { LeftRecursiveRuleWalker } from "../../src/tree/walkers/LeftRecursiveRuleWalker.js";
 
 /** Collects the modifiers of all parser rules. */
 class ModifierCollector extends GrammarTreeVisitor {
     public readonly modifiers = new Map<string, number[]>();
 
-    protected override discoverRule(rule: RuleAST | undefined, id: GrammarAST | undefined,
-        modifiers: Array<GrammarAST | null>): void {
+    protected override discoverRule({ id, modifiers }: IDiscoverRuleParameters): void {
         this.modifiers.set(id!.getText(), modifiers.map((m) => {
             return m!.getType();
         }));
