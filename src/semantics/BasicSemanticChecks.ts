@@ -27,21 +27,6 @@ import { RuleRefAST } from "../tool/ast/RuleRefAST.js";
 import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import { RuleCollector } from "./RuleCollector.js";
 
-/**
- * No side-effects except for setting options into the appropriate node.
- *
- * Invokes check rules for these:
- *
- * FILE_AND_GRAMMAR_NAME_DIFFER
- * LEXER_RULES_NOT_ALLOWED
- * PARSER_RULES_NOT_ALLOWED
- * ILLEGAL_OPTION
- * NO_RULES
- * INVALID_IMPORT
- * IMPORT_NAME_CLASH
- * REPEATED_PREQUEL
- * TOKEN_NAMES_MUST_START_UPPER
- */
 /** The parameters of {@link BasicSemanticChecks.checkNumPrequels}. */
 export interface INumPrequelsParameters {
     /** All `options` sections of the grammar. */
@@ -78,6 +63,21 @@ interface ICaseInsensitiveOptionParameters {
     parentType: number;
 }
 
+/**
+ * No side-effects except for setting options into the appropriate node.
+ *
+ * Invokes check rules for these:
+ *
+ * FILE_AND_GRAMMAR_NAME_DIFFER
+ * LEXER_RULES_NOT_ALLOWED
+ * PARSER_RULES_NOT_ALLOWED
+ * ILLEGAL_OPTION
+ * NO_RULES
+ * INVALID_IMPORT
+ * IMPORT_NAME_CLASH
+ * REPEATED_PREQUEL
+ * TOKEN_NAMES_MUST_START_UPPER
+ */
 export class BasicSemanticChecks extends GrammarTreeVisitor {
     /**
      * Set of valid imports. Maps delegate to set of delegator grammar types. `validDelegations.get(LEXER)` gives

@@ -38,7 +38,6 @@ export const isRuleModifier = (type: number): boolean => {
     return type === ANTLRv4Lexer.PUBLIC || type === ANTLRv4Lexer.PRIVATE || type === ANTLRv4Lexer.PROTECTED;
 };
 
-/** The tree grammar visitor to walk the AST created from a parsed grammar. */
 /** The parameters of {@link GrammarTreeVisitor.globalNamedAction}. */
 export interface IGlobalNamedActionParameters {
     /** The scope of the action, e.g. `parser` in `@parser::members`, or null if there is none. */
@@ -138,6 +137,7 @@ export interface ILabelParameters {
     element: GrammarAST;
 }
 
+/** The tree grammar visitor to walk the AST created from a parsed grammar. */
 export class GrammarTreeVisitor extends TreeParser {
     protected currentRuleName?: string;
     protected currentOuterAltNumber = 1; // 1..n
