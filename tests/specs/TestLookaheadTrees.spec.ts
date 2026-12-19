@@ -49,8 +49,15 @@ describe("TestLookaheadTrees", () => {
         const decisionInfo = parser.getParseInfo()!.getDecisionInfo()[decision];
         const lookaheadEventInfo = decisionInfo.sllMaxLookEvent;
 
-        const lookaheadParseTrees = GrammarParserInterpreter.getLookaheadParseTrees(g, parser, tokens, startRuleIndex,
-            lookaheadEventInfo.decision, lookaheadEventInfo.startIndex, lookaheadEventInfo.stopIndex);
+        const lookaheadParseTrees = GrammarParserInterpreter.getLookaheadParseTrees({
+            g,
+            originalParser: parser,
+            tokens,
+            startRuleIndex,
+            decision: lookaheadEventInfo.decision,
+            startIndex: lookaheadEventInfo.startIndex,
+            stopIndex: lookaheadEventInfo.stopIndex,
+        });
 
         expect(lookaheadParseTrees.length).toBe(expectedTrees.length);
         for (let i = 0; i < lookaheadParseTrees.length; i++) {

@@ -41,6 +41,48 @@ import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import { GrammarType } from "./GrammarType.js";
 import type { Constructor } from "./helpers.js";
 
+/** The parameters for converting an action block to an action AST node. */
+interface IActionBlockParameters<T extends ParserRuleContext> {
+    /** The token type of the new AST node. */
+    astType: number;
+
+    /** The action block to convert. */
+    actionBlock: T;
+
+    /** The AST node to add the new node to. */
+    ast: GrammarAST;
+}
+
+/** The parameters for creating a token. */
+interface ITokenParameters {
+    /** The type of the token. */
+    type: number;
+
+    /** The parse tree node the token is created from. */
+    context: ParserRuleContext | TerminalNode;
+
+    /** The text of the token. Defaults to the text of the source token. */
+    text?: string;
+
+    /** The column of the token. Defaults to the column of the source token. */
+    column?: number;
+}
+
+/** The parameters for creating an AST node which has no direct token in the input. */
+interface IVirtualASTNodeParameters<T extends GrammarAST> {
+    /** The class of the AST node to create. */
+    astClass: Constructor<T>;
+
+    /** The token type of the AST node. */
+    astType: number;
+
+    /** The parse tree node the AST node is created for. */
+    ref: ParserRuleContext | TerminalNode;
+
+    /** The text of the AST node. Defaults to the text of the source token. */
+    text?: string;
+}
+
 /**
  * Converts a grammar spec parse tree into a grammar AST.
  */
@@ -69,7 +111,7 @@ export class ParseTreeToASTConverter {
         }
 
         // The grammar type is our root AST node.
-        const token = this.createToken(ANTLRv4Parser.GRAMMAR, grammarSpec);
+        const token = this.createToken({ type: ANTLRv4Parser.GRAMMAR, context: grammarSpec });
         const root = new GrammarRootAST(ANTLRv4Parser.GRAMMAR, token, name, tokens);
         root.grammarType = type;
         const grammarName = grammarSpec.grammarDecl().identifier();
@@ -93,18 +135,27 @@ export class ParseTreeToASTConverter {
     public static convertRuleSpecToAST(rule: RuleSpecContext, ast: GrammarAST): GrammarAST | undefined {
         if (rule.parserRuleSpec()) {
             const parserRule = rule.parserRuleSpec()!;
-            const ruleAST = this.createVirtualASTNode(RuleAST, ANTLRv4Lexer.RULE, rule, "RULE");
+            const ruleAST = this.createVirtualASTNode({
+                astClass: RuleAST, astType: ANTLRv4Lexer.RULE, ref: rule, text: "RULE",
+            });
             ast.addChild(ruleAST);
 
-            ruleAST.addChild(new TerminalAST(this.createToken(ANTLRv4Parser.RULE_REF, parserRule.RULE_REF())));
+            ruleAST.addChild(new TerminalAST(this.createToken({
+                type: ANTLRv4Parser.RULE_REF, context: parserRule.RULE_REF(),
+            })));
             if (parserRule.argActionBlock()) {
-                this.convertArgActionBlockToAST(ANTLRv4Lexer.ARG_ACTION, parserRule.argActionBlock()!, ruleAST);
+                this.convertArgActionBlockToAST({
+                    astType: ANTLRv4Lexer.ARG_ACTION, actionBlock: parserRule.argActionBlock()!, ast: ruleAST,
+                });
             }
 
             if (parserRule.ruleReturns()) {
                 const returnsAST = this.createASTNode(ANTLRv4Parser.RETURNS, parserRule.ruleReturns()!.RETURNS());
-                this.convertArgActionBlockToAST(ANTLRv4Lexer.ARG_ACTION, parserRule.ruleReturns()!.argActionBlock(),
-                    returnsAST);
+                this.convertArgActionBlockToAST({
+                    astType: ANTLRv4Lexer.ARG_ACTION,
+                    actionBlock: parserRule.ruleReturns()!.argActionBlock(),
+                    ast: returnsAST,
+                });
 
                 ruleAST.addChild(returnsAST);
             }
@@ -120,8 +171,11 @@ export class ParseTreeToASTConverter {
 
             if (parserRule.localsSpec()) {
                 const localsAST = this.createASTNode(ANTLRv4Parser.LOCALS, parserRule.localsSpec()!.LOCALS());
-                this.convertArgActionBlockToAST(ANTLRv4Lexer.ARG_ACTION, parserRule.localsSpec()!.argActionBlock(),
-                    localsAST);
+                this.convertArgActionBlockToAST({
+                    astType: ANTLRv4Lexer.ARG_ACTION,
+                    actionBlock: parserRule.localsSpec()!.argActionBlock(),
+                    ast: localsAST,
+                });
 
                 ruleAST.addChild(localsAST);
             }
@@ -140,16 +194,24 @@ export class ParseTreeToASTConverter {
                 const exception = this.createASTNode(exceptionHandler.CATCH().symbol.type, exceptionHandler.CATCH());
                 ruleAST.addChild(exception);
 
-                this.convertArgActionBlockToAST(ANTLRv4Lexer.ARG_ACTION, exceptionHandler.argActionBlock(), exception);
-                this.convertActionBlockToAST(ANTLRv4Lexer.ARG_ACTION, exceptionHandler.actionBlock(), exception);
+                this.convertArgActionBlockToAST({
+                    astType: ANTLRv4Lexer.ARG_ACTION, actionBlock: exceptionHandler.argActionBlock(), ast: exception,
+                });
+                this.convertActionBlockToAST({
+                    astType: ANTLRv4Lexer.ARG_ACTION, actionBlock: exceptionHandler.actionBlock(), ast: exception,
+                });
             });
 
             if (parserRule.exceptionGroup().finallyClause()) {
-                const finallyAST = new BlockAST(this.createToken(ANTLRv4Lexer.FINALLY,
-                    parserRule.exceptionGroup().finallyClause()!));
+                const finallyAST = new BlockAST(this.createToken({
+                    type: ANTLRv4Lexer.FINALLY, context: parserRule.exceptionGroup().finallyClause()!,
+                }));
                 ruleAST.addChild(finallyAST);
-                this.convertActionBlockToAST(ANTLRv4Lexer.ACTION,
-                    parserRule.exceptionGroup().finallyClause()!.actionBlock(), finallyAST);
+                this.convertActionBlockToAST({
+                    astType: ANTLRv4Lexer.ACTION,
+                    actionBlock: parserRule.exceptionGroup().finallyClause()!.actionBlock(),
+                    ast: finallyAST,
+                });
             }
 
             const options = ruleAST.getFirstChildWithType(ANTLRv4Parser.OPTIONS) as GrammarAST | null;
@@ -167,7 +229,9 @@ export class ParseTreeToASTConverter {
 
     public static convertDelegateGrammarsToAST(delegateGrammars: DelegateGrammarsContext,
         ast: GrammarAST): GrammarAST {
-        const delegate = this.createVirtualASTNode(GrammarAST, ANTLRv4Parser.IMPORT, delegateGrammars, "import");
+        const delegate = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Parser.IMPORT, ref: delegateGrammars, text: "import",
+        });
         ast.addChild(delegate);
         delegateGrammars.delegateGrammar().forEach((dg) => {
             if (dg.ASSIGN()) {
@@ -222,13 +286,15 @@ export class ParseTreeToASTConverter {
             if (element.ebnfSuffix()) {
                 const ebnfAST = this.convertEbnfSuffixToAST(element.ebnfSuffix()!, ast);
                 if (ebnfAST) {
-                    const blockAST = this.createVirtualASTNode(BlockAST, ANTLRv4Lexer.BLOCK, element.labeledElement()!,
-                        "BLOCK");
+                    const blockAST = this.createVirtualASTNode({
+                        astClass: BlockAST, astType: ANTLRv4Lexer.BLOCK, ref: element.labeledElement()!, text: "BLOCK",
+                    });
                     ebnfAST.startIndex = blockAST.startIndex;
                     ebnfAST.addChild(blockAST);
 
-                    const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.ALT, element.labeledElement()!,
-                        "ALT");
+                    const altAST = this.createVirtualASTNode({
+                        astClass: AltAST, astType: ANTLRv4Lexer.ALT, ref: element.labeledElement()!, text: "ALT",
+                    });
                     blockAST.addChild(altAST);
                     this.convertLabeledElementToAST(element.labeledElement()!, altAST);
 
@@ -241,11 +307,15 @@ export class ParseTreeToASTConverter {
             if (element.ebnfSuffix()) {
                 const ebnfAST = this.convertEbnfSuffixToAST(element.ebnfSuffix()!, ast);
                 if (ebnfAST) {
-                    const blockAST = this.createVirtualASTNode(BlockAST, ANTLRv4Lexer.BLOCK, element.atom()!, "BLOCK");
+                    const blockAST = this.createVirtualASTNode({
+                        astClass: BlockAST, astType: ANTLRv4Lexer.BLOCK, ref: element.atom()!, text: "BLOCK",
+                    });
                     ebnfAST.startIndex = blockAST.startIndex;
                     ebnfAST.addChild(blockAST);
 
-                    const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.ALT, element.atom()!, "ALT");
+                    const altAST = this.createVirtualASTNode({
+                        astClass: AltAST, astType: ANTLRv4Lexer.ALT, ref: element.atom()!, text: "ALT",
+                    });
                     blockAST.addChild(altAST);
                     this.convertAtomToAST(element.atom()!, altAST);
 
@@ -267,11 +337,15 @@ export class ParseTreeToASTConverter {
     }
 
     public static convertRulerefToAST(ruleref: RulerefContext, ast: GrammarAST): RuleRefAST {
-        const ruleRefAST = this.createVirtualASTNode(RuleRefAST, ANTLRv4Parser.RULE_REF, ruleref.RULE_REF());
+        const ruleRefAST = this.createVirtualASTNode({
+            astClass: RuleRefAST, astType: ANTLRv4Parser.RULE_REF, ref: ruleref.RULE_REF(),
+        });
         ast.addChild(ruleRefAST);
 
         if (ruleref.argActionBlock()) {
-            this.convertArgActionBlockToAST(ANTLRv4Lexer.ARG_ACTION, ruleref.argActionBlock()!, ruleRefAST);
+            this.convertArgActionBlockToAST({
+                astType: ANTLRv4Lexer.ARG_ACTION, actionBlock: ruleref.argActionBlock()!, ast: ruleRefAST,
+            });
         }
 
         if (ruleref.elementOptions()) {
@@ -292,13 +366,15 @@ export class ParseTreeToASTConverter {
             if (lexerElement.ebnfSuffix()) {
                 const ebnfSuffixAST = this.convertEbnfSuffixToAST(lexerElement.ebnfSuffix()!, ast);
                 if (ebnfSuffixAST) {
-                    const blockAST = this.createVirtualASTNode(BlockAST, ANTLRv4Parser.BLOCK, lexerElement.lexerAtom()!,
-                        "BLOCK");
+                    const blockAST = this.createVirtualASTNode({
+                        astClass: BlockAST, astType: ANTLRv4Parser.BLOCK, ref: lexerElement.lexerAtom()!, text: "BLOCK",
+                    });
                     ebnfSuffixAST.startIndex = blockAST.startIndex;
                     ebnfSuffixAST.addChild(blockAST);
 
-                    const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.ALT, lexerElement.lexerAtom()!,
-                        "ALT");
+                    const altAST = this.createVirtualASTNode({
+                        astClass: AltAST, astType: ANTLRv4Lexer.ALT, ref: lexerElement.lexerAtom()!, text: "ALT",
+                    });
                     blockAST.addChild(altAST);
                     this.convertLexerAtomToAST(lexerElement.lexerAtom()!, altAST);
                 }
@@ -352,7 +428,9 @@ export class ParseTreeToASTConverter {
 
     private static convertRuleBlockToAST(ruleBlock: RuleBlockContext, ast: GrammarAST): BlockAST {
         const colon = (ruleBlock.parent as ParserRuleSpecContext).COLON();
-        const blockAST = this.createVirtualASTNode(BlockAST, ANTLRv4Lexer.BLOCK, colon, "BLOCK");
+        const blockAST = this.createVirtualASTNode({
+            astClass: BlockAST, astType: ANTLRv4Lexer.BLOCK, ref: colon, text: "BLOCK",
+        });
         ast.addChild(blockAST);
 
         ruleBlock.ruleAltList().labeledAlt().forEach((labeledAlt) => {
@@ -385,7 +463,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertRulesToAST(rules: RulesContext, ast: GrammarAST): void {
-        const rulesRoot = this.createVirtualASTNode(GrammarAST, ANTLRv4Lexer.RULES, rules, "RULES");
+        const rulesRoot = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Lexer.RULES, ref: rules, text: "RULES",
+        });
         ast.addChild(rulesRoot);
         rules.ruleSpec().forEach((rule) => {
             this.convertRuleSpecToAST(rule, rulesRoot);
@@ -393,7 +473,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertModeSpecToAST(modeSpec: ModeSpecContext, ast: GrammarAST): void {
-        const mode = this.createVirtualASTNode(GrammarAST, ANTLRv4Parser.MODE, modeSpec.MODE(), "MODE");
+        const mode = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Parser.MODE, ref: modeSpec.MODE(), text: "MODE",
+        });
         ast.addChild(mode);
 
         mode.addChild(this.createASTNode(ANTLRv4Parser.ID, modeSpec.identifier()));
@@ -403,10 +485,14 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertOptionsSpecToAST(optionsSpec: OptionsSpecContext, ast: GrammarAST): void {
-        const options = this.createVirtualASTNode(GrammarAST, ANTLRv4Parser.OPTIONS, optionsSpec.OPTIONS(), "OPTIONS");
+        const options = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Parser.OPTIONS, ref: optionsSpec.OPTIONS(), text: "OPTIONS",
+        });
         ast.addChild(options);
         optionsSpec.option().forEach((option) => {
-            const assign = this.createVirtualASTNode(GrammarAST, ANTLRv4Parser.ASSIGN, option, "=");
+            const assign = this.createVirtualASTNode({
+                astClass: GrammarAST, astType: ANTLRv4Parser.ASSIGN, ref: option, text: "=",
+            });
             options.addChild(assign);
             const id = this.createASTNode(ANTLRv4Parser.ID, option.identifier());
             assign.addChild(id);
@@ -418,7 +504,9 @@ export class ParseTreeToASTConverter {
 
     private static convertTokensSpec(tokensSpec: TokensSpecContext, ast: GrammarAST): void {
         if (tokensSpec.idList()) {
-            const tokens = this.createVirtualASTNode(GrammarAST, ANTLRv4Parser.TOKENS, tokensSpec);
+            const tokens = this.createVirtualASTNode({
+                astClass: GrammarAST, astType: ANTLRv4Parser.TOKENS, ref: tokensSpec,
+            });
             ast.addChild(tokens);
 
             tokensSpec.idList()!.identifier().forEach((id) => {
@@ -439,14 +527,18 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertActionRuleToAST(actionRule: Action_Context, ast: GrammarAST): void {
-        const action = this.createVirtualASTNode(GrammarAST, ANTLRv4Parser.AT, actionRule, "@");
+        const action = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Parser.AT, ref: actionRule, text: "@",
+        });
         ast.addChild(action);
 
         if (actionRule.actionScopeName()) {
             action.addChild(this.createASTNode(ANTLRv4Parser.ID, actionRule.actionScopeName()!));
         }
         action.addChild(this.createASTNode(ANTLRv4Parser.ID, actionRule.identifier()));
-        this.convertActionBlockToAST(ANTLRv4Lexer.ACTION, actionRule.actionBlock(), action);
+        this.convertActionBlockToAST({
+            astType: ANTLRv4Lexer.ACTION, actionBlock: actionRule.actionBlock(), ast: action,
+        });
     }
 
     private static convertBlockToAST(block: BlockContext, ast: GrammarAST): BlockAST {
@@ -476,20 +568,23 @@ export class ParseTreeToASTConverter {
         const first = ebnfSuffix.getChild(0) as TerminalNode;
         switch (first.symbol.type) {
             case ANTLRv4Parser.QUESTION: {
-                blockAST = new OptionalBlockAST(ANTLRv4Lexer.OPTIONAL, this.createToken(ANTLRv4Lexer.OPTIONAL,
-                    ebnfSuffix), ebnfSuffix.QUESTION().length === 1);
+                blockAST = new OptionalBlockAST(ANTLRv4Lexer.OPTIONAL, this.createToken({
+                    type: ANTLRv4Lexer.OPTIONAL, context: ebnfSuffix,
+                }), ebnfSuffix.QUESTION().length === 1);
                 break;
             }
 
             case ANTLRv4Parser.STAR: {
-                blockAST = new StarBlockAST(ANTLRv4Lexer.CLOSURE, this.createToken(ANTLRv4Lexer.CLOSURE, ebnfSuffix),
-                    ebnfSuffix.QUESTION().length === 0);
+                blockAST = new StarBlockAST(ANTLRv4Lexer.CLOSURE, this.createToken({
+                    type: ANTLRv4Lexer.CLOSURE, context: ebnfSuffix,
+                }), ebnfSuffix.QUESTION().length === 0);
                 break;
             }
 
             case ANTLRv4Parser.PLUS: {
-                blockAST = new PlusBlockAST(ANTLRv4Lexer.POSITIVE_CLOSURE,
-                    this.createToken(ANTLRv4Lexer.POSITIVE_CLOSURE, ebnfSuffix), ebnfSuffix.QUESTION().length === 0);
+                blockAST = new PlusBlockAST(ANTLRv4Lexer.POSITIVE_CLOSURE, this.createToken({
+                    type: ANTLRv4Lexer.POSITIVE_CLOSURE, context: ebnfSuffix,
+                }), ebnfSuffix.QUESTION().length === 0);
                 break;
             }
 
@@ -512,8 +607,9 @@ export class ParseTreeToASTConverter {
         const predicateOptions = actionElement instanceof ElementContext ? actionElement.predicateOptions() : null;
 
         if (isPredicate) {
-            const predicate = this.createVirtualASTNode(PredAST, ANTLRv4Parser.SEMPRED, actionBlock,
-                actionBlock.getText() + "?");
+            const predicate = this.createVirtualASTNode({
+                astClass: PredAST, astType: ANTLRv4Parser.SEMPRED, ref: actionBlock, text: actionBlock.getText() + "?",
+            });
             ast.addChild(predicate);
 
             if (predicateOptions) {
@@ -528,7 +624,7 @@ export class ParseTreeToASTConverter {
             return predicate;
         }
 
-        const actionAST = this.convertActionBlockToAST(ANTLRv4Lexer.ACTION, actionBlock, ast);
+        const actionAST = this.convertActionBlockToAST({ astType: ANTLRv4Lexer.ACTION, actionBlock, ast });
 
         if (predicateOptions) {
             this.convertPredicateOptionsToAST(predicateOptions, actionAST);
@@ -542,11 +638,11 @@ export class ParseTreeToASTConverter {
         return actionAST;
     }
 
-    private static convertActionBlockToAST(astType: number, actionBlock: ActionBlockContext,
-        ast: GrammarAST): ActionAST {
+    private static convertActionBlockToAST(parameters: IActionBlockParameters<ActionBlockContext>): ActionAST {
+        const { astType, actionBlock, ast } = parameters;
         const text = actionBlock.getText();
 
-        const token = this.createToken(astType, actionBlock, text);
+        const token = this.createToken({ type: astType, context: actionBlock, text });
 
         token.type = ANTLRv4Parser.ACTION;
         const actionAST = new ActionAST(token);
@@ -555,10 +651,12 @@ export class ParseTreeToASTConverter {
         return actionAST;
     }
 
-    private static convertArgActionBlockToAST(astType: number, actionBlock: ParserRuleContext,
-        ast: GrammarAST): ActionAST {
+    private static convertArgActionBlockToAST(parameters: IActionBlockParameters<ParserRuleContext>): ActionAST {
+        const { astType, actionBlock, ast } = parameters;
         const text = actionBlock.getText(); // Remove outer [].
-        const token = this.createToken(astType, actionBlock, text.substring(1, text.length - 1));
+        const token = this.createToken({
+            type: astType, context: actionBlock, text: text.substring(1, text.length - 1),
+        });
         const actionAST = new ActionAST(token);
         ast.addChild(actionAST);
 
@@ -570,8 +668,9 @@ export class ParseTreeToASTConverter {
         // they were introduced to support more than what element options do (namely actions and numbers on the RHS).
         // The general syntax of both is the same (`<lhs = rhs>`). To allow easy use in the tree walkers we convert
         // them to element options here.
-        const predicateOptions = this.createVirtualASTNode(GrammarAST, ANTLRv4Lexer.ELEMENT_OPTIONS, options,
-            "ELEMENT_OPTIONS");
+        const predicateOptions = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Lexer.ELEMENT_OPTIONS, ref: options, text: "ELEMENT_OPTIONS",
+        });
         ast.addChild(predicateOptions);
 
         options.predicateOption().forEach((option) => {
@@ -584,7 +683,9 @@ export class ParseTreeToASTConverter {
                 assign.addChild(id);
 
                 if (option.actionBlock()) {
-                    this.convertActionBlockToAST(ANTLRv4Lexer.ACTION, option.actionBlock()!, assign);
+                    this.convertActionBlockToAST({
+                        astType: ANTLRv4Lexer.ACTION, actionBlock: option.actionBlock()!, ast: assign,
+                    });
                 } else if (option.INT()) {
                     const int = this.createASTNode(ANTLRv4Parser.INT, option.INT()!);
                     assign.addChild(int);
@@ -600,7 +701,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertLexerRuleSpecToAST(lexerRule: LexerRuleSpecContext, ast: GrammarAST): RuleAST {
-        const ruleAST = this.createVirtualASTNode(RuleAST, ANTLRv4Lexer.RULE, lexerRule, "RULE");
+        const ruleAST = this.createVirtualASTNode({
+            astClass: RuleAST, astType: ANTLRv4Lexer.RULE, ref: lexerRule, text: "RULE",
+        });
         ast.addChild(ruleAST);
         ruleAST.addChild(this.createASTNode(ANTLRv4Parser.TOKEN_REF, lexerRule.TOKEN_REF()));
 
@@ -622,7 +725,9 @@ export class ParseTreeToASTConverter {
 
     private static convertLexerRuleBlockToAST(lexerRuleBlock: LexerRuleBlockContext, ast: GrammarAST): void {
         const colon = (lexerRuleBlock.parent as LexerRuleSpecContext).COLON();
-        const blockAST = this.createVirtualASTNode(BlockAST, ANTLRv4Lexer.BLOCK, colon, "BLOCK");
+        const blockAST = this.createVirtualASTNode({
+            astClass: BlockAST, astType: ANTLRv4Lexer.BLOCK, ref: colon, text: "BLOCK",
+        });
         ast.addChild(blockAST);
 
         lexerRuleBlock.lexerAltList().lexerAlt().forEach((lexerAlt) => {
@@ -639,8 +744,12 @@ export class ParseTreeToASTConverter {
     private static convertLexerAltToAST(lexerAlt: LexerAltContext, ast: GrammarAST): void {
         if (lexerAlt.lexerElements()) {
             if (lexerAlt.lexerCommands()) {
-                const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.LEXER_ALT_ACTION,
-                    lexerAlt.lexerCommands()!, "LEXER_ALT_ACTION");
+                const altAST = this.createVirtualASTNode({
+                    astClass: AltAST,
+                    astType: ANTLRv4Lexer.LEXER_ALT_ACTION,
+                    ref: lexerAlt.lexerCommands()!,
+                    text: "LEXER_ALT_ACTION",
+                });
                 ast.addChild(altAST);
 
                 this.convertLexerElementsToAST(lexerAlt.lexerElements()!, altAST);
@@ -652,7 +761,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertLexerElementsToAST(lexerElements: LexerElementsContext, ast: GrammarAST): void {
-        const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.ALT, lexerElements, "ALT");
+        const altAST = this.createVirtualASTNode({
+            astClass: AltAST, astType: ANTLRv4Lexer.ALT, ref: lexerElements, text: "ALT",
+        });
         ast.addChild(altAST);
 
         if (lexerElements.lexerElement().length === 0) {
@@ -666,8 +777,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertElementOptionsToAST(elementOptions: ElementOptionsContext, ast: GrammarAST): void {
-        const options = this.createVirtualASTNode(GrammarAST, ANTLRv4Lexer.ELEMENT_OPTIONS, elementOptions,
-            "ELEMENT_OPTIONS");
+        const options = this.createVirtualASTNode({
+            astClass: GrammarAST, astType: ANTLRv4Lexer.ELEMENT_OPTIONS, ref: elementOptions, text: "ELEMENT_OPTIONS",
+        });
         elementOptions.elementOption().forEach((elementOption) => {
             this.convertElementOptionToAST(elementOption, options);
         });
@@ -727,10 +839,12 @@ export class ParseTreeToASTConverter {
     private static convertTerminalDefToAST(terminalDef: TerminalDefContext, ast: GrammarAST): GrammarAST | undefined {
         let terminalAST: GrammarAST | undefined;
         if (terminalDef.TOKEN_REF()) {
-            const token = this.createToken(ANTLRv4Parser.TOKEN_REF, terminalDef.TOKEN_REF()!);
+            const token = this.createToken({ type: ANTLRv4Parser.TOKEN_REF, context: terminalDef.TOKEN_REF()! });
             terminalAST = new TerminalAST(token);
         } else if (terminalDef.STRING_LITERAL()) {
-            const token = this.createToken(ANTLRv4Parser.STRING_LITERAL, terminalDef.STRING_LITERAL()!);
+            const token = this.createToken({
+                type: ANTLRv4Parser.STRING_LITERAL, context: terminalDef.STRING_LITERAL()!,
+            });
             terminalAST = new TerminalAST(token);
         }
 
@@ -769,7 +883,9 @@ export class ParseTreeToASTConverter {
 
     private static convertSetElementToAST(setElement: SetElementContext, ast: GrammarAST): GrammarAST | undefined {
         if (setElement.TOKEN_REF()) {
-            const terminalAST = new TerminalAST(this.createToken(ANTLRv4Parser.TOKEN_REF, setElement.TOKEN_REF()!));
+            const terminalAST = new TerminalAST(this.createToken({
+                type: ANTLRv4Parser.TOKEN_REF, context: setElement.TOKEN_REF()!,
+            }));
             ast.addChild(terminalAST);
 
             if (setElement.elementOptions()) {
@@ -778,8 +894,9 @@ export class ParseTreeToASTConverter {
 
             return terminalAST;
         } else if (setElement.STRING_LITERAL()) {
-            const literalAST = new TerminalAST(this.createToken(ANTLRv4Parser.STRING_LITERAL,
-                setElement.STRING_LITERAL()!));
+            const literalAST = new TerminalAST(this.createToken({
+                type: ANTLRv4Parser.STRING_LITERAL, context: setElement.STRING_LITERAL()!,
+            }));
             ast.addChild(literalAST);
 
             if (setElement.elementOptions()) {
@@ -830,11 +947,15 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertCharacterRangeToAST(characterRange: CharacterRangeContext, ast: GrammarAST): GrammarAST {
-        const range = this.createVirtualASTNode(RangeAST, ANTLRv4Parser.RANGE, characterRange, "..");
+        const range = this.createVirtualASTNode({
+            astClass: RangeAST, astType: ANTLRv4Parser.RANGE, ref: characterRange, text: "..",
+        });
         ast.addChild(range);
 
         characterRange.STRING_LITERAL().forEach((string) => {
-            const literalAST = new TerminalAST(this.createToken(ANTLRv4Parser.STRING_LITERAL, string));
+            const literalAST = new TerminalAST(this.createToken({
+                type: ANTLRv4Parser.STRING_LITERAL, context: string,
+            }));
             range.addChild(literalAST);
         });
 
@@ -842,7 +963,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertWildcardToAST(wildcard: WildcardContext, ast: GrammarAST): TerminalAST {
-        const dotAST = this.createVirtualASTNode(TerminalAST, ANTLRv4Parser.WILDCARD, wildcard.DOT());
+        const dotAST = this.createVirtualASTNode({
+            astClass: TerminalAST, astType: ANTLRv4Parser.WILDCARD, ref: wildcard.DOT(),
+        });
         ast.addChild(dotAST);
 
         if (wildcard.elementOptions()) {
@@ -862,7 +985,9 @@ export class ParseTreeToASTConverter {
         ast.addChild(action);
 
         action.addChild(this.createASTNode(ANTLRv4Parser.ID, ruleAction.identifier()));
-        this.convertActionBlockToAST(ANTLRv4Lexer.ACTION, ruleAction.actionBlock(), action);
+        this.convertActionBlockToAST({
+            astType: ANTLRv4Lexer.ACTION, actionBlock: ruleAction.actionBlock(), ast: action,
+        });
 
         return action;
     }
@@ -876,7 +1001,9 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertAlternativeToAST(alternative: AlternativeContext, ast: GrammarAST): AltAST | undefined {
-        const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.ALT, alternative, "ALT");
+        const altAST = this.createVirtualASTNode({
+            astClass: AltAST, astType: ANTLRv4Lexer.ALT, ref: alternative, text: "ALT",
+        });
         ast.addChild(altAST);
 
         if (alternative.elementOptions()) {
@@ -901,15 +1028,21 @@ export class ParseTreeToASTConverter {
     }
 
     private static convertLexerBlockToAST(lexerBlock: LexerBlockContext, ast: GrammarAST): BlockAST {
-        const blockAST = this.createVirtualASTNode(BlockAST, ANTLRv4Lexer.BLOCK, lexerBlock.LPAREN(), "BLOCK");
+        const blockAST = this.createVirtualASTNode({
+            astClass: BlockAST, astType: ANTLRv4Lexer.BLOCK, ref: lexerBlock.LPAREN(), text: "BLOCK",
+        });
         ast.addChild(blockAST);
 
         lexerBlock.lexerAltList().lexerAlt().forEach((lexerAlt) => {
             if (lexerAlt.lexerElements()) {
                 let targetAST: GrammarAST;
                 if (lexerAlt.lexerCommands()) {
-                    const altAST = this.createVirtualASTNode(AltAST, ANTLRv4Lexer.LEXER_ALT_ACTION,
-                        lexerAlt.lexerCommands()!, "ALT");
+                    const altAST = this.createVirtualASTNode({
+                        astClass: AltAST,
+                        astType: ANTLRv4Lexer.LEXER_ALT_ACTION,
+                        ref: lexerAlt.lexerCommands()!,
+                        text: "ALT",
+                    });
                     blockAST.addChild(altAST);
                     targetAST = altAST;
                 } else {
@@ -922,8 +1055,8 @@ export class ParseTreeToASTConverter {
         return blockAST;
     }
 
-    private static createToken(type: number, context: ParserRuleContext | TerminalNode, text?: string,
-        column?: number): CommonToken {
+    private static createToken(parameters: ITokenParameters): CommonToken {
+        const { type, context, text, column } = parameters;
         let token;
         if (context instanceof ParserRuleContext) {
             token = CommonToken.fromSource([context.start!.tokenSource, context.start!.inputStream], type,
@@ -951,7 +1084,7 @@ export class ParseTreeToASTConverter {
     }
 
     private static createASTNode(astType: number, context: ParserRuleContext | TerminalNode): GrammarAST {
-        const token = this.createToken(astType, context, context.getText());
+        const token = this.createToken({ type: astType, context, text: context.getText() });
 
         // The token determines the payload of the AST node as well as the start token index.
         const ast = new GrammarAST(token);
@@ -964,11 +1097,10 @@ export class ParseTreeToASTConverter {
         return ast;
     }
 
-    private static createVirtualASTNode<T extends GrammarAST>(c: Constructor<T>, astType: number,
-        ref: ParserRuleContext | TerminalNode, text?: string): T {
-
+    private static createVirtualASTNode<T extends GrammarAST>(parameters: IVirtualASTNodeParameters<T>): T {
+        const { astClass, astType, ref, text } = parameters;
         const sourceToken = ref instanceof ParserRuleContext ? ref.start! : ref.symbol;
-        const token = this.createToken(astType, ref, text);
+        const token = this.createToken({ type: astType, context: ref, text });
 
         if (text) {
             token.text = text;
@@ -976,7 +1108,7 @@ export class ParseTreeToASTConverter {
 
         token.tokenIndex = sourceToken.tokenIndex;
 
-        const ctor = c as new (token: Token) => T;
+        const ctor = astClass as new (token: Token) => T;
         const ast = new ctor(token);
 
         if (ref instanceof ParserRuleContext) {

@@ -191,7 +191,9 @@ export class CodeGenerator {
             for (const r of ig.rules.values()) {
                 let fileName = "";
                 try {
-                    const dot = dotGenerator.getDOTFromState(g.atn!.ruleToStartState[r.index]!, g.isLexer());
+                    const dot = dotGenerator.getDOTFromState({
+                        startState: g.atn!.ruleToStartState[r.index]!, isLexer: g.isLexer(),
+                    });
                     const name = r.g.name + "." + r.name;
                     fileName = this.getOutputFile(g, name + ".dot");
                     this.g.tool.fileSystem.writeFileSync(fileName, dot);

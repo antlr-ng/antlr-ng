@@ -300,7 +300,9 @@ export class LexerATNFactory extends ParserATNFactory {
         const chars = stringLiteralAST.getText();
         const left = this.newState(BasicState);
         let right: ATNState | null;
-        const s = CharSupport.getStringFromGrammarStringLiteral(chars, this.g, stringLiteralAST.token);
+        const s = CharSupport.getStringFromGrammarStringLiteral({
+            literal: chars, grammar: this.g, position: stringLiteralAST.token,
+        });
         if (s === null) {
             return { left, right: left };
         }

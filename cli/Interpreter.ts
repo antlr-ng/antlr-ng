@@ -32,6 +32,21 @@ export interface IInterpreterCliParameters {
     profile?: string,
 }
 
+/** The parameters for getting a value of the profiler output table. */
+interface IProfilerValueParameters {
+    /** The profiling information of the decision. */
+    decisionInfo: DecisionInfo;
+
+    /** The names of the rules containing the decisions, indexed by decision number. */
+    ruleNamesByDecision: string[];
+
+    /** The decision number. */
+    decision: number;
+
+    /** The column of the table (see `profilerColumnNames`). */
+    col: number;
+}
+
 program
     .argument("startRuleName", "Name of the parser start rule")
     .option<boolean>("--tree", "Print out the parse tree", parseBoolean, false)
@@ -57,8 +72,8 @@ export class Interpreter {
         "Rule", "Invocations", "Time (ms)", "Total k", "Max k", "Ambiguities", "DFA cache miss",
     ];
 
-    public static getValue(decisionInfo: DecisionInfo, ruleNamesByDecision: string[], decision: number,
-        col: number): number | string {
+    public static getValue(parameters: IProfilerValueParameters): number | string {
+        const { decisionInfo, ruleNamesByDecision, decision, col } = parameters;
         switch (col) { // laborious but more efficient than reflection
             case 0: {
                 return `${ruleNamesByDecision[decision]}:${decision}`;
@@ -203,7 +218,9 @@ export class Interpreter {
         for (let decision = 0; decision < decisionInfo.length; ++decision) {
             table.push([]);
             for (let col = 0; col < Interpreter.profilerColumnNames.length; col++) {
-                const colVal = Interpreter.getValue(decisionInfo[decision], ruleNamesByDecision, decision, col);
+                const colVal = Interpreter.getValue({
+                    decisionInfo: decisionInfo[decision], ruleNamesByDecision, decision, col,
+                });
                 table[decision].push(colVal.toString());
             }
         }

@@ -42,7 +42,9 @@ describe("Tool coverage", () => {
                 },
             }).generationOptions;
 
-            const generator = new BuildDependencyGenerator(tool, g, options, tsGenerator, "my lib");
+            const generator = new BuildDependencyGenerator({
+                tool, g, options, targetGenerator: tsGenerator, libDir: "my lib",
+            });
             expect(generator.getGenerator().targetGenerator).toBe(tsGenerator);
 
             // The trailing slash of the output directory is not repeated. TypeScript has no base visitor, so
@@ -76,7 +78,9 @@ describe("Tool coverage", () => {
                 g.fileName = `${source}/Dep.g4`;
 
                 const options = defineConfig({ generationOptions: { outputDirectory: out } }).generationOptions;
-                const generator = new BuildDependencyGenerator(tool, g, options, tsGenerator, lib);
+                const generator = new BuildDependencyGenerator({
+                    tool, g, options, targetGenerator: tsGenerator, libDir: lib,
+                });
                 const escaped = (path: string): string => { return path.replaceAll(" ", "\\ "); };
 
                 // Not generated yet (e.g. by the lexer of a lexer/parser pair in the same build): the vocabulary
@@ -176,8 +180,9 @@ describe("Tool coverage", () => {
                 expect(parser.load().get("ID")).toBe(1);
                 expect(parser.sourceVocabFile).toBeUndefined();
 
-                const generator = new BuildDependencyGenerator(tool, g, config.generationOptions, tsGenerator,
-                    config.lib);
+                const generator = new BuildDependencyGenerator({
+                    tool, g, options: config.generationOptions, targetGenerator: tsGenerator, libDir: config.lib,
+                });
                 expect(generator.getDependencies().split("\n").slice(0, 2)).toEqual([
                     `${dir}/src/P.g4: ${dir}/out/V.tokens`,
                     `${dir}/out/V.tokens : ${dir}/src/sub/V.tokens`,
@@ -420,7 +425,7 @@ describe("Tool coverage", () => {
             const options = defineConfig({ generationOptions: { generateListener: true } }).generationOptions;
 
             // Lexers have no listener, and without an output directory the files go to the current directory.
-            const generator = new BuildDependencyGenerator(tool, g, options, tsGenerator);
+            const generator = new BuildDependencyGenerator({ tool, g, options, targetGenerator: tsGenerator });
             expect(generator.getNonImportDependenciesFileList()).toEqual(["Other.tokens"]);
             expect(generator.getGeneratedFileList()).toEqual(["DepL.ts", "DepL.tokens"]);
             expect(generator.getDependencies()).toBe("DepL.g4: Other.tokens\nDepL.ts : DepL.g4\nDepL.tokens : DepL.g4");
@@ -432,7 +437,7 @@ describe("Tool coverage", () => {
             g.fileName = "DepS.g4";
 
             const options = defineConfig({ generationOptions: { outputDirectory: "my out" } }).generationOptions;
-            const generator = new BuildDependencyGenerator(tool, g, options, tsGenerator);
+            const generator = new BuildDependencyGenerator({ tool, g, options, targetGenerator: tsGenerator });
             expect(generator.getGeneratedFileList()).toEqual(["my\\ out/DepS.ts", "my\\ out/DepS.tokens"]);
         });
 
@@ -445,7 +450,9 @@ describe("Tool coverage", () => {
             root.importedGrammars.push(imported);
 
             const options = defineConfig({ generationOptions: { outputDirectory: "/tmp/out" } }).generationOptions;
-            const generator = new BuildDependencyGenerator(tool, root, options, tsGenerator, "/lib");
+            const generator = new BuildDependencyGenerator({
+                tool, g: root, options, targetGenerator: tsGenerator, libDir: "/lib",
+            });
 
             // An imported grammar is read, but no file is generated for it.
             expect(generator.getDependenciesFileList()).toEqual(["/lib/Imported.g4"]);

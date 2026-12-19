@@ -64,8 +64,16 @@ describe("TestAmbigParseTrees", () => {
         expect(ambiguities).toHaveLength(1);
 
         const ambiguityInfo = ambiguities[0];
-        const ambiguousParseTrees = GrammarParserInterpreter.getAllPossibleParseTrees(g, parser, tokens, decision,
-            ambiguityInfo.ambigAlts!, ambiguityInfo.startIndex, ambiguityInfo.stopIndex, ruleIndex);
+        const ambiguousParseTrees = GrammarParserInterpreter.getAllPossibleParseTrees({
+            g,
+            originalParser: parser,
+            tokens,
+            decision,
+            alts: ambiguityInfo.ambigAlts!,
+            startIndex: ambiguityInfo.startIndex,
+            stopIndex: ambiguityInfo.stopIndex,
+            startRuleIndex: ruleIndex,
+        });
         expect(ambiguityInfo.ambigAlts!.toString()).toBe(expectedAmbigAlts);
         expect(ambiguousParseTrees.length).toBe(ambiguityInfo.ambigAlts!.length);
 

@@ -10,6 +10,18 @@ import { AltAST } from "./ast/AltAST.js";
 import type { GrammarAST } from "./ast/GrammarAST.js";
 import { RuleAST } from "./ast/RuleAST.js";
 
+/** The parameters for creating a left recursive rule. */
+interface ILeftRecursiveRuleParameters {
+    /** The grammar containing the rule. */
+    g: Grammar;
+
+    /** The name of the rule. */
+    name: string;
+
+    /** The original AST of the rule. */
+    ast: RuleAST;
+}
+
 export class LeftRecursiveRule extends Rule {
     /** Did we delete any labels on direct left-recur refs? Points at ID of ^(= ID el) */
     public leftRecursiveRuleRefLabels = new Array<[GrammarAST, string | undefined]>();
@@ -19,7 +31,8 @@ export class LeftRecursiveRule extends Rule {
 
     private originalAST: RuleAST;
 
-    public constructor(g: Grammar, name: string, ast: RuleAST) {
+    public constructor(parameters: ILeftRecursiveRuleParameters) {
+        const { g, name, ast } = parameters;
         super(g, name, ast, 1); // Always just one.
         this.originalAST = ast;
     }

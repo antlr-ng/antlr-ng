@@ -83,8 +83,9 @@ export class SemanticPipeline {
 
         // Transform left-recursive rules.
         prevErrors = this.g.tool.errorManager.errors;
-        const transformer = new LeftRecursiveRuleTransformer(this.g.ast,
-            Array.from(ruleCollector.nameToRuleMap.values()), this.g, targetGenerator);
+        const transformer = new LeftRecursiveRuleTransformer({
+            ast: this.g.ast, rules: Array.from(ruleCollector.nameToRuleMap.values()), g: this.g, targetGenerator,
+        });
         transformer.translateLeftRecursiveRules();
 
         // Don't continue if we got errors during left-recursion elimination.

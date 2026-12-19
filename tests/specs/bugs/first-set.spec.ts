@@ -39,7 +39,7 @@ describe("General", () => {
         const startState = lexerGrammar.atn!.ruleToStartState[rule.index]!;
 
         const dotGenerator = new DOTGenerator(lexerGrammar);
-        const result = dotGenerator.getDOTFromState(startState, true);
+        const result = dotGenerator.getDOTFromState({ startState, isLexer: true });
 
         expect(result.indexOf(`s327 -> s335 [fontsize=11, fontname="Courier", arrowsize=.7, ` +
             String.raw`label = "'\\'", arrowhead = normal];`)).toBeGreaterThan(-1);
@@ -56,7 +56,7 @@ describe("General", () => {
         const startState = lexerGrammar.atn!.ruleToStartState[rule.index]!;
 
         const dotGenerator = new DOTGenerator(lexerGrammar);
-        const result = dotGenerator.getDOTFromState(startState, true);
+        const result = dotGenerator.getDOTFromState({ startState, isLexer: true });
         expect(result.indexOf(`s833 -> s835 [fontsize=11, fontname="Courier", arrowsize=.7, label = "EOF", ` +
             `arrowhead = normal];`)).toBeGreaterThan(-1);
     });

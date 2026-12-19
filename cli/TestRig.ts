@@ -45,6 +45,18 @@ interface ITestRigCliParameters {
     sll?: boolean,
 }
 
+/** The parameters for processing a single input. */
+interface IProcessParameters {
+    /** The input to process. */
+    input: CharStream;
+
+    /** The lexer to tokenize the input with. */
+    lexer: Lexer;
+
+    /** The parser to parse the tokens with. Not needed if only tokens are requested. */
+    parser?: IndexableParser;
+}
+
 program
     .argument("<grammar>", "The path of the grammar with no extension")
     .argument("<startRuleName>", "Name of the start rule")
@@ -85,11 +97,12 @@ export class TestRig {
             if (files.length > 1) {
                 console.log(inputFile);
             }
-            this.process(charStream, lexer, parser);
+            this.process({ input: charStream, lexer, parser });
         }
     }
 
-    protected process(input: CharStream, lexer: Lexer, parser?: IndexableParser): void {
+    protected process(parameters: IProcessParameters): void {
+        const { input, lexer, parser } = parameters;
         lexer.inputStream = input;
         const tokens = new CommonTokenStream(lexer);
 
