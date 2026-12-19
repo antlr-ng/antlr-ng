@@ -8,17 +8,59 @@ import { IssueCode } from "../tool/Issues.js";
 import { Grammar } from "../tool/Grammar.js";
 import type { CommonTree } from "../tree/CommonTree.js";
 
-export class RangeBorderCharactersData {
-    public constructor(
-        public readonly lowerFrom: number,
-        public readonly upperFrom: number,
-        public readonly lowerTo: number,
-        public readonly upperTo: number,
-        public readonly mixOfLowerAndUpperCharCase: boolean) { }
+/** The lower and upper case variants of the borders of a character range. */
+export interface IRangeBorderCharacters {
+    /** The lower case variant of the start of the range. */
+    lowerFrom: number;
 
-    public static getAndCheckCharactersData(from: number, to: number, grammar: Grammar, tree: CommonTree,
-        reportRangeContainsNotImpliedCharacters: boolean,
-    ): RangeBorderCharactersData {
+    /** The upper case variant of the start of the range. */
+    upperFrom: number;
+
+    /** The lower case variant of the end of the range. */
+    lowerTo: number;
+
+    /** The upper case variant of the end of the range. */
+    upperTo: number;
+
+    /** Whether one border of the range is lower case and the other upper case. */
+    mixOfLowerAndUpperCharCase: boolean;
+}
+
+/** The parameters for computing and checking the border characters of a range. */
+export interface IRangeBorderCheckParameters {
+    /** The first code point of the range. */
+    from: number;
+
+    /** The last code point of the range. */
+    to: number;
+
+    /** The grammar in which the range is defined, used to report issues. */
+    grammar: Grammar;
+
+    /** The AST node of the range, used to report issues. */
+    tree: CommonTree;
+
+    /** Whether to report a range that probably contains characters the user did not intend to include. */
+    reportRangeContainsNotImpliedCharacters: boolean;
+}
+
+export class RangeBorderCharactersData implements IRangeBorderCharacters {
+    public readonly lowerFrom: number;
+    public readonly upperFrom: number;
+    public readonly lowerTo: number;
+    public readonly upperTo: number;
+    public readonly mixOfLowerAndUpperCharCase: boolean;
+
+    public constructor(characters: IRangeBorderCharacters) {
+        this.lowerFrom = characters.lowerFrom;
+        this.upperFrom = characters.upperFrom;
+        this.lowerTo = characters.lowerTo;
+        this.upperTo = characters.upperTo;
+        this.mixOfLowerAndUpperCharCase = characters.mixOfLowerAndUpperCharCase;
+    }
+
+    public static getAndCheckCharactersData(parameters: IRangeBorderCheckParameters): RangeBorderCharactersData {
+        const { from, to, grammar, tree, reportRangeContainsNotImpliedCharacters } = parameters;
         const lowerFrom = Character.toLowerCase(from);
         const upperFrom = Character.toUpperCase(from);
         const lowerTo = Character.toLowerCase(to);
@@ -45,7 +87,7 @@ export class RangeBorderCharactersData {
             }
         }
 
-        return new RangeBorderCharactersData(lowerFrom, upperFrom, lowerTo, upperTo, mixOfLowerAndUpperCharCase);
+        return new RangeBorderCharactersData({ lowerFrom, upperFrom, lowerTo, upperTo, mixOfLowerAndUpperCharCase });
     }
 
     public isSingleRange(): boolean {

@@ -26,7 +26,7 @@ import { RangeAST } from "../tool/ast/RangeAST.js";
 import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import type { CommonTree } from "../tree/CommonTree.js";
 import { ATNOptimizer } from "./ATNOptimizer.js";
-import type { IStatePair } from "./IATNFactory.js";
+import type { IRuleParameters, ISetParameters, IStatePair } from "./IATNFactory.js";
 import { ICharSetParseState, Mode } from "./ICharsetParserState.js";
 import { ParserATNFactory } from "./ParserATNFactory.js";
 import { RangeBorderCharactersData } from "./RangeBorderCharactersData.js";
@@ -34,6 +34,72 @@ import { RangeBorderCharactersData } from "./RangeBorderCharactersData.js";
 interface ICharactersDataCheckStatus {
     collision: boolean;
     notImpliedCharacters: boolean;
+}
+
+/** The parameters for checking the borders of a range. */
+interface IRangeCheckParameters {
+    /** The AST node of the start of the range. */
+    leftNode: GrammarAST;
+
+    /** The AST node of the end of the range. */
+    rightNode: GrammarAST;
+
+    /** The code point of the start of the range, or -1 if it is invalid. */
+    leftValue: number;
+
+    /** The code point of the end of the range, or -1 if it is invalid. */
+    rightValue: number;
+}
+
+/** The parameters for adding a range of code points to a set. */
+interface IRangeAddParameters {
+    /** The AST node of the whole set, used to report collisions. Defaults to `ast`. */
+    rootAST?: GrammarAST;
+
+    /** The AST node of the range, used to report issues. */
+    ast: GrammarAST;
+
+    /** The set to add the range to. */
+    set: IntervalSet;
+
+    /** The first code point of the range. */
+    from: number;
+
+    /** The last code point of the range. */
+    to: number;
+
+    /** Whether to add the other case of the characters too. Defaults to the setting of the current rule. */
+    caseInsensitive?: boolean;
+
+    /** The result of a previous check of the same range, to avoid reporting an issue twice. */
+    previousStatus?: ICharactersDataCheckStatus;
+}
+
+/** The state of parsing a character set literal. */
+interface ICharSetParseContext {
+    /** The AST node of the character set literal, used to report issues. */
+    charSetAST: GrammarAST;
+
+    /** The set to add the parsed code points to. */
+    set: IntervalSet;
+
+    /** The current state of the parser. */
+    state: ICharSetParseState;
+}
+
+/** The parameters for creating a transition for a range of code points. */
+interface ITransitionParameters {
+    /** The target state of the transition. */
+    target: ATNState;
+
+    /** The first code point of the range. */
+    from: number;
+
+    /** The last code point of the range. */
+    to: number;
+
+    /** The AST node of the range, used to report issues. */
+    tree: CommonTree;
 }
 
 export class LexerATNFactory extends ParserATNFactory {
@@ -98,10 +164,10 @@ export class LexerATNFactory extends ParserATNFactory {
         return this.atn;
     }
 
-    public override rule(ruleAST: GrammarAST, name: string, blk: IStatePair): IStatePair {
+    public override rule(parameters: IRuleParameters): IStatePair {
         this.ruleCommands.splice(0, this.ruleCommands.length);
 
-        return super.rule(ruleAST, name, blk);
+        return super.rule(parameters);
     }
 
     public override action(action: ActionAST | string): IStatePair;
@@ -166,8 +232,8 @@ export class LexerATNFactory extends ParserATNFactory {
         const right = this.newState(BasicState);
         const t1 = CharSupport.getCharValueFromGrammarCharLiteral(a.getText());
         const t2 = CharSupport.getCharValueFromGrammarCharLiteral(b.getText());
-        if (this.checkRange(a, b, t1, t2)) {
-            left.addTransition(this.createTransition(right, t1, t2, a));
+        if (this.checkRange({ leftNode: a, rightNode: b, leftValue: t1, rightValue: t2 })) {
+            left.addTransition(this.createTransition({ target: right, from: t1, to: t2, tree: a }));
         }
         a.atnState = left;
         b.atnState = left;
@@ -175,7 +241,8 @@ export class LexerATNFactory extends ParserATNFactory {
         return { left, right };
     }
 
-    public override set(associatedAST: GrammarAST, alts: GrammarAST[], invert: boolean): IStatePair {
+    public override set(parameters: ISetParameters): IStatePair {
+        const { associatedAST, alts, invert } = parameters;
         const left = this.newState(BasicState);
         const right = this.newState(BasicState);
         const set = new IntervalSet();
@@ -184,15 +251,17 @@ export class LexerATNFactory extends ParserATNFactory {
             if (t.getType() === ANTLRv4Parser.RANGE) {
                 const a = CharSupport.getCharValueFromGrammarCharLiteral(t.children[0].getText());
                 const b = CharSupport.getCharValueFromGrammarCharLiteral(t.children[1].getText());
-                if (this.checkRange(t.children[0] as GrammarAST, t.children[1] as GrammarAST, a, b)) {
-                    this.checkRangeAndAddToSet(associatedAST, t, set, a, b, this.currentRule!.caseInsensitive, null);
+                const leftNode = t.children[0] as GrammarAST;
+                const rightNode = t.children[1] as GrammarAST;
+                if (this.checkRange({ leftNode, rightNode, leftValue: a, rightValue: b })) {
+                    this.checkRangeAndAddToSet({ rootAST: associatedAST, ast: t, set, from: a, to: b });
                 }
             } else if (t.getType() === ANTLRv4Parser.LEXER_CHAR_SET) {
                 set.addSet(this.getSetFromCharSetLiteral(t));
             } else if (t.getType() === ANTLRv4Parser.STRING_LITERAL) {
                 const c = CharSupport.getCharValueFromGrammarCharLiteral(t.getText());
                 if (c !== -1) {
-                    this.checkCharAndAddToSet(associatedAST, set, c);
+                    this.checkRangeAndAddToSet({ ast: associatedAST, set, from: c, to: c });
                 } else {
                     this.g.tool.errorManager.grammarError(IssueCode.InvalidLiteralInLexerSet,
                         this.g.fileName, t.token!, t.getText());
@@ -241,7 +310,9 @@ export class LexerATNFactory extends ParserATNFactory {
         for (const char of s) {
             right = this.newState(BasicState);
             const codePoint = char.codePointAt(0)!;
-            prev.addTransition(this.createTransition(right, codePoint, codePoint, stringLiteralAST));
+            prev.addTransition(this.createTransition({
+                target: right, from: codePoint, to: codePoint, tree: stringLiteralAST
+            }));
             prev = right;
         }
         stringLiteralAST.atnState = left;
@@ -278,9 +349,10 @@ export class LexerATNFactory extends ParserATNFactory {
         let text = charSetAST.getText();
         text = text.substring(1, text.length - 1);
         const set = new IntervalSet();
-        let state = ICharSetParseState.none;
+        const context: ICharSetParseContext = { charSetAST, set, state: ICharSetParseState.none };
 
         for (let i = 0; i < text.length;) {
+            const state = context.state;
             if (state.mode === Mode.Error) {
                 return new IntervalSet();
             }
@@ -296,20 +368,19 @@ export class LexerATNFactory extends ParserATNFactory {
                             escapeParseResult.startOffset + escapeParseResult.parseLength);
                         this.g.tool.errorManager.grammarError(IssueCode.InvalidEscapeSequence,
                             this.g.fileName, charSetAST.token!, invalid);
-                        state = ICharSetParseState.error;
+                        context.state = ICharSetParseState.error;
 
                         break;
                     }
 
                     case ResultType.CodePoint: {
-                        state = this.applyPrevStateAndMoveToCodePoint(charSetAST, set, state,
-                            escapeParseResult.codePoint);
+                        context.state = this.applyPrevStateAndMoveToCodePoint(context, escapeParseResult.codePoint);
 
                         break;
                     }
 
                     case ResultType.Property: {
-                        state = this.applyPrevStateAndMoveToProperty(charSetAST, set, state,
+                        context.state = this.applyPrevStateAndMoveToProperty(context,
                             escapeParseResult.propertyIntervalSet);
 
                         break;
@@ -323,9 +394,9 @@ export class LexerATNFactory extends ParserATNFactory {
                     if (state.mode === Mode.PrevProperty) {
                         this.g.tool.errorManager.grammarError(IssueCode.UnicodePropertyNotAllowedInRange,
                             this.g.fileName, charSetAST.token!, charSetAST.getText());
-                        state = ICharSetParseState.error;
+                        context.state = ICharSetParseState.error;
                     } else {
-                        state = {
+                        context.state = {
                             mode: state.mode,
                             inRange: true,
                             prevCodePoint: state.prevCodePoint,
@@ -333,19 +404,19 @@ export class LexerATNFactory extends ParserATNFactory {
                         };
                     }
                 } else {
-                    state = this.applyPrevStateAndMoveToCodePoint(charSetAST, set, state, c);
+                    context.state = this.applyPrevStateAndMoveToCodePoint(context, c);
                 }
             }
 
             i += offset;
         }
 
-        if (state.mode === Mode.Error) {
+        if (context.state.mode === Mode.Error) {
             return new IntervalSet();
         }
 
         // Whether or not we were in a range, we'll add the last code point found to the set.
-        this.applyPrevState(charSetAST, set, state);
+        this.applyPrevState(context);
 
         if (set.length === 0) {
             this.g.tool.errorManager.grammarError(IssueCode.EmptyStringAndSetsNotAllowed, this.g.fileName,
@@ -366,7 +437,8 @@ export class LexerATNFactory extends ParserATNFactory {
         return lexerActionIndex;
     }
 
-    private checkRange(leftNode: GrammarAST, rightNode: GrammarAST, leftValue: number, rightValue: number): boolean {
+    private checkRange(parameters: IRangeCheckParameters): boolean {
+        const { leftNode, rightNode, leftValue, rightValue } = parameters;
         let result = true;
         if (leftValue === -1) {
             result = false;
@@ -462,21 +534,19 @@ export class LexerATNFactory extends ParserATNFactory {
         }
     }
 
-    private applyPrevStateAndMoveToCodePoint(
-        charSetAST: GrammarAST,
-        set: IntervalSet,
-        state: ICharSetParseState,
-        codePoint: number): ICharSetParseState {
+    private applyPrevStateAndMoveToCodePoint(context: ICharSetParseContext, codePoint: number): ICharSetParseState {
+        const { charSetAST, set } = context;
+        let state = context.state;
         if (state.inRange) {
             if (state.prevCodePoint > codePoint) {
                 this.g.tool.errorManager.grammarError(IssueCode.EmptyStringAndSetsNotAllowed, this.g.fileName,
                     charSetAST.token!, CharSupport.getRangeEscapedString(state.prevCodePoint, codePoint));
             }
 
-            this.checkRangeAndAddToSet(charSetAST, set, state.prevCodePoint, codePoint);
+            this.checkRangeAndAddToSet({ ast: charSetAST, set, from: state.prevCodePoint, to: codePoint });
             state = ICharSetParseState.none;
         } else {
-            this.applyPrevState(charSetAST, set, state);
+            this.applyPrevState(context);
             state = {
                 mode: Mode.PrevCodePoint,
                 inRange: false,
@@ -488,25 +558,22 @@ export class LexerATNFactory extends ParserATNFactory {
         return state;
     }
 
-    private applyPrevStateAndMoveToProperty(
-        charSetAST: GrammarAST,
-        set: IntervalSet,
-        state: ICharSetParseState,
-        property: IntervalSet): ICharSetParseState {
-        if (state.inRange) {
+    private applyPrevStateAndMoveToProperty(context: ICharSetParseContext, property: IntervalSet): ICharSetParseState {
+        const { charSetAST } = context;
+        if (context.state.inRange) {
             this.g.tool.errorManager.grammarError(IssueCode.UnicodePropertyNotAllowedInRange, this.g.fileName,
                 charSetAST.token!, charSetAST.getText());
 
             return ICharSetParseState.error;
-        } else {
-            this.applyPrevState(charSetAST, set, state);
-            state = { mode: Mode.PrevProperty, inRange: false, prevCodePoint: -1, prevProperty: property };
         }
 
-        return state;
+        this.applyPrevState(context);
+
+        return { mode: Mode.PrevProperty, inRange: false, prevCodePoint: -1, prevProperty: property };
     }
 
-    private applyPrevState(charSetAST: GrammarAST, set: IntervalSet, state: ICharSetParseState): void {
+    private applyPrevState(context: ICharSetParseContext): void {
+        const { charSetAST, set, state } = context;
         switch (state.mode) {
             case Mode.None:
             case Mode.Error: {
@@ -514,7 +581,9 @@ export class LexerATNFactory extends ParserATNFactory {
             }
 
             case Mode.PrevCodePoint: {
-                this.checkCharAndAddToSet(charSetAST, set, state.prevCodePoint);
+                this.checkRangeAndAddToSet({
+                    ast: charSetAST, set, from: state.prevCodePoint, to: state.prevCodePoint
+                });
                 break;
             }
 
@@ -528,97 +597,88 @@ export class LexerATNFactory extends ParserATNFactory {
         }
     }
 
-    private checkCharAndAddToSet(ast: GrammarAST, set: IntervalSet, c: number): void {
-        this.checkRangeAndAddToSet(ast, ast, set, c, c, this.currentRule!.caseInsensitive, null);
-    }
+    private checkRangeAndAddToSet(parameters: IRangeAddParameters): ICharactersDataCheckStatus {
+        const { ast, set, from, to, previousStatus } = parameters;
+        const rootAST = parameters.rootAST ?? ast;
+        const caseInsensitive = parameters.caseInsensitive ?? this.currentRule!.caseInsensitive;
 
-    private checkRangeAndAddToSet(mainAst: GrammarAST, set: IntervalSet, a: number, b: number): void;
-    private checkRangeAndAddToSet(rootAst: GrammarAST, ast: GrammarAST, set: IntervalSet, a: number, b: number,
-        caseInsensitive: boolean, previousStatus: ICharactersDataCheckStatus | null): ICharactersDataCheckStatus;
-    private checkRangeAndAddToSet(...args: unknown[]): void | ICharactersDataCheckStatus {
-        switch (args.length) {
-            case 4: {
-                const [mainAst, set, a, b] = args as [GrammarAST, IntervalSet, number, number];
+        let status: ICharactersDataCheckStatus;
+        const charactersData = RangeBorderCharactersData.getAndCheckCharactersData({
+            from,
+            to,
+            grammar: this.g,
+            tree: ast,
+            reportRangeContainsNotImpliedCharacters: !(previousStatus?.notImpliedCharacters ?? false),
+        });
 
-                this.checkRangeAndAddToSet(mainAst, mainAst, set, a, b, this.currentRule!.caseInsensitive, null);
+        if (caseInsensitive) {
+            status = { collision: false, notImpliedCharacters: charactersData.mixOfLowerAndUpperCharCase };
+            if (charactersData.isSingleRange()) {
+                status = this.checkRangeAndAddToSet({
+                    rootAST, ast, set, from, to, caseInsensitive: false, previousStatus: status
+                });
+            } else {
+                status = this.checkRangeAndAddToSet({
+                    rootAST, ast, set, from: charactersData.lowerFrom, to: charactersData.lowerTo,
+                    caseInsensitive: false, previousStatus: status
+                });
 
-                break;
+                // Don't report similar warning twice
+                status = this.checkRangeAndAddToSet({
+                    rootAST, ast, set, from: charactersData.upperFrom, to: charactersData.upperTo,
+                    caseInsensitive: false, previousStatus: status
+                });
             }
-
-            case 7: {
-                const [rootAst, ast, set, a, b, caseInsensitive, previousStatus] =
-                    args as [
-                        GrammarAST, GrammarAST, IntervalSet, number, number, boolean, ICharactersDataCheckStatus | null
-                    ];
-
-                let status: ICharactersDataCheckStatus;
-                const charactersData = RangeBorderCharactersData.getAndCheckCharactersData(a, b, this.g, ast,
-                    !(previousStatus?.notImpliedCharacters ?? false));
-                if (caseInsensitive) {
-                    status = { collision: false, notImpliedCharacters: charactersData.mixOfLowerAndUpperCharCase };
-                    if (charactersData.isSingleRange()) {
-                        status = this.checkRangeAndAddToSet(rootAst, ast, set, a, b, false, status);
-                    } else {
-                        status = this.checkRangeAndAddToSet(rootAst, ast, set, charactersData.lowerFrom,
-                            charactersData.lowerTo, false, status);
-
-                        // Don't report similar warning twice
-                        status = this.checkRangeAndAddToSet(rootAst, ast, set, charactersData.upperFrom,
-                            charactersData.upperTo, false, status);
-                    }
-                } else {
-                    let charactersCollision = previousStatus?.collision ?? false;
-                    if (!charactersCollision) {
-                        for (let i = a; i <= b; i++) {
-                            if (set.contains(i)) {
-                                let setText: string;
-                                if (rootAst.children.length === 0) {
-                                    setText = rootAst.getText()!;
+        } else {
+            let charactersCollision = previousStatus?.collision ?? false;
+            if (!charactersCollision) {
+                for (let i = from; i <= to; i++) {
+                    if (set.contains(i)) {
+                        let setText: string;
+                        if (rootAST.children.length === 0) {
+                            setText = rootAST.getText()!;
+                        } else {
+                            setText = "";
+                            for (const child of rootAST.children) {
+                                if (child instanceof RangeAST) {
+                                    setText += (child.children[0].getText()) + "..";
+                                    setText += (child).children[1].getText();
                                 } else {
-                                    setText = "";
-                                    for (const child of rootAst.children) {
-                                        if (child instanceof RangeAST) {
-                                            setText += (child.children[0].getText()) + "..";
-                                            setText += (child).children[1].getText();
-                                        } else {
-                                            setText += (child as GrammarAST).getText();
-                                        }
-
-                                        setText += " | ";
-                                    }
-                                    setText = setText.substring(0, setText.length - 3);
+                                    setText += (child as GrammarAST).getText();
                                 }
 
-                                const charsString = (a === b)
-                                    ? String.fromCodePoint(a)
-                                    : String.fromCodePoint(a) + "-" + String.fromCodePoint(b);
-                                this.g.tool.errorManager.grammarError(IssueCode.CharactersCollisionInSet,
-                                    this.g.fileName, ast.token!, charsString, setText);
-                                charactersCollision = true;
-
-                                break;
+                                setText += " | ";
                             }
+                            setText = setText.substring(0, setText.length - 3);
                         }
+
+                        const charsString = (from === to)
+                            ? String.fromCodePoint(from)
+                            : String.fromCodePoint(from) + "-" + String.fromCodePoint(to);
+                        this.g.tool.errorManager.grammarError(IssueCode.CharactersCollisionInSet,
+                            this.g.fileName, ast.token!, charsString, setText);
+                        charactersCollision = true;
+
+                        break;
                     }
-
-                    status = {
-                        collision: charactersCollision,
-                        notImpliedCharacters: charactersData.mixOfLowerAndUpperCharCase
-                    };
-                    set.addRange(a, b);
                 }
-
-                return status;
             }
 
-            default: {
-                throw new Error("Invalid number of arguments");
-            }
+            status = {
+                collision: charactersCollision,
+                notImpliedCharacters: charactersData.mixOfLowerAndUpperCharCase
+            };
+            set.addRange(from, to);
         }
+
+        return status;
     }
 
-    private createTransition(target: ATNState, from: number, to: number, tree: CommonTree): Transition {
-        const charactersData = RangeBorderCharactersData.getAndCheckCharactersData(from, to, this.g, tree, true);
+    private createTransition(parameters: ITransitionParameters): Transition {
+        const { target, from, to, tree } = parameters;
+        const charactersData = RangeBorderCharactersData.getAndCheckCharactersData({
+            from, to, grammar: this.g, tree, reportRangeContainsNotImpliedCharacters: true
+        });
         if (this.currentRule!.caseInsensitive) {
             if (charactersData.isSingleRange()) {
                 return CodePointTransitions.createWithCodePointRange(target, from, to);
