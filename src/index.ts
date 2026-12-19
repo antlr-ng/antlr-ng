@@ -4,6 +4,7 @@
  */
 
 export { type IToolParameters } from "./tool-parameters.js";
+export * from "./grammar-syntax.js";
 export { type IFileStats, type IFileSystem, MemoryFileSystem } from "./support/MemoryFileSystem.js";
 
 export * from "./Tool.js";

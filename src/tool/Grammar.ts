@@ -52,6 +52,19 @@ import type { LexerGrammar } from "./LexerGrammar.js";
 import type { Rule } from "./Rule.js";
 import type { ToolListener } from "./ToolListener.js";
 
+/** Interpreter data created from a processed grammar, without writing or reading an `.interp` file. */
+export interface IInterpreterData {
+    atn: ATN;
+
+    /** The serialized ATN, compatible with `.interp` files, for consumers using a different antlr4ng copy. */
+    serializedATN: number[];
+
+    vocabulary: Vocabulary;
+    ruleNames: string[];
+    channels: string[];
+    modes: string[];
+}
+
 export class Grammar implements IGrammar, IAttributeResolver {
     /**
      * This value is used in the following situations to indicate that a token type does not have an associated
@@ -876,6 +889,45 @@ export class Grammar implements IGrammar, IAttributeResolver {
         return new Vocabulary(this.getTokenLiteralNames(), this.getTokenSymbolicNames());
     }
 
+    /**
+     * Generates the content of a `.tokens` file with all token names and string literals defined in this grammar.
+     *
+     * @returns The serialized token vocabulary.
+     */
+    public getTokenVocabOutput(): string {
+        const lines: string[] = [];
+
+        // Determine the longest token name length, so we can align the output.
+        let longestNameLength = 0;
+        for (const key of this.tokenNameToTypeMap.keys()) {
+            if (key.length > longestNameLength) {
+                longestNameLength = key.length;
+            }
+        }
+
+        for (const key of this.stringLiteralToTypeMap.keys()) {
+            if (key.length > longestNameLength) {
+                longestNameLength = key.length;
+            }
+        }
+
+        // Make constants for the token names.
+        for (const [key, value] of this.tokenNameToTypeMap) {
+            if (value >= Token.MIN_USER_TOKEN_TYPE) {
+                lines.push(`${key.padEnd(longestNameLength, " ")} = ${value}`);
+            }
+        }
+
+        // Ditto for the strings.
+        for (const [key, value] of this.stringLiteralToTypeMap) {
+            if (value >= Token.MIN_USER_TOKEN_TYPE) {
+                lines.push(`${key.padEnd(longestNameLength, " ")} = ${value}`);
+            }
+        }
+
+        return lines.join("\n");
+    }
+
     public getIndexToPredicateMap(): Map<number, PredAST> {
         const indexToPredMap = new Map<number, PredAST>();
         for (const r of this.rules.values()) {
@@ -1197,6 +1249,41 @@ export class Grammar implements IGrammar, IAttributeResolver {
         collector.visitGrammar(this.ast);
 
         return strings;
+    }
+
+    /**
+     * Creates the interpreter data for this grammar in memory: the ATN, vocabulary, rule names and, for lexer
+     * grammars, channels and modes.
+     *
+     * @returns The interpreter data.
+     */
+    public createInterpreterData(): IInterpreterData {
+        if (!this.atn) {
+            throw new Error("The ATN must be created before creating interpreter data. " +
+                "Have you called `Tool.process()`?");
+        }
+
+        const channels: string[] = [];
+        const modes: string[] = [];
+        if (this.isLexer()) {
+            const lexer = this as unknown as LexerGrammar;
+            channels.push("DEFAULT_TOKEN_CHANNEL");
+            channels.push("HIDDEN");
+            const channelNames: Array<string | undefined> = lexer.channelValueToNameList;
+            for (const name of channelNames) {
+                channels.push(name ?? "null");
+            }
+            modes.push(...lexer.modes.keys());
+        }
+
+        return {
+            atn: this.atn,
+            serializedATN: ATNSerializer.getSerialized(this.atn),
+            vocabulary: this.getVocabulary(),
+            ruleNames: this.getRuleNames(),
+            channels,
+            modes,
+        };
     }
 
     public createLexerInterpreter(input: CharStream): LexerInterpreter {

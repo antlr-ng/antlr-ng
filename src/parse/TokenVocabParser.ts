@@ -97,6 +97,13 @@ export class TokenVocabParser {
         }
 
         try {
+            // Grammars processed in the same analysis run register their token vocabulary in memory, so no
+            // .tokens file is needed for them.
+            const inMemoryVocab = this.g.tool.getAnalyzedTokenVocab(basename(vocabName));
+            if (inMemoryVocab !== undefined) {
+                return inMemoryVocab;
+            }
+
             let name = (this.libDirectory ?? ".") + "/" + vocabName + Constants.VocabFileExtension;
             if (this.fileSystem.existsSync(name)) {
                 // The lib directory can be the output directory (both are "." by default), so this can be a copy too.

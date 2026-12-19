@@ -33,8 +33,10 @@ import { BuildDependencyGenerator } from "./tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "./tool/ErrorManager.js";
 import type { Grammar } from "./tool/Grammar.js";
 import { GrammarTransformPipeline } from "./tool/GrammarTransformPipeline.js";
+import { Issue } from "./tool/Issue.js";
 import { IssueCode } from "./tool/Issues.js";
 import type { LexerGrammar } from "./tool/LexerGrammar.js";
+import { ToolListener } from "./tool/ToolListener.js";
 import { GrammarAST } from "./tool/ast/GrammarAST.js";
 import { GrammarRootAST } from "./tool/ast/GrammarRootAST.js";
 import type { RuleAST } from "./tool/ast/RuleAST.js";
@@ -42,6 +44,15 @@ import type { IGrammar, ITool } from "./types.js";
 
 /** The target generators whose `setUp` method was called already. */
 const initializedGenerators = new WeakSet<ITargetGenerator>();
+
+/** Result of an analysis run without target code generation. */
+export interface IAnalysisResult {
+    /** All processed grammars, including implicit lexer grammars and imports. */
+    grammars: Grammar[];
+
+    /** All issues reported during analysis, in the order they were emitted. */
+    issues: Issue[];
+}
 
 /** The main class in antlr-ng, which is used to do full grammar processing and output generation. */
 export class Tool implements ITool {
@@ -58,6 +69,9 @@ export class Tool implements ITool {
     private readonly logMgr: LogManager;
     /** Imported grammars, keyed by their normalized file path. */
     private readonly importedGrammars = new Map<string, Grammar>();
+
+    /** Token vocabularies of grammars processed in the current run, keyed by grammar name. */
+    private readonly analyzedVocabs = new Map<string, string>();
 
     /**
      * @param fileSystem The file system used for all grammar reading and output file writing.
@@ -80,6 +94,8 @@ export class Tool implements ITool {
             // Reset and (re)configure the error manager.
             this.errorManager.configure(this.toolConfiguration.messageFormatOptions);
             this.copiedVocabFiles.clear();
+            this.importedGrammars.clear();
+            this.analyzedVocabs.clear();
 
             if (this.toolConfiguration.grammarFiles.length === 0) {
                 this.errorManager.toolError(IssueCode.NoGrammarsFound);
@@ -116,6 +132,77 @@ export class Tool implements ITool {
         }
 
         return this.errorManager.errors === 0;
+    }
+
+    /**
+     * Analyzes grammars without generating target code or writing files.
+     *
+     * Imports and token vocabularies are resolved in memory, so `tokenVocab` grammars included in the analysis run
+     * don't need a `.tokens` file. Configured target generators and the output directory are ignored.
+     *
+     * @param parameters Details about the analysis run (grammar files, library path, options, etc.).
+     *
+     * @returns The processed grammars (including implicit lexer grammars and imports) and all issues.
+     */
+    public analyze(parameters: IToolConfiguration): IAnalysisResult {
+        const collector = new IssueCollector(this.errorManager);
+        const result: IAnalysisResult = { grammars: [], issues: collector.issues };
+
+        try {
+            const configuration: IToolConfiguration = {
+                ...parameters,
+                generators: [],
+                generationOptions: {
+                    ...parameters.generationOptions,
+                    atn: false,
+                    generateInterpreterData: false,
+                    outputDirectory: "",
+                },
+            };
+            this.toolConfiguration = configuration;
+            this.errorManager.configure(configuration.messageFormatOptions);
+            this.copiedVocabFiles.clear();
+            this.importedGrammars.clear();
+            this.analyzedVocabs.clear();
+            this.errorManager.addListener(collector);
+
+            if (configuration.grammarFiles.length === 0) {
+                this.errorManager.toolError(IssueCode.NoGrammarsFound);
+
+                return result;
+            }
+
+            const sortedGrammars = this.sortGrammarByTokenVocab(configuration.grammarFiles);
+            for (const root of sortedGrammars) {
+                if (collector.errors > 0) {
+                    break;
+                }
+
+                const g = this.createGrammar(root);
+                g.fileName = root.fileName;
+                this.process(g, configuration, false, undefined);
+                this.addAnalyzedGrammar(g, result.grammars);
+            }
+        } catch (e) {
+            const error = e instanceof Error ? e : new Error(String(e));
+            this.logInfo({ component: "tool", msg: error.stack ?? error.message });
+            this.errorManager.toolError(IssueCode.InternalError, error, error.message, "");
+        } finally {
+            this.errorManager.removeListener(collector);
+        }
+
+        return result;
+    }
+
+    /**
+     * Returns the token vocabulary registered for an analyzed grammar.
+     *
+     * @param grammarName The grammar name of the token vocabulary.
+     *
+     * @returns The serialized token vocabulary, or undefined if no grammar with that name was analyzed.
+     */
+    public getAnalyzedTokenVocab(grammarName: string): string | undefined {
+        return this.analyzedVocabs.get(grammarName);
     }
 
     /**
@@ -199,6 +286,10 @@ export class Tool implements ITool {
         if (this.errorManager.errors > prevErrors) {
             return;
         }
+
+        // Make the vocabulary available to other grammars in the same run (e.g. via tokenVocab) without writing a
+        // .tokens file.
+        this.analyzedVocabs.set(g.name, g.getTokenVocabOutput());
 
         // Build atn from AST.
         let factory: IATNFactory;
@@ -627,6 +718,26 @@ export class Tool implements ITool {
         }) ?? generators.at(0);
     }
 
+    /**
+     * Adds a processed grammar with its implicit lexer and imports to the analyzed grammar list.
+     *
+     * @param g The grammar to add.
+     * @param grammars The list to add it to.
+     */
+    private addAnalyzedGrammar(g: Grammar, grammars: Grammar[]): void {
+        if (!grammars.includes(g)) {
+            grammars.push(g);
+        }
+
+        if (g.implicitLexer) {
+            this.addAnalyzedGrammar(g.implicitLexer, grammars);
+        }
+
+        for (const imported of g.getAllImportedGrammars()) {
+            this.addAnalyzedGrammar(imported, grammars);
+        }
+    }
+
     private processGrammarsOnCommandLine(): void {
         // Processing changes the grammars, so each generator gets its own copy of them. Without a generator the
         // grammars are processed once, which only works for grammars with the language None.
@@ -719,5 +830,24 @@ export class Tool implements ITool {
         ClassFactory.createTool = (fileSystem?: IFileSystem) => {
             return new Tool(fileSystem);
         };
+    }
+}
+
+/** Collects all issues of an analysis run. */
+class IssueCollector extends ToolListener {
+    public readonly issues: Issue[] = [];
+    public errors = 0;
+
+    public override info(_msg: string): void {
+        // Analysis callers consume the returned issues and don't need informational messages.
+    }
+
+    public override error(issue: Issue): void {
+        this.errors++;
+        this.issues.push(issue);
+    }
+
+    public override warning(issue: Issue): void {
+        this.issues.push(issue);
     }
 }

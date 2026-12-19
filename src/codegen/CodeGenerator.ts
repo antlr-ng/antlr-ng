@@ -3,7 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { ATNSerializer, Token } from "antlr4ng";
+import { ATNSerializer } from "antlr4ng";
 
 import { Constants } from "../Constants.js";
 import { Grammar } from "../tool/Grammar.js";
@@ -233,7 +233,7 @@ export class CodeGenerator {
     public writeVocabFile(): void {
         const fileName = this.getVocabFileName();
         if (fileName) {
-            const tokenVocabSerialization = this.getTokenVocabOutput();
+            const tokenVocabSerialization = this.g.getTokenVocabOutput();
             this.writeFile(tokenVocabSerialization, fileName);
         }
     }
@@ -324,51 +324,6 @@ export class CodeGenerator {
         }
 
         return dirname(fileNameWithPath);
-    }
-
-    /**
-     * Generates a token vocab file with all the token names/types. For example:
-     * ```
-     *  ID=7
-     *  FOR=8
-     *  'for'=8
-     * ```
-     * This is independent of the target language and used by antlr-ng internally.
-     *
-     * @returns The token vocab file as a string template.
-     */
-    protected getTokenVocabOutput(): string {
-        const lines: string[] = [];
-
-        // Determine the longest token name length, so we can align the output.
-        let longestNameLength = 0;
-        for (const key of this.g.tokenNameToTypeMap.keys()) {
-            if (key.length > longestNameLength) {
-                longestNameLength = key.length;
-            }
-        }
-
-        for (const key of this.g.stringLiteralToTypeMap.keys()) {
-            if (key.length > longestNameLength) {
-                longestNameLength = key.length;
-            }
-        }
-
-        // Make constants for the token names.
-        for (const [key, value] of this.g.tokenNameToTypeMap) {
-            if (value >= Token.MIN_USER_TOKEN_TYPE) {
-                lines.push(`${key.padEnd(longestNameLength, " ")} = ${value}`);
-            }
-        }
-
-        // Ditto for the strings.
-        for (const [key, value] of this.g.stringLiteralToTypeMap) {
-            if (value >= Token.MIN_USER_TOKEN_TYPE) {
-                lines.push(`${key.padEnd(longestNameLength, " ")} = ${value}`);
-            }
-        }
-
-        return lines.join("\n");
     }
 
     /**
