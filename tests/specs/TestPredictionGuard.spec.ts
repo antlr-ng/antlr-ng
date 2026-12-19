@@ -62,7 +62,7 @@ const generateParser = (generator: ITargetGenerator, grammarText: string, forceA
     const factory = new ParserATNFactory(grammar);
     grammar.atn = factory.createATN();
 
-    const gen = new CodeGenerator(grammar, generator, config.generationOptions);
+    const gen = new CodeGenerator({ grammar, targetGenerator: generator, generationOptions: config.generationOptions });
 
     return gen.generateParser(config.generationOptions);
 };

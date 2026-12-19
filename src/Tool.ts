@@ -309,7 +309,9 @@ export class Tool implements ITool {
 
         let codeGenerator;
         if (genCode) {
-            codeGenerator = new CodeGenerator(g, targetGenerator, this.toolConfiguration.generationOptions);
+            codeGenerator = new CodeGenerator({
+                grammar: g, targetGenerator, generationOptions: this.toolConfiguration.generationOptions,
+            });
         }
 
         if (codeGenerator && this.toolConfiguration.generationOptions.atn) {
@@ -332,7 +334,9 @@ export class Tool implements ITool {
 
         // Generate code.
         if (genCode && codeGenerator) {
-            const gen = new CodeGenPipeline(g, codeGenerator, this.toolConfiguration.generationOptions);
+            const gen = new CodeGenPipeline({
+                grammar: g, gen: codeGenerator, options: this.toolConfiguration.generationOptions,
+            });
             gen.process();
         }
     }

@@ -22,6 +22,21 @@ import type { ToolLanguage } from "./TargetLanguage.js";
 export { noTargetLanguage, targetLanguages } from "./TargetLanguage.js";
 export type { NoLanguage, SupportedLanguage, ToolLanguage } from "./TargetLanguage.js";
 
+/** The parameters for creating a code generator. */
+interface ICodeGeneratorParameters {
+    /** The grammar to generate code for. */
+    grammar: Grammar;
+
+    /**
+     * The generator for the target code. Without one, only the language independent files (interpreter data, token
+     * vocabulary, ATN diagrams) can be written.
+     */
+    targetGenerator?: ITargetGenerator;
+
+    /** The generation options. */
+    generationOptions: IGenerationOptions;
+}
+
 /** Language identifiers are re-exported here for backwards compatibility. */
 /**
  * The grammar language, which may be set to `None` for metadata-only output.
@@ -31,19 +46,20 @@ export type { NoLanguage, SupportedLanguage, ToolLanguage } from "./TargetLangua
 /** General controller for code gen. */
 export class CodeGenerator {
     public readonly language: ToolLanguage;
+    public readonly generationOptions: IGenerationOptions;
 
+    private g: Grammar;
     private readonly generator?: ITargetGenerator;
 
     /**
-     * @param g The grammar to generate code for.
-     * @param targetGenerator The generator for the target code. Without one, only the language independent files
-     *                        (interpreter data, token vocabulary, ATN diagrams) can be written.
-     * @param generationOptions The generation options.
+     * @param parameters The grammar, the optional target generator and the generation options.
      */
-    public constructor(private g: Grammar, targetGenerator: ITargetGenerator | undefined,
-        public readonly generationOptions: IGenerationOptions) {
+    public constructor(parameters: ICodeGeneratorParameters) {
+        const { grammar, targetGenerator, generationOptions } = parameters;
 
+        this.g = grammar;
         this.generator = targetGenerator;
+        this.generationOptions = generationOptions;
         this.language = this.g.getLanguage();
     }
 
@@ -354,8 +370,10 @@ export class CodeGenerator {
     }
 
     private createController(forceAtn?: boolean): OutputModelController {
-        const factory = new ParserFactory(this, this.g, forceAtn);
-        const controller = new OutputModelController(factory, this.g.tool.errorManager, this.g);
+        const factory = new ParserFactory({ gen: this, grammar: this.g, forceAtn });
+        const controller = new OutputModelController({
+            factory, errorManager: this.g.tool.errorManager, grammar: this.g,
+        });
         factory.controller = controller;
 
         return controller;

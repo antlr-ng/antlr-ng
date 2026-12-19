@@ -57,7 +57,9 @@ export class InvokeRule extends RuleElement implements ILabeledOp {
 
         const arg = ast.getFirstChildWithType(ANTLRv4Parser.ARG_ACTION) as ActionAST | null;
         if (arg !== null) {
-            this.argExprsChunks = ActionTranslator.translateAction(factory, rf, arg.token!, arg);
+            this.argExprsChunks = ActionTranslator.translateAction({
+                factory, rf, tokenWithinAction: arg.token!, node: arg,
+            });
         }
 
         // If action refs rule as rule name not label, we need to define implicit label.

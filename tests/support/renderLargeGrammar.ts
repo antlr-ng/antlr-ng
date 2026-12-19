@@ -65,8 +65,10 @@ const result: Record<string, number | string> = { errors: g.tool.getNumErrors() 
 const options = parameters.generationOptions;
 for (const generator of generators) {
     generator.setUp();
-    const gen = new CodeGenerator(g, generator, options);
-    const lexerGen = new CodeGenerator(g.implicitLexer!, generator, options);
+    const gen = new CodeGenerator({ grammar: g, targetGenerator: generator, generationOptions: options });
+    const lexerGen = new CodeGenerator({
+        grammar: g.implicitLexer!, targetGenerator: generator, generationOptions: options,
+    });
 
     // C++ renders most of the listener and visitor code in the declaration (header) files.
     const variants = generator.needsDeclarationFile ? [false, true] : [false];

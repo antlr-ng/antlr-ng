@@ -30,7 +30,9 @@ export class Action extends RuleElement {
             super(factory, ast);
             const rf = factory.getCurrentRuleFunction();
             if (ast) {
-                this.chunks = ActionTranslator.translateAction(factory, rf, ast.token!, ast);
+                this.chunks = ActionTranslator.translateAction({
+                    factory, rf, tokenWithinAction: ast.token!, node: ast,
+                });
             }
         } else {
             const [factory, ctx, action] = args as [IOutputModelFactory, StructDecl | undefined, Lines];
@@ -43,7 +45,9 @@ export class Action extends RuleElement {
                 ast.resolver = rf.rule;
                 action.forEach((line) => {
                     if (line !== undefined) {
-                        this.chunks.push(...ActionTranslator.translateActionChunk(factory, rf, line, ast));
+                        this.chunks.push(...ActionTranslator.translateActionChunk({
+                            factory, rf, action: line, node: ast,
+                        }));
                     }
                 });
             } else {

@@ -25,6 +25,42 @@ import type { RuleFunction } from "./model/RuleFunction.js";
 import type { SrcOp } from "./model/SrcOp.js";
 import type { CodeBlock } from "./model/decl/CodeBlock.js";
 
+/** The parameters for a rule or token reference. */
+export interface IElementRefParameters {
+    /** The AST node of the reference. */
+    id: GrammarAST;
+
+    /** The label of the reference, if there is one. */
+    label: GrammarAST | null;
+
+    /** The argument action of the reference, if there is one. */
+    args: GrammarAST | null;
+}
+
+/** The parameters for a set match. */
+export interface ISetMatchParameters {
+    /** The AST node of the set. */
+    setAST: GrammarAST;
+
+    /** The label of the set, if there is one. */
+    label: GrammarAST | null;
+
+    /** Whether the set is inverted (`~`). */
+    invert: boolean;
+}
+
+/** The parameters for a choice block (a block without an EBNF operator). */
+export interface IChoiceBlockParameters {
+    /** The AST node of the block. */
+    blkAST: BlockAST;
+
+    /** The code blocks of the alternatives in the block. */
+    alts: CodeBlockForAlt[];
+
+    /** The label of the block, if there is one. */
+    label: GrammarAST | null;
+}
+
 export interface IOutputModelFactory {
     readonly grammar: Grammar;
 
@@ -52,13 +88,13 @@ export interface IOutputModelFactory {
 
     epsilon(alt: Alternative, outerMost: boolean): CodeBlockForAlt | undefined;
 
-    ruleRef(ID: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): SrcOp[] | undefined;
+    ruleRef(parameters: IElementRefParameters): SrcOp[] | undefined;
 
-    tokenRef(ID: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null>;
+    tokenRef(parameters: IElementRefParameters): Array<SrcOp | null>;
 
     stringRef(ID: GrammarAST, label: GrammarAST | null): Array<SrcOp | null>;
 
-    set(setAST: GrammarAST, label: GrammarAST | null, invert: boolean): Array<SrcOp | null>;
+    set(parameters: ISetMatchParameters): Array<SrcOp | null>;
 
     wildcard(ast: GrammarAST, labelAST: GrammarAST | null): SrcOp[] | undefined;
 
@@ -66,7 +102,7 @@ export interface IOutputModelFactory {
 
     sempred(ast: ActionAST): SrcOp[] | undefined;
 
-    getChoiceBlock(blkAST: BlockAST, alts: CodeBlockForAlt[], label: GrammarAST | null): Choice | undefined;
+    getChoiceBlock(parameters: IChoiceBlockParameters): Choice | undefined;
 
     getEBNFBlock(ebnfRoot: GrammarAST | null, alts: CodeBlockForAlt[]): Choice | undefined;
 

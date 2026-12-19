@@ -76,7 +76,7 @@ export class BuildDependencyGenerator {
         this.g = g;
         this.options = options;
         this.libDir = libDir;
-        this.generator = new CodeGenerator(g, targetGenerator, options);
+        this.generator = new CodeGenerator({ grammar: g, targetGenerator, generationOptions: options });
     }
 
     /**

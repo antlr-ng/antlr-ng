@@ -7,13 +7,39 @@ import type { IGenerationOptions } from "../config/config.js";
 import { Grammar } from "../tool/Grammar.js";
 import { CodeGenerator } from "./CodeGenerator.js";
 
+/** The parameters for creating a code generation pipeline. */
+interface ICodeGenPipelineParameters {
+    /** The grammar to generate code for. */
+    grammar: Grammar;
+
+    /** The code generator for the grammar. */
+    gen: CodeGenerator;
+
+    /** The generation options. */
+    options: IGenerationOptions;
+}
+
+/** The parameters for writing a generated recognizer. */
+interface IWriteRecognizerParameters {
+    /** The generated code. */
+    generatedText: string;
+
+    /** The code generator which writes the file. */
+    gen: CodeGenerator;
+
+    /** Whether the code is for a declaration (header) file. */
+    header: boolean;
+}
+
 export class CodeGenPipeline {
     private readonly g: Grammar;
     private readonly codeGenerator: CodeGenerator;
+    private options: IGenerationOptions;
 
-    public constructor(g: Grammar, gen: CodeGenerator, private options: IGenerationOptions) {
-        this.g = g;
+    public constructor({ grammar, gen, options }: ICodeGenPipelineParameters) {
+        this.g = grammar;
         this.codeGenerator = gen;
+        this.options = options;
     }
 
     public process(): void {
@@ -44,25 +70,25 @@ export class CodeGenPipeline {
             if (this.options.generateDeclarationFile) {
                 const lexer = this.codeGenerator.generateLexer(this.options, true); // Header file if needed.
                 if (this.g.tool.errorManager.errors === errorCount) {
-                    this.writeRecognizer(lexer, this.codeGenerator, true);
+                    this.writeRecognizer({ generatedText: lexer, gen: this.codeGenerator, header: true });
                 }
             }
 
             const lexer = this.codeGenerator.generateLexer(this.options, false);
             if (this.g.tool.errorManager.errors === errorCount) {
-                this.writeRecognizer(lexer, this.codeGenerator, false);
+                this.writeRecognizer({ generatedText: lexer, gen: this.codeGenerator, header: false });
             }
         } else {
             if (this.options.generateDeclarationFile) {
                 const parser = this.codeGenerator.generateParser(this.options, true);
                 if (this.g.tool.errorManager.errors === errorCount) {
-                    this.writeRecognizer(parser, this.codeGenerator, true);
+                    this.writeRecognizer({ generatedText: parser, gen: this.codeGenerator, header: true });
                 }
             }
 
             const parser = this.codeGenerator.generateParser(this.options, false);
             if (this.g.tool.errorManager.errors === errorCount) {
-                this.writeRecognizer(parser, this.codeGenerator, false);
+                this.writeRecognizer({ generatedText: parser, gen: this.codeGenerator, header: false });
             }
 
             if (this.options.generateListener) {
@@ -125,7 +151,7 @@ export class CodeGenPipeline {
         this.codeGenerator.writeVocabFile();
     }
 
-    protected writeRecognizer(generatedText: string, gen: CodeGenerator, header: boolean): void {
+    protected writeRecognizer({ generatedText, gen, header }: IWriteRecognizerParameters): void {
         gen.writeRecognizer(generatedText, header);
     }
 }

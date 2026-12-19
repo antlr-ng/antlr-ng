@@ -114,7 +114,7 @@ export class SourceGenTriggers extends TreeParser {
             }
 
             if (ebnfRoot === null) {
-                result = [this.controller!.getChoiceBlock(blk as BlockAST, alts, label)];
+                result = [this.controller!.getChoiceBlock({ blkAST: blk as BlockAST, alts, label })];
             } else {
                 const choice = this.controller!.getEBNFBlock(ebnfRoot, alts);
                 this.hasLookaheadBlock ||= choice instanceof PlusBlock || choice instanceof StarBlock;
@@ -141,7 +141,7 @@ export class SourceGenTriggers extends TreeParser {
             result.altCodeBlock = a.altCodeBlock;
             result.ops = a.ops;
 
-            this.controller!.finishAlternative(result.altCodeBlock!, result.ops, outerMost);
+            this.controller!.finishAlternative({ blk: result.altCodeBlock!, ops: result.ops, outerMost });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -601,7 +601,7 @@ export class SourceGenTriggers extends TreeParser {
             }
 
             this.match(this.input, Constants.Up);
-            result = this.controller!.set(set, label, invert);
+            result = this.controller!.set({ setAST: set, label, invert });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -785,7 +785,7 @@ export class SourceGenTriggers extends TreeParser {
                 this.match(this.input, Constants.Up);
             }
 
-            result = this.controller!.ruleRef(ruleRef, label, argAction ?? null);
+            result = this.controller!.ruleRef({ id: ruleRef, label, args: argAction ?? null });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -860,7 +860,7 @@ export class SourceGenTriggers extends TreeParser {
                             this.matchAny();
                             this.match(this.input, Constants.Up);
 
-                            result = this.controller!.tokenRef(tokenRef, label, argAction);
+                            result = this.controller!.tokenRef({ id: tokenRef, label, args: argAction });
                         } else {
                             if (lookahead4 >= Constants.Down && lookahead4 <= Constants.Up) {
                                 const tokenRef = this.match(this.input, ANTLRv4Lexer.TOKEN_REF)!;
@@ -868,7 +868,7 @@ export class SourceGenTriggers extends TreeParser {
                                 this.matchAny();
                                 this.match(this.input, Constants.Up);
 
-                                result = this.controller!.tokenRef(tokenRef, label, null);
+                                result = this.controller!.tokenRef({ id: tokenRef, label, args: null });
                             } else {
                                 const mark = this.input.mark();
                                 const lastIndex = this.input.index;
@@ -892,7 +892,7 @@ export class SourceGenTriggers extends TreeParser {
                             this.matchAny();
                             this.match(this.input, Constants.Up);
 
-                            result = this.controller!.tokenRef(tokenRef, label, null);
+                            result = this.controller!.tokenRef({ id: tokenRef, label, args: null });
                         } else {
                             const mark = this.input.mark();
                             const lastIndex = this.input.index;
@@ -915,7 +915,7 @@ export class SourceGenTriggers extends TreeParser {
                         || (lookahead2 >= ANTLRv4Lexer.OPTIONAL && lookahead2 <= ANTLRv4Lexer.POSITIVE_CLOSURE)
                         || (lookahead2 >= ANTLRv4Lexer.SET && lookahead2 <= ANTLRv4Lexer.WILDCARD)) {
                         const tokenRef = this.match(this.input, ANTLRv4Lexer.TOKEN_REF)!;
-                        result = this.controller!.tokenRef(tokenRef, label, null);
+                        result = this.controller!.tokenRef({ id: tokenRef, label, args: null });
                     } else {
                         const mark = this.input.mark();
                         const lastIndex = this.input.index;

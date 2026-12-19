@@ -50,6 +50,39 @@ import { TokenPropertyRefType } from "./model/chunk/TokenPropertyRefType.js";
 import { TokenRef } from "./model/chunk/TokenRef.js";
 import { StructDecl } from "./model/decl/StructDecl.js";
 
+/** The parameters for translating an action. */
+interface ITranslateActionParameters {
+    /** The factory which creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The rule function which contains the action, if there is one. */
+    rf?: RuleFunction;
+
+    /** The token of the action, including its curly braces. */
+    tokenWithinAction: Token | null;
+
+    /** The AST node of the action. */
+    node: ActionAST;
+}
+
+/** The parameters for translating a piece of action text. */
+interface ITranslateActionChunkParameters {
+    /** The factory which creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The rule function which contains the action, if there is one. */
+    rf?: RuleFunction;
+
+    /** The action text to translate. */
+    action: string;
+
+    /** The AST node of the action. */
+    node: ActionAST;
+
+    /** The token used to report issues in the action. */
+    refToken?: Token;
+}
+
 export class ActionTranslator implements IActionSplitterListener {
     public static readonly thisRulePropToModelMap = new Map<string, typeof RulePropertyRef>([
         ["start", ThisRulePropertyRefStart],
@@ -88,8 +121,7 @@ export class ActionTranslator implements IActionSplitterListener {
         this.targetGenerator = this.gen.targetGenerator;
     }
 
-    public static translateAction(factory: IOutputModelFactory, rf: RuleFunction | undefined,
-        tokenWithinAction: Token | null, node: ActionAST): ActionChunk[] {
+    public static translateAction({ factory, rf, tokenWithinAction, node }: ITranslateActionParameters): ActionChunk[] {
         let action = tokenWithinAction!.text!;
         if (action.startsWith("{")) {
             const firstCurly = action.indexOf("{");
@@ -99,11 +131,11 @@ export class ActionTranslator implements IActionSplitterListener {
             }
         }
 
-        return ActionTranslator.translateActionChunk(factory, rf, action, node, tokenWithinAction!);
+        return ActionTranslator.translateActionChunk({ factory, rf, action, node, refToken: tokenWithinAction! });
     }
 
-    public static translateActionChunk(factory: IOutputModelFactory, rf: RuleFunction | undefined,
-        action: string, node: ActionAST, refToken?: Token): ActionChunk[] {
+    public static translateActionChunk(
+        { factory, rf, action, node, refToken }: ITranslateActionChunkParameters): ActionChunk[] {
         const translator = new ActionTranslator(factory, node);
         translator.rf = rf ?? undefined;
 
@@ -249,7 +281,9 @@ export class ActionTranslator implements IActionSplitterListener {
             component: "action-translator",
             msg: "setAttr " + x.text + " " + rhs.text
         });
-        const rhsChunks = ActionTranslator.translateActionChunk(this.factory, this.rf, rhs.text!, this.node, x);
+        const rhsChunks = ActionTranslator.translateActionChunk({
+            factory: this.factory, rf: this.rf, action: rhs.text!, node: this.node, refToken: x,
+        });
         const s = new SetAttr(this.nodeContext!, x.text!, this.targetGenerator.escapeIfNeeded(x.text!), rhsChunks);
         this.chunks.push(s);
     }
@@ -272,7 +306,9 @@ export class ActionTranslator implements IActionSplitterListener {
         });
 
         const r = this.factory.grammar.getRule(x.text!);
-        const rhsChunks = ActionTranslator.translateActionChunk(this.factory, this.rf, rhs, this.node);
+        const rhsChunks = ActionTranslator.translateActionChunk({
+            factory: this.factory, rf: this.rf, action: rhs, node: this.node,
+        });
         const s = new SetNonLocalAttr(this.nodeContext!, x.text!, y.text!, this.targetGenerator.escapeIfNeeded(y.text!),
             r!.index, rhsChunks);
         this.chunks.push(s);
