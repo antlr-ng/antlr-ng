@@ -172,7 +172,7 @@ describe("Tool coverage", () => {
                 // The tool uses the copy from now on, and the dependency list names it.
                 const tool = new Tool(fileSystem);
                 const g = tool.loadGrammar(dir + "/src/P.g4");
-                const parser = new TokenVocabParser(g, dir + "/out", config.lib);
+                const parser = new TokenVocabParser({ g, outputDirectory: dir + "/out", libDirectory: config.lib });
                 expect(parser.load().get("ID")).toBe(1);
                 expect(parser.sourceVocabFile).toBeUndefined();
 

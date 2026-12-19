@@ -172,7 +172,7 @@ export class LeftRecursiveRuleTransformer {
         // Update Rule to just one alt and add prec alt.
         const arg = r.ast.getFirstChildWithType(ANTLRv4Parser.ARG_ACTION) as ActionAST | null;
         if (arg !== null) {
-            r.args = ScopeParser.parseTypedArgList(arg, arg.getText(), this.g);
+            r.args = ScopeParser.parseTypedArgList({ action: arg, s: arg.getText(), g: this.g });
             r.args.type = DictType.Argument;
             r.args.ast = arg;
             arg.resolver = r.alt[1];

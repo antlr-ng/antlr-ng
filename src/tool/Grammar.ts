@@ -996,7 +996,9 @@ export class Grammar implements IGrammar, IAttributeResolver {
         const vocab = this.getOptionString("tokenVocab");
         if (vocab) {
             const outputDir = options.outputDirectory;
-            const vParser = new TokenVocabParser(this, outputDir, this.tool.toolConfiguration.lib);
+            const vParser = new TokenVocabParser({
+                g: this, outputDirectory: outputDir, libDirectory: this.tool.toolConfiguration.lib
+            });
             const tokens = vParser.load();
             this.sourceVocabFile = vParser.sourceVocabFile;
             this.tool.logInfo({ component: "grammar", msg: `tokens=${JSON.stringify(tokens)}` });
