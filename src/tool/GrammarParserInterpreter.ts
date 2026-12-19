@@ -15,6 +15,66 @@ import type { IGrammar, IGrammarParserInterpreter } from "../types.js";
 import { GrammarInterpreterRuleContext } from "./GrammarInterpreterRuleContext.js";
 import { LeftRecursiveRule } from "./LeftRecursiveRule.js";
 
+/** The parameters for deriving a temporary parser interpreter from an existing parser. */
+interface ITempParserInterpreterParameters {
+    /** The grammar from which to derive alternative numbers and alternative labels. */
+    g: IGrammar;
+
+    /**
+     * The parser to derive from. It is not modified and can be either a generated or interpreted parser. Its token
+     * stream *is* reset/seek()'d.
+     */
+    originalParser: Parser;
+
+    /**
+     * The token stream to use with the new parser. This will often be just the token stream within the original
+     * parser but here it is for flexibility.
+     */
+    tokens: TokenStream;
+}
+
+/** The parameters for getting all possible parse trees of an ambiguous decision. */
+interface IAllParseTreesParameters extends ITempParserInterpreterParameters {
+    /** Which decision to try different alternatives for. */
+    decision: number;
+
+    /** The set of alternatives to try while re-parsing. */
+    alts: BitSet;
+
+    /** The index of the first token of the ambiguous input or other input of interest. */
+    startIndex: number;
+
+    /**
+     * The index of the last token of the ambiguous input. The start and stop indexes are used primarily to identify
+     * how much of the resulting parse tree to return.
+     */
+    stopIndex: number;
+
+    /**
+     * The start rule for the entire grammar, not the ambiguous decision. We re-parse the entire input and so we need
+     * the original start rule.
+     */
+    startRuleIndex: number;
+}
+
+/** The parameters for getting the parse trees of all alternatives of a decision. */
+interface ILookaheadParseTreesParameters extends ITempParserInterpreterParameters {
+    /** The parser for context information. */
+    originalParser: ParserInterpreter;
+
+    /** The start rule for the entire grammar. */
+    startRuleIndex: number;
+
+    /** The decision to try different alternatives for. */
+    decision: number;
+
+    /** The index of the first token of the ambiguous input. */
+    startIndex: number;
+
+    /** The index of the last token of the ambiguous input. */
+    stopIndex: number;
+}
+
 /**
  * A heavier weight {@link ParserInterpreter} that creates parse trees that track alternative numbers for subtree roots.
  */
@@ -113,29 +173,20 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
      * Nodes in the returned ambig trees are independent of the original parse tree (constructed while
      * identifying/creating ambiguityInfo).
      *
-     * @param g From which grammar should we drive alternative numbers and alternative labels.
-     * @param originalParser The parser used to create ambiguityInfo; it is not modified by this routine and can be
-     *                       either a generated or interpreted parser. It's token stream *is* reset/seek()'d.
-     * @param tokens A stream of tokens to use with the temporary parser. This will often be just the token stream
-     *               within the original parser but here it is for flexibility.
-     * @param decision Which decision to try different alternatives for.
-     * @param alts The set of alternatives to try while re-parsing.
-     * @param startIndex The index of the first token of the ambiguous input or other input of interest.
-     * @param stopIndex The index of the last token of the ambiguous input. The start and stop indexes are used
-     *                  primarily to identify how much of the resulting parse tree to return.
-     * @param startRuleIndex The start rule for the entire grammar, not the ambiguous decision. We re-parse the entire
-     *                       input and so we need the original start rule.
+     * @param parameters The grammar, the original parser and its tokens, the decision with the alternatives to try
+     *                   and the range of the ambiguous input.
      * @returns The list of all possible interpretations of the input for the decision in ambiguityInfo. The actual
      *          interpretation chosen by the parser is always given first because this method retests the input in
      *          alternative order and ANTLR always resolves ambiguities by choosing the first alternative that matches
      *          the input.
      */
-    public static getAllPossibleParseTrees(g: IGrammar, originalParser: Parser, tokens: TokenStream, decision: number,
-        alts: BitSet, startIndex: number, stopIndex: number, startRuleIndex: number): ParserRuleContext[] {
+    public static getAllPossibleParseTrees(parameters: IAllParseTreesParameters): ParserRuleContext[] {
+        const { g, originalParser, tokens, decision, alts, startIndex, startRuleIndex } = parameters;
+        let stopIndex = parameters.stopIndex;
         const trees = new Array<ParserRuleContext>();
 
         // Create a new parser interpreter to parse the ambiguous sub phrase.
-        const parser = GrammarParserInterpreter.deriveTempParserInterpreter(g, originalParser, tokens);
+        const parser = GrammarParserInterpreter.deriveTempParserInterpreter({ g, originalParser, tokens });
 
         // If we are pointing at EOF token.
         if (stopIndex >= (tokens.size - 1)) {
@@ -182,20 +233,15 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
      * from the start symbol. It's not easy to restart parsing somewhere in the middle like a continuation because
      * our call stack does not match the tree stack because of left recursive rule rewriting.
      *
-     * @param g The grammar from which to derive alternative numbers and alternative labels.
-     * @param originalParser The parser for context information.
-     * @param tokens The token stream to use with the new parser.
-     * @param startRuleIndex The start rule for the entire grammar.
-     * @param decision The decision to try different alternatives for.
-     * @param startIndex The index of the first token of the ambiguous input.
-     * @param stopIndex The index of the last token of the ambiguous input.
+     * @param parameters The grammar, the original parser and its tokens, the start rule, the decision and the range
+     *                   of the input of interest.
      */
-    public static getLookaheadParseTrees(g: IGrammar, originalParser: ParserInterpreter, tokens: TokenStream,
-        startRuleIndex: number, decision: number, startIndex: number, stopIndex: number): ParserRuleContext[] {
+    public static getLookaheadParseTrees(parameters: ILookaheadParseTreesParameters): ParserRuleContext[] {
+        const { g, originalParser, tokens, startRuleIndex, decision, startIndex, stopIndex } = parameters;
         const trees = new Array<ParserRuleContext>();
 
         // Create a new parser interpreter to parse the ambiguous sub phrase.
-        const parser = GrammarParserInterpreter.deriveTempParserInterpreter(g, originalParser, tokens);
+        const parser = GrammarParserInterpreter.deriveTempParserInterpreter({ g, originalParser, tokens });
         const decisionState = originalParser.atn.decisionToState[decision];
 
         for (let alt = 1; alt <= decisionState.transitions.length; alt++) {
@@ -237,14 +283,12 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
      * compute outer alternative numbers for parse tree nodes. A parser of the same type is created for subclasses
      * of {@link ParserInterpreter}.
      *
-     * @param g The grammar from which to derive alternative numbers and alternative labels.
-     * @param originalParser The parser to derive from.
-     * @param tokens The token stream to use with the new parser.
+     * @param parameters The grammar, the parser to derive from and the token stream to use with the new parser.
      *
      * @returns A new parser that can be used to parse the same input as the original parser.
      */
-    public static deriveTempParserInterpreter(g: IGrammar, originalParser: Parser,
-        tokens: TokenStream): ParserInterpreter {
+    public static deriveTempParserInterpreter(parameters: ITempParserInterpreterParameters): ParserInterpreter {
+        const { g, originalParser, tokens } = parameters;
         let parser: ParserInterpreter;
         if (originalParser instanceof ParserInterpreter) {
             try {

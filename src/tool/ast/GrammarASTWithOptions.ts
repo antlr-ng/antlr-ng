@@ -43,7 +43,9 @@ export abstract class GrammarASTWithOptions extends GrammarAST {
         } else {
             let v: string | null = value.getText();
             if (v && (v.startsWith("'") || v.startsWith("\""))) {
-                v = CharSupport.getStringFromGrammarStringLiteral(v, this.g, { line: 1, column: 0 }) ?? "";
+                v = CharSupport.getStringFromGrammarStringLiteral({
+                    literal: v, grammar: this.g, position: { line: 1, column: 0 },
+                }) ?? "";
             }
 
             return v;

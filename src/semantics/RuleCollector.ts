@@ -46,7 +46,7 @@ export class RuleCollector extends GrammarTreeVisitor {
         const numAlts = parameters.block!.children.length;
         let r: Rule;
         if (LeftRecursiveRuleAnalyzer.hasImmediateRecursiveRuleRefs(rule, id.getText())) {
-            r = new LeftRecursiveRule(this.g, id.getText(), rule);
+            r = new LeftRecursiveRule({ g: this.g, name: id.getText(), ast: rule });
         } else {
             r = new Rule(this.g, id.getText(), rule, numAlts);
         }

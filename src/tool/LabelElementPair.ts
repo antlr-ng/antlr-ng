@@ -10,6 +10,21 @@ import { Grammar } from "./Grammar.js";
 import { LabelType } from "./LabelType.js";
 import { GrammarAST } from "./ast/GrammarAST.js";
 
+/** The parameters for creating a label/element pair. */
+interface ILabelElementPairParameters {
+    /** The grammar containing the label. */
+    g: Grammar;
+
+    /** The label node. */
+    label: GrammarAST;
+
+    /** The labeled element. */
+    element: GrammarAST;
+
+    /** The token type of the label operator (`=` or `+=`). */
+    labelOp: number;
+}
+
 export class LabelElementPair {
     public label: GrammarAST;
     public element: GrammarAST;
@@ -17,7 +32,8 @@ export class LabelElementPair {
 
     private static readonly tokenTypeForTokens = new BitSet();
 
-    public constructor(g: Grammar, label: GrammarAST, element: GrammarAST, labelOp: number) {
+    public constructor(parameters: ILabelElementPairParameters) {
+        const { g, label, element, labelOp } = parameters;
         this.label = label;
         this.element = element;
 

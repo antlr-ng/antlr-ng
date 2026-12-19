@@ -82,7 +82,9 @@ export abstract class EscapeSequenceParsing {
                 offset = hexEndOffset;
             }
 
-            const codePointValue = CharSupport.parseHexValue(s, hexStartOffset, hexEndOffset);
+            const codePointValue = CharSupport.parseHexValue({
+                cstr: s, startOff: hexStartOffset, endOff: hexEndOffset,
+            });
             if (codePointValue === -1 || codePointValue > Character.MAX_CODE_POINT) {
                 return EscapeSequenceParsing.invalid(startOff, startOff + 6 - 1);
             }

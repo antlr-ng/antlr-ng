@@ -15,6 +15,84 @@ import {
 
 import { Grammar } from "./Grammar.js";
 
+/** The parameters for rendering the DOT description of a state machine. */
+interface IDOTFromStateParameters {
+    /** The state to start from. All states reachable from it are included. */
+    startState: ATNState;
+
+    /** Whether the state machine belongs to a lexer. Defaults to false. */
+    isLexer?: boolean;
+
+    /** The names of the rules, used to label rule transitions. Defaults to the rule names of the grammar. */
+    ruleNames?: string[];
+}
+
+/** The parameters for rendering a DFA. */
+interface IDfaRenderParameters {
+    /** The name of the graph. */
+    name: string;
+
+    /** The direction of the graph layout. */
+    rankdir: string;
+
+    /** The states of the DFA. */
+    states: ATNState[];
+
+    /** The rendered edges of the DFA. */
+    edges: string[];
+}
+
+/** The parameters for rendering a state. */
+interface IStateRenderParameters {
+    /** The label of the state. */
+    label: string;
+
+    /** The name of the state node. */
+    name: string;
+
+    /** The outgoing transitions of the state. */
+    transitions: Transition[];
+}
+
+/** The parameters for rendering a rule stop state. */
+interface IStopStateRenderParameters {
+    /** The label of the state. */
+    label: string;
+
+    /** The name of the state node. */
+    name: string;
+
+    /** The index of the action executed in this state, or -1 if there is none. Defaults to -1. */
+    actionIndex?: number;
+
+    /** Whether to render the state as a box instead of a double circle. Defaults to false. */
+    useBox?: boolean;
+}
+
+/** The parameters for rendering an edge. */
+interface IEdgeRenderParameters {
+    /** The name of the source state node. */
+    src: string;
+
+    /** The name of the target state node. */
+    target: string;
+
+    /** The label of the edge. */
+    label: string;
+
+    /** The arrowhead style of the edge. */
+    arrowHead: string;
+
+    /** The index of the transition in the source state, or -1 if the state has only one transition. */
+    transitionIndex: number;
+}
+
+/** The parameters for rendering an epsilon edge. */
+interface IEpsilonEdgeRenderParameters extends IEdgeRenderParameters {
+    /** Whether the edge is a loopback edge. Defaults to false. */
+    loopback?: boolean;
+}
+
 /** The DOT (part of graphviz) generation aspect. */
 export class DOTGenerator {
     private arrowhead = "normal";
@@ -29,8 +107,9 @@ export class DOTGenerator {
      * @returns A string containing a DOT description that, when displayed, will show the incoming state machine
      *          visually. All nodes reachable from startState will be included.
      */
-    public getDOTFromState(startState: ATNState, isLexer = false, ruleNames?: string[]): string {
-        ruleNames ??= Array.from(this.grammar.rules.keys());
+    public getDOTFromState(parameters: IDOTFromStateParameters): string {
+        const { startState, isLexer = false } = parameters;
+        const ruleNames = parameters.ruleNames ?? Array.from(this.grammar.rules.keys());
 
         // The output DOT graph for visualization.
         const markedStates = new Set<ATNState>();
@@ -65,8 +144,13 @@ export class DOTGenerator {
                     }
                     label += ">";
 
-                    edges.push(this.renderEdge(`s${s.stateNumber}`, -1, `s${edge.followState.stateNumber}`, label,
-                        this.arrowhead));
+                    edges.push(this.renderEdge({
+                        src: `s${s.stateNumber}`,
+                        transitionIndex: -1,
+                        target: `s${edge.followState.stateNumber}`,
+                        label,
+                        arrowHead: this.arrowhead,
+                    }));
 
                     work.push(edge.followState);
 
@@ -75,18 +159,20 @@ export class DOTGenerator {
 
                 const src = `s${s.stateNumber}`;
                 const target = `s${edge.target.stateNumber}`;
-                const arrowhead = this.arrowhead;
+                const arrowHead = this.arrowhead;
                 let transitionIndex = -1;
                 if (s.transitions.length > 1) {
                     transitionIndex = i;
                 }
 
                 if (edge instanceof ActionTransition) {
-                    edges.push(this.renderActionEdge(src, target, this.getEdgeLabel(edge.toString()), arrowhead,
-                        transitionIndex));
+                    edges.push(this.renderActionEdge({
+                        src, target, label: this.getEdgeLabel(edge.toString()), arrowHead, transitionIndex,
+                    }));
                 } else if (edge instanceof AbstractPredicateTransition) {
-                    edges.push(this.renderEdge(src, transitionIndex, target, this.getEdgeLabel(edge.toString()),
-                        arrowhead));
+                    edges.push(this.renderEdge({
+                        src, transitionIndex, target, label: this.getEdgeLabel(edge.toString()), arrowHead,
+                    }));
                 } else if (edge.isEpsilon) {
                     let loopback = false;
                     if (edge.target instanceof PlusBlockStartState) {
@@ -95,8 +181,14 @@ export class DOTGenerator {
                         loopback = s.equals((edge.target).loopBackState);
                     }
 
-                    edges.push(this.renderEpsilonEdge(src, this.getEdgeLabel(edge.toString()), target, arrowhead,
-                        transitionIndex, loopback));
+                    edges.push(this.renderEpsilonEdge({
+                        src,
+                        label: this.getEdgeLabel(edge.toString()),
+                        target,
+                        arrowHead,
+                        transitionIndex,
+                        loopback,
+                    }));
                 } else if (edge instanceof AtomTransition) {
                     let label: string;
                     if (isLexer) {
@@ -109,7 +201,7 @@ export class DOTGenerator {
                         label = this.grammar.getTokenDisplayName(edge.labelValue)!;
                     }
 
-                    edges.push(this.renderEdge(src, transitionIndex, target, label, arrowhead));
+                    edges.push(this.renderEdge({ src, transitionIndex, target, label, arrowHead }));
                 } else if (edge instanceof SetTransition) {
                     let label: string;
                     if (isLexer) {
@@ -122,7 +214,9 @@ export class DOTGenerator {
                         label = "~" + label;
                     }
 
-                    edges.push(this.renderEdge(src, transitionIndex, target, this.getEdgeLabel(label), arrowhead));
+                    edges.push(this.renderEdge({
+                        src, transitionIndex, target, label: this.getEdgeLabel(label), arrowHead,
+                    }));
                 } else if (edge instanceof RangeTransition) {
                     let label: string;
                     if (isLexer) {
@@ -131,10 +225,11 @@ export class DOTGenerator {
                         label = edge.label.toStringWithVocabulary(this.grammar.getVocabulary());
                     }
 
-                    edges.push(this.renderEdge(src, transitionIndex, target, label, arrowhead));
+                    edges.push(this.renderEdge({ src, transitionIndex, target, label, arrowHead }));
                 } else {
-                    edges.push(this.renderEdge(src, transitionIndex, target, this.getEdgeLabel(edge.toString()),
-                        arrowhead));
+                    edges.push(this.renderEdge({
+                        src, transitionIndex, target, label: this.getEdgeLabel(edge.toString()), arrowHead,
+                    }));
                 }
 
                 work.push(edge.target);
@@ -147,7 +242,7 @@ export class DOTGenerator {
                 continue;
             }
 
-            states.push(this.renderStopState(this.getStateLabel(s), `s${s.stateNumber}`));
+            states.push(this.renderStopState({ label: this.getStateLabel(s), name: `s${s.stateNumber}` }));
         }
 
         for (const s of markedStates) {
@@ -155,7 +250,9 @@ export class DOTGenerator {
                 continue;
             }
 
-            states.push(this.renderState(this.getStateLabel(s), `s${s.stateNumber}`, s.transitions));
+            states.push(this.renderState({
+                label: this.getStateLabel(s), name: `s${s.stateNumber}`, transitions: s.transitions,
+            }));
         }
 
         return this.renderAtn(states, edges);
@@ -264,7 +361,8 @@ export class DOTGenerator {
         return lines.join("\n");
     }
 
-    private renderDfa(name: string, rankdir: string, states: ATNState[], edges: string[]): string {
+    private renderDfa(parameters: IDfaRenderParameters): string {
+        const { name, rankdir, states, edges } = parameters;
         const lines = [
             `digraph ${name} {`,
             `rankdir=${rankdir};`,
@@ -276,7 +374,8 @@ export class DOTGenerator {
         return lines.join("\n");
     }
 
-    private renderState(label: string, name: string, transitions: Transition[]): string {
+    private renderState(parameters: IStateRenderParameters): string {
+        const { label, name, transitions } = parameters;
         let result = `${name}[fontsize = 11, label="`;
 
         if (transitions.length > 1) {
@@ -302,7 +401,8 @@ export class DOTGenerator {
         return result;
     }
 
-    private renderStopState(label: string, name: string, actionIndex = -1, useBox = false): string {
+    private renderStopState(parameters: IStopStateRenderParameters): string {
+        const { label, name, actionIndex = -1, useBox = false } = parameters;
         let result = `${name}[fontsize = 11, label="${label}`;
 
         if (actionIndex >= 0) {
@@ -320,7 +420,8 @@ export class DOTGenerator {
         return result;
     }
 
-    private renderEdge(src: string, transitionIndex: number, target: string, label: string, arrowHead: string): string {
+    private renderEdge(parameters: IEdgeRenderParameters): string {
+        const { src, transitionIndex, target, label, arrowHead } = parameters;
         let result = src;
 
         if (transitionIndex >= 0) {
@@ -338,8 +439,8 @@ export class DOTGenerator {
         return result;
     }
 
-    private renderActionEdge(src: string, target: string, label: string, arrowHead: string,
-        transitionIndex: number): string {
+    private renderActionEdge(parameters: IEdgeRenderParameters): string {
+        const { src, target, label, arrowHead, transitionIndex } = parameters;
         let result = src;
 
         if (transitionIndex >= 0) {
@@ -357,8 +458,8 @@ export class DOTGenerator {
         return result;
     }
 
-    private renderEpsilonEdge(src: string, label: string, target: string, arrowHead: string, transitionIndex: number,
-        loopback = false): string {
+    private renderEpsilonEdge(parameters: IEpsilonEdgeRenderParameters): string {
+        const { src, target, transitionIndex, loopback = false } = parameters;
         let result = src;
 
         if (transitionIndex >= 0) {
