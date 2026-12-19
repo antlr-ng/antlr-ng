@@ -68,7 +68,7 @@ export class ATNBuilder extends TreeParser {
 
             this.match(this.input, Constants.Up);
 
-            return this.factory.block(block as BlockAST, ebnfRoot, alts);
+            return this.factory.block({ blockAST: block as BlockAST, ebnfRoot, alts });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -119,7 +119,7 @@ export class ATNBuilder extends TreeParser {
 
             this.match(this.input, Constants.Up);
 
-            return this.factory.block(block as BlockAST, ebnfRoot, alts);
+            return this.factory.block({ blockAST: block as BlockAST, ebnfRoot, alts });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -575,7 +575,7 @@ export class ATNBuilder extends TreeParser {
 
             this.match(this.input, Constants.Up);
 
-            return this.factory.set((start as GrammarAST), alts, invert);
+            return this.factory.set({ associatedAST: start as GrammarAST, alts, invert });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
