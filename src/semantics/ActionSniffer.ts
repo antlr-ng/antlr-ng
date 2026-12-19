@@ -13,6 +13,17 @@ import { ActionAST } from "../tool/ast/ActionAST.js";
 import { Grammar } from "../tool/Grammar.js";
 import { Rule } from "../tool/Rule.js";
 
+/** The parameters of the {@link ActionSniffer} constructor. */
+export interface IActionSnifferParameters {
+    g: Grammar;
+    r: Rule;
+    alt: Alternative;
+    node: ActionAST;
+
+    /** Token within action. */
+    actionToken: Token;
+}
+
 /** Find token and rule refs plus refs to them in actions; side-effect: update Alternatives. */
 export class ActionSniffer implements IActionSplitterListener {
     public g: Grammar;
@@ -23,7 +34,7 @@ export class ActionSniffer implements IActionSplitterListener {
     /** Token within action. */
     public actionToken: Token;
 
-    public constructor(g: Grammar, r: Rule, alt: Alternative, node: ActionAST, actionToken: Token) {
+    public constructor({ g, r, alt, node, actionToken }: IActionSnifferParameters) {
         this.g = g;
         this.r = r;
         this.alt = alt;

@@ -6,7 +6,10 @@
 import type { Token } from "antlr4ng";
 
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
-import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
+import {
+    GrammarTreeVisitor, type IDiscoverLexerRuleParameters, type IDiscoverRuleParameters, type IElementOptionParameters,
+    type IFinishRuleParameters, type ILabelParameters
+} from "../tree/walkers/GrammarTreeVisitor.js";
 
 import { Constants } from "../Constants.js";
 import { Utils } from "../misc/Utils.js";
@@ -19,12 +22,46 @@ import { ActionAST } from "../tool/ast/ActionAST.js";
 import { AltAST } from "../tool/ast/AltAST.js";
 import { BlockAST } from "../tool/ast/BlockAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
-import { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
 import { GrammarRootAST } from "../tool/ast/GrammarRootAST.js";
-import { RuleAST } from "../tool/ast/RuleAST.js";
 import { RuleRefAST } from "../tool/ast/RuleRefAST.js";
 import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import { RuleCollector } from "./RuleCollector.js";
+
+/** The parameters of {@link BasicSemanticChecks.checkNumPrequels}. */
+export interface INumPrequelsParameters {
+    /** All `options` sections of the grammar. */
+    options: GrammarAST[];
+
+    /** All `import` statements of the grammar. */
+    imports: GrammarAST[];
+
+    /** All `tokens` sections of the grammar. */
+    tokens: GrammarAST[];
+}
+
+/** The parameters of {@link BasicSemanticChecks.checkOptions}. */
+export interface IOptionsCheckParameters {
+    /** The parent node of the option. */
+    parent: GrammarAST;
+
+    /** The ID of the option. */
+    optionID: Token;
+
+    /** The value of the option. */
+    valueAST: GrammarAST;
+}
+
+/** The parameters of {@link BasicSemanticChecks.checkCaseInsensitiveOption}. */
+interface ICaseInsensitiveOptionParameters {
+    /** The ID of the option. */
+    optionID: Token;
+
+    /** The value of the option. */
+    valueAST: GrammarAST;
+
+    /** The token type of the node the option is set for (grammar, rule, block). */
+    parentType: number;
+}
 
 /**
  * No side-effects except for setting options into the appropriate node.
@@ -100,7 +137,7 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         const options = parent.getAllChildrenWithType(ANTLRv4Parser.OPTIONS);
         const imports = parent.getAllChildrenWithType(ANTLRv4Parser.IMPORT);
         const tokens = parent.getAllChildrenWithType(ANTLRv4Parser.TOKENS);
-        this.checkNumPrequels(options, imports, tokens);
+        this.checkNumPrequels({ options, imports, tokens });
     }
 
     public override importGrammar(label: GrammarAST, id: GrammarAST): void {
@@ -118,12 +155,12 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         }
     }
 
-    public override discoverRule(rule: RuleAST, id: GrammarAST): void {
-        this.checkInvalidRuleDef(id.token!);
+    public override discoverRule({ id }: IDiscoverRuleParameters): void {
+        this.checkInvalidRuleDef(id!.token!);
     }
 
-    public override discoverLexerRule(rule: RuleAST, id: GrammarAST, modifiers: GrammarAST[]): void {
-        this.checkInvalidRuleDef(id.token!);
+    public override discoverLexerRule({ id, modifiers }: IDiscoverLexerRuleParameters): void {
+        this.checkInvalidRuleDef(id!.token!);
 
         for (const tree of modifiers) {
             if (tree.getType() === ANTLRv4Parser.FRAGMENT) {
@@ -141,15 +178,23 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
     }
 
     public override grammarOption(id: GrammarAST, valueAST: GrammarAST): void {
-        this.checkOptions(this.g.ast, id.token!, valueAST);
+        this.checkOptions({ parent: this.g.ast, optionID: id.token!, valueAST });
     }
 
     public override ruleOption(id: GrammarAST, valueAST: GrammarAST): void {
-        this.checkOptions(id.getAncestor(ANTLRv4Parser.RULE) as GrammarAST, id.token!, valueAST);
+        this.checkOptions({
+            parent: id.getAncestor(ANTLRv4Parser.RULE) as GrammarAST,
+            optionID: id.token!,
+            valueAST,
+        });
     }
 
     public override blockOption(id: GrammarAST, valueAST: GrammarAST): void {
-        this.checkOptions(id.getAncestor(ANTLRv4Parser.BLOCK) as GrammarAST, id.token!, valueAST);
+        this.checkOptions({
+            parent: id.getAncestor(ANTLRv4Parser.BLOCK) as GrammarAST,
+            optionID: id.token!,
+            valueAST,
+        });
     }
 
     public override defineToken(id: GrammarAST): void {
@@ -160,11 +205,12 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         this.checkChannelDefinition(id.token!);
     }
 
-    public override elementOption(t: GrammarASTWithOptions, id: GrammarAST, valueAST: GrammarAST): void {
-        this.checkElementOptions(t, id, valueAST);
+    public override elementOption(parameters: IElementOptionParameters): void {
+        this.checkElementOptions(parameters);
     }
 
-    public override finishRule(rule: RuleAST): void {
+    public override finishRule(parameters: IFinishRuleParameters): void {
+        const rule = parameters.rule!;
         if (rule.isLexerRule()) {
             return;
         }
@@ -211,7 +257,10 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         }
     }
 
-    public override label(op: GrammarAST, id: GrammarAST, element: GrammarAST): void {
+    public override label(parameters: ILabelParameters): void {
+        const { element } = parameters;
+        const id = parameters.id!;
+
         switch (element.getType()) {
             case ANTLRv4Parser.TOKEN_REF:
             case ANTLRv4Parser.STRING_LITERAL:
@@ -302,7 +351,7 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         }
     }
 
-    protected checkNumPrequels(options: GrammarAST[], imports: GrammarAST[], tokens: GrammarAST[]): void {
+    protected checkNumPrequels({ options, imports, tokens }: INumPrequelsParameters): void {
         const secondOptionTokens = new Array<Token>();
         if (options.length > 1) {
             secondOptionTokens.push(options[1].token!);
@@ -402,11 +451,10 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
     /**
      * Checks that an option is appropriate for grammar, rule, subrule.
      *
-     * @param parent The parent node of the option.
-     * @param optionID The ID of the option.
-     * @param valueAST The value of the option.
+     * @param parameters The option and where it is set.
      */
-    protected checkOptions(parent: GrammarAST, optionID: Token, valueAST: GrammarAST): void {
+    protected checkOptions(parameters: IOptionsCheckParameters): void {
+        const { parent, optionID, valueAST } = parameters;
         let optionsToCheck = null;
         const parentType = parent.getType();
         switch (parentType) {
@@ -435,20 +483,19 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         if (optionsToCheck !== null && !optionsToCheck.has(optionName)) {
             this.g.tool.errorManager.grammarError(IssueCode.IllegalOption, this.g.fileName, optionID, optionName);
         } else {
-            this.checkCaseInsensitiveOption(optionID, valueAST, parentType);
+            this.checkCaseInsensitiveOption({ optionID, valueAST, parentType });
         }
     }
 
     /**
      * Checks that an option is appropriate for elem. Parent of ID is ELEMENT_OPTIONS.
      *
-     * @param elem The element to check.
-     * @param id The ID of the option.
-     * @param valueAST The value of the option.
+     * @param parameters The element, the option ID and the option value.
      *
      * @returns `true` if the option is valid for the element, `false` otherwise.
      */
-    protected checkElementOptions(elem: GrammarASTWithOptions, id: GrammarAST, valueAST: GrammarAST | null): boolean {
+    protected checkElementOptions(parameters: IElementOptionParameters): boolean {
+        const { element: elem, id, valueAST } = parameters;
         if (this.checkAssocElementOption && id.getText() === "assoc") {
             if (elem.getType() !== ANTLRv4Parser.ALT) {
                 const optionID = id.token!;
@@ -459,11 +506,11 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         }
 
         if (elem instanceof RuleRefAST) {
-            return this.checkRuleRefOptions(elem, id, valueAST);
+            return this.checkRuleRefOptions(id, valueAST);
         }
 
         if (elem instanceof TerminalAST) {
-            return this.checkTokenOptions(elem, id, valueAST);
+            return this.checkTokenOptions(id, valueAST);
         }
 
         if (elem.getType() === ANTLRv4Parser.ACTION) {
@@ -484,7 +531,7 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         return false;
     }
 
-    protected checkRuleRefOptions(elem: RuleRefAST, id: GrammarAST, valueAST: GrammarAST | null): boolean {
+    protected checkRuleRefOptions(id: GrammarAST, valueAST: GrammarAST | null): boolean {
         const optionID = id.token!;
         const fileName = optionID.inputStream?.getSourceName();
 
@@ -499,7 +546,7 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         return true;
     }
 
-    protected checkTokenOptions(elem: TerminalAST, id: GrammarAST, valueAST: GrammarAST | null): boolean {
+    protected checkTokenOptions(id: GrammarAST, valueAST: GrammarAST | null): boolean {
         const optionID = id.token!;
         const fileName = optionID.inputStream?.getSourceName();
 
@@ -535,7 +582,7 @@ export class BasicSemanticChecks extends GrammarTreeVisitor {
         }
     }
 
-    private checkCaseInsensitiveOption(optionID: Token, valueAST: GrammarAST, parentType: number): void {
+    private checkCaseInsensitiveOption({ optionID, valueAST, parentType }: ICaseInsensitiveOptionParameters): void {
         const optionName = optionID.text!;
         if (optionName === Grammar.caseInsensitiveOptionName) {
             const valueText = valueAST.getText();

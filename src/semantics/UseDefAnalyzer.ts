@@ -23,7 +23,7 @@ export class UseDefAnalyzer {
             for (let i = 1; i <= r.numberOfAlts; i++) {
                 const alt = r.alt[i];
                 for (const a of alt.actions) {
-                    const sniffer = new ActionSniffer(g, r, alt, a, a.token!);
+                    const sniffer = new ActionSniffer({ g, r, alt, node: a, actionToken: a.token! });
                     sniffer.examineAction();
                 }
             }

@@ -26,6 +26,21 @@ import { SymbolChecks } from "./SymbolChecks.js";
 import { SymbolCollector } from "./SymbolCollector.js";
 import { UseDefAnalyzer } from "./UseDefAnalyzer.js";
 
+/** The parameters of {@link SemanticPipeline.assignTokenTypes}. */
+export interface ITokenTypeAssignmentParameters {
+    /** The grammar to assign the token types in. */
+    g: Grammar;
+
+    /** The token definitions from the `tokens` section. */
+    tokensDefs: GrammarAST[];
+
+    /** The token references. */
+    tokenIDs: GrammarAST[];
+
+    /** All terminals, including string literals. */
+    terminals: GrammarAST[];
+}
+
 /**
  * Do as much semantic checking as we can and fill in grammar with rules, actions, and token definitions.
  * The only side effects are in the grammar passed to process(). We consume a bunch of memory here while we build
@@ -106,8 +121,12 @@ export class SemanticPipeline {
         if (this.g.isLexer()) {
             this.assignLexerTokenTypes(this.g, collector.tokensDefs);
         } else {
-            this.assignTokenTypes(this.g, collector.tokensDefs,
-                collector.tokenIDRefs, collector.terminals);
+            this.assignTokenTypes({
+                g: this.g,
+                tokensDefs: collector.tokensDefs,
+                tokenIDs: collector.tokenIDRefs,
+                terminals: collector.terminals,
+            });
         }
 
         symbolChecker.checkForModeConflicts(this.g);
@@ -207,8 +226,7 @@ export class SemanticPipeline {
         return false;
     }
 
-    protected assignTokenTypes(g: Grammar, tokensDefs: GrammarAST[],
-        tokenIDs: GrammarAST[], terminals: GrammarAST[]): void {
+    protected assignTokenTypes({ g, tokensDefs, tokenIDs, terminals }: ITokenTypeAssignmentParameters): void {
         // Create token types for tokens { A, B, C } aliases.
         for (const alias of tokensDefs) {
             if (g.getTokenType(alias.getText()) !== Token.INVALID_TYPE) {

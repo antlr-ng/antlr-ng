@@ -15,6 +15,20 @@ import { Grammar } from "../tool/Grammar.js";
 import { LabelType } from "../tool/LabelType.js";
 import { Rule } from "../tool/Rule.js";
 
+/** The parameters of the {@link AttributeChecks} constructor. */
+export interface IAttributeChecksParameters {
+    g: Grammar;
+
+    /** `null` if action outside of rule */
+    r: Rule | null;
+
+    /** `null` if action outside of alt; could be in rule. */
+    alt: Alternative | null;
+
+    node: ActionAST;
+    actionToken?: Token;
+}
+
 /** Trigger checks for various kinds of attribute expressions. no side-effects. */
 export class AttributeChecks implements IActionSplitterListener {
     public g: Grammar;
@@ -28,7 +42,7 @@ export class AttributeChecks implements IActionSplitterListener {
     public node: ActionAST;
     public actionToken?: Token;
 
-    public constructor(g: Grammar, r: Rule | null, alt: Alternative | null, node: ActionAST, actionToken?: Token) {
+    public constructor({ g, r, alt, node, actionToken }: IAttributeChecksParameters) {
         this.g = g;
         this.r = r;
         this.alt = alt;
@@ -38,32 +52,34 @@ export class AttributeChecks implements IActionSplitterListener {
 
     public static checkAllAttributeExpressions(g: Grammar): void {
         for (const act of g.namedActions.values()) {
-            const checker = new AttributeChecks(g, null, null, act, act.token);
+            const checker = new AttributeChecks({ g, r: null, alt: null, node: act, actionToken: act.token });
             checker.examineAction();
         }
 
         for (const r of g.rules.values()) {
             for (const a of r.namedActions.values()) {
-                const checker = new AttributeChecks(g, r, null, a, a.token);
+                const checker = new AttributeChecks({ g, r, alt: null, node: a, actionToken: a.token });
                 checker.examineAction();
             }
 
             for (let i = 1; i <= r.numberOfAlts; i++) {
                 const alt = r.alt[i];
                 for (const a of alt.actions) {
-                    const checker = new AttributeChecks(g, r, alt, a, a.token);
+                    const checker = new AttributeChecks({ g, r, alt, node: a, actionToken: a.token });
                     checker.examineAction();
                 }
             }
 
             for (const e of r.exceptions) {
                 const a = e.children[1] as ActionAST;
-                const checker = new AttributeChecks(g, r, null, a, a.token);
+                const checker = new AttributeChecks({ g, r, alt: null, node: a, actionToken: a.token });
                 checker.examineAction();
             }
 
             if (r.finallyAction) {
-                const checker = new AttributeChecks(g, r, null, r.finallyAction, r.finallyAction.token);
+                const checker = new AttributeChecks({
+                    g, r, alt: null, node: r.finallyAction, actionToken: r.finallyAction.token,
+                });
                 checker.examineAction();
             }
         }
@@ -131,7 +147,7 @@ export class AttributeChecks implements IActionSplitterListener {
             this.g.tool.errorManager.grammarError(errorType, this.g.fileName, x, x.text, expr);
         }
 
-        new AttributeChecks(this.g, this.r, this.alt, this.node, rhs).examineAction();
+        new AttributeChecks({ g: this.g, r: this.r, alt: this.alt, node: this.node, actionToken: rhs }).examineAction();
     }
 
     public attr(expr: string, x: Token): void {
