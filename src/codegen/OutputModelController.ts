@@ -244,7 +244,7 @@ export class OutputModelController {
         // Trigger factory functions for rule alts, elements.
         const blk = r.ast.getFirstChildWithType(ANTLRv4Parser.BLOCK) as GrammarAST;
         const nodes = new CommonTreeNodeStream(blk);
-        this.walker = new SourceGenTriggers(this.errorManager, nodes, this);
+        this.walker = new SourceGenTriggers({ errorManager: this.errorManager, input: nodes, controller: this });
 
         // Walk AST of rule alts/elements.
         ruleFunction.code = this.walker.block(null, null)!;
