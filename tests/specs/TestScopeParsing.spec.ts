@@ -79,7 +79,7 @@ describe("TestScopeParsing", () => {
         const dummy = new Grammar("grammar T; a:'a';");
         dummy.tool.process(dummy, testParameters, false);
 
-        const attributes = ScopeParser.parseTypedArgList(null, parameter.input, dummy).attributes;
+        const attributes = ScopeParser.parseTypedArgList({ action: null, s: parameter.input, g: dummy }).attributes;
         const out: string[] = [];
         for (const arg of attributes.keys()) {
             const attr = attributes.get(arg)!;

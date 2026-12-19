@@ -22,8 +22,9 @@ describe("Parse coverage", () => {
         const g = new Grammar("grammar T;\na : A ;");
 
         it("parses prefix declarations with types, init values and nested separators", () => {
-            const dict = ScopeParser.parseTypedArgList(null,
-                "int x, String y = \"a,b\", List<int> z = 3, Map<K,V> m, char *p[], int, _q", g);
+            const dict = ScopeParser.parseTypedArgList({
+                action: null, s: "int x, String y = \"a,b\", List<int> z = 3, Map<K,V> m, char *p[], int, _q", g
+            });
 
             expect(dict.size()).toBe(7);
             expect(dict.get("x")).toMatchObject({ name: "x", type: "int" });
@@ -36,8 +37,11 @@ describe("Parse coverage", () => {
         });
 
         it("parses postfix declarations and bracket/brace nesting", () => {
-            const dict = ScopeParser.parseTypedArgList(null,
-                "x:int, y: Map<K, V> = {a, b}, arr : int[] = [1, 2], ns::Type q, c:'\\'' , d:\"\\\"\"", g);
+            const dict = ScopeParser.parseTypedArgList({
+                action: null,
+                s: "x:int, y: Map<K, V> = {a, b}, arr : int[] = [1, 2], ns::Type q, c:'\\'' , d:\"\\\"\"",
+                g,
+            });
 
             expect(dict.get("x")).toMatchObject({ name: "x", type: "int" });
             expect(dict.get("y")).toMatchObject({ name: "y", type: "Map<K, V>", initValue: "{a, b}" });
@@ -52,7 +56,7 @@ describe("Parse coverage", () => {
             const queue = new ErrorQueue(grammar.tool.errorManager);
             grammar.tool.errorManager.addListener(queue);
 
-            const dict = ScopeParser.parseTypedArgList(null, "*, :int, a < b", grammar);
+            const dict = ScopeParser.parseTypedArgList({ action: null, s: "*, :int, a < b", g: grammar });
             expect(dict.size()).toBeGreaterThanOrEqual(1);
             expect(queue.errors.map((e) => { return e.code; }))
                 .toEqual([IssueCode.CannotFindAttributeNameInDecl, IssueCode.CannotFindAttributeNameInDecl]);
@@ -102,7 +106,7 @@ describe("Parse coverage", () => {
                 fileSystem.writeFileSync(lib + "/PVocab.tokens", "A=1\n'a'=1\nB=2\n\nC=10\n");
 
                 const g = createGrammar("P");
-                const tokens = new TokenVocabParser(g, "/nonexistent", lib).load();
+                const tokens = new TokenVocabParser({ g, outputDirectory: "/nonexistent", libDirectory: lib }).load();
                 expect([...tokens.entries()]).toEqual([["A", 1], ["'a'", 1], ["B", 2], ["C", 10]]);
             } finally {
                 fileSystem.rmSync(lib, { recursive: true, force: true });
@@ -120,7 +124,7 @@ describe("Parse coverage", () => {
                 const queue = new ErrorQueue(g.tool.errorManager);
                 g.tool.errorManager.addListener(queue);
 
-                const tokens = new TokenVocabParser(g, out, "/nonexistent").load();
+                const tokens = new TokenVocabParser({ g, outputDirectory: out, libDirectory: "/nonexistent" }).load();
                 expect([...tokens.entries()]).toEqual([["A", 1], ["B", NaN]]);
                 expect(queue.errors).toHaveLength(1);
                 expect(queue.errors[0].code).toBe(IssueCode.TokensFileSyntaxError);
@@ -138,7 +142,7 @@ describe("Parse coverage", () => {
 
                 const g = createGrammar("R");
                 g.fileName = dir + "/R.g4";
-                const tokens = new TokenVocabParser(g, "", "/nonexistent").load();
+                const tokens = new TokenVocabParser({ g, outputDirectory: "", libDirectory: "/nonexistent" }).load();
                 expect(tokens.get("X")).toBe(5);
             } finally {
                 fileSystem.rmSync(dir, { recursive: true, force: true });
@@ -153,7 +157,7 @@ describe("Parse coverage", () => {
 
                 const g = createGrammar("RC");
                 g.fileName = dir + "/src/RC.g4";
-                const parser = new TokenVocabParser(g, dir + "/out", "/nonexistent");
+                const parser = new TokenVocabParser({ g, outputDirectory: dir + "/out", libDirectory: "/nonexistent" });
                 expect(parser.load().get("X")).toBe(5);
                 expect(parser.sourceVocabFile).toBe(dir + "/src/RCVocab.tokens");
 
@@ -163,7 +167,9 @@ describe("Parse coverage", () => {
                 // A vocabulary in the output directory takes precedence and is not copied.
                 fileSystem.mkdirSync(dir + "/out");
                 fileSystem.writeFileSync(dir + "/out/RCVocab.tokens", "X=6\n");
-                const outParser = new TokenVocabParser(g, dir + "/out", "/nonexistent");
+                const outParser = new TokenVocabParser({
+                    g, outputDirectory: dir + "/out", libDirectory: "/nonexistent"
+                });
                 expect(outParser.load().get("X")).toBe(6);
                 expect(outParser.sourceVocabFile).toBeUndefined();
             } finally {
@@ -176,7 +182,7 @@ describe("Parse coverage", () => {
             const queue = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(queue);
 
-            const parser = new TokenVocabParser(g, "/nonexistent", "/nonexistent");
+            const parser = new TokenVocabParser({ g, outputDirectory: "/nonexistent", libDirectory: "/nonexistent" });
             expect(parser.getImportedVocabFile()).toBe("");
             expect(parser.load().size).toBe(0);
             expect(queue.errors.map((e) => { return e.code; })).toEqual([
@@ -186,7 +192,7 @@ describe("Parse coverage", () => {
 
         it("returns an empty content without a tokenVocab option", () => {
             const g = new Grammar("grammar U;\na : A ;");
-            expect(new TokenVocabParser(g, "/nonexistent").getImportedVocabFile()).toBe("");
+            expect(new TokenVocabParser({ g, outputDirectory: "/nonexistent" }).getImportedVocabFile()).toBe("");
         });
     });
 

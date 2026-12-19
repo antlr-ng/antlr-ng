@@ -7,7 +7,9 @@ import { CharStream, type Token } from "antlr4ng";
 
 import { ActionSplitter } from "../generated/ActionSplitter.js";
 
-import { IActionSplitterListener } from "../parse/IActionSplitterListener.js";
+import type {
+    IActionSplitterListener, IAttrReferenceParameters, ISetAttrParameters, ISetNonLocalAttrParameters
+} from "../parse/IActionSplitterListener.js";
 import { Alternative } from "../tool/Alternative.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
 import { IssueCode } from "../tool/Issues.js";
@@ -94,7 +96,7 @@ export class AttributeChecks implements IActionSplitterListener {
     }
 
     // `$x.y`
-    public qualifiedAttr(expr: string, x: Token, y: Token): void {
+    public qualifiedAttr({ expr, x, y }: IAttrReferenceParameters): void {
         if (this.g.isLexer()) {
             this.g.tool.errorManager.grammarError(IssueCode.AttributeInLexerAction, this.g.fileName, x,
                 x.text! + "." + y.text!, expr);
@@ -129,7 +131,7 @@ export class AttributeChecks implements IActionSplitterListener {
         }
     }
 
-    public setAttr(expr: string, x: Token, rhs: Token): void {
+    public setAttr({ expr, x, rhs }: ISetAttrParameters): void {
         if (this.g.isLexer()) {
             this.g.tool.errorManager.grammarError(IssueCode.AttributeInLexerAction, this.g.fileName, x, x.text!,
                 expr);
@@ -179,7 +181,7 @@ export class AttributeChecks implements IActionSplitterListener {
         }
     }
 
-    public nonLocalAttr(expr: string, x: Token, y: Token): void {
+    public nonLocalAttr({ expr, x, y }: IAttrReferenceParameters): void {
         const r = this.g.getRule(x.text!);
         if (r === null) {
             this.g.tool.errorManager.grammarError(IssueCode.UndefinedRuleInNonlocalRef, this.g.fileName, x, x.text!,
@@ -190,7 +192,7 @@ export class AttributeChecks implements IActionSplitterListener {
         }
     }
 
-    public setNonLocalAttr(expr: string, x: Token, y: Token, rhs: string): void {
+    public setNonLocalAttr({ expr, x, y }: ISetNonLocalAttrParameters): void {
         const r = this.g.getRule(x.text!);
         if (r === null) {
             this.g.tool.errorManager.grammarError(IssueCode.UndefinedRuleInNonlocalRef, this.g.fileName, x, x.text!,

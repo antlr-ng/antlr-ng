@@ -14,6 +14,63 @@ import { Grammar } from "../tool/Grammar.js";
 import { IAttribute } from "../tool/IAttribute.js";
 import { IssueCode } from "../tool/Issues.js";
 
+/** The parameters for parsing an argument, return value or locals declaration list. */
+export interface ITypedArgListParameters {
+    /** The action node that contains the declarations, or null if there is none. */
+    action: ActionAST | null;
+
+    /** The declaration list to parse. */
+    s: string;
+
+    /** The grammar the declarations belong to. */
+    g: Grammar;
+}
+
+/** The parameters for parsing a single attribute definition. */
+interface IAttributeDefParameters {
+    /** The action node that contains the declaration, or null if there is none. */
+    action: ActionAST | null;
+
+    /** The declaration text and its offset in the action text. */
+    decl: [string | null, number];
+
+    /** The grammar the declaration belongs to. */
+    g: Grammar;
+}
+
+/** The parameters for extracting the name and type of an attribute from its declarator. */
+interface IDeclaratorParameters {
+    /** The attribute to set the name and type of. */
+    attr: IAttribute;
+
+    /** The declarator text (without an init value). */
+    decl: string;
+
+    /** The action node that contains the declaration, used to report issues. */
+    action: ActionAST | null;
+
+    /** The grammar the declaration belongs to, used to report issues. */
+    g: Grammar;
+}
+
+/** The parameters for splitting an argument list. */
+interface ISplitArgumentListParameters {
+    /** The text to split. */
+    actionText: string | null;
+
+    /** The index in the text to start at. */
+    start: number;
+
+    /** The code point that ends the current nesting level, or -1 for the top level. */
+    targetChar: number;
+
+    /** The code point that separates the arguments. */
+    separatorChar: number;
+
+    /** Receives the found arguments with their offsets in the text. */
+    args: Array<[string, number]>;
+}
+
 /**
  * Parse args, return values, locals
  * ```
@@ -34,22 +91,20 @@ export class ScopeParser {
      * ```
      * convert to an attribute scope.
      *
-     * @param action The action node that contains the decl.
-     * @param s The decl to parse.
-     * @param g The grammar.
+     * @param parameters The action node that contains the decl, the decl to parse and the grammar.
      *
      * @returns The attribute scope.
      */
-    public static parseTypedArgList(action: ActionAST | null, s: string, g: Grammar): AttributeDict {
-        return this.parse(action, s, ",", g);
+    public static parseTypedArgList(parameters: ITypedArgListParameters): AttributeDict {
+        return this.parse(parameters, ",");
     }
 
-    private static parse(action: ActionAST | null, s: string, separator: string, g: Grammar): AttributeDict {
+    private static parse({ action, s, g }: ITypedArgListParameters, separator: string): AttributeDict {
         const dict = new AttributeDict();
         const decls = this.splitDecls(s, separator);
         for (const decl of decls) {
             if (decl[0].trim().length > 0) {
-                const a = this.parseAttributeDef(action, decl, g);
+                const a = this.parseAttributeDef({ action, decl, g });
                 dict.add(a!);
             }
         }
@@ -62,14 +117,12 @@ export class ScopeParser {
      * and 'T t = new T("foo")' but if the separator is ',' you cannot use ',' in the init value
      * unless you escape use "\," escape.
      *
-     * @param action The action node that contains the decl.
-     * @param decl The decl to parse.
-     * @param g The grammar.
+     * @param parameters The action node that contains the decl, the decl to parse and the grammar.
      *
      * @returns The attribute definition.
      */
-    private static parseAttributeDef(action: ActionAST | null, decl: [string | null, number],
-        g: Grammar): IAttribute | null {
+    private static parseAttributeDef(parameters: IAttributeDefParameters): IAttribute | null {
+        const { action, decl, g } = parameters;
         if (decl[0] === null) {
             return null;
         }
@@ -89,10 +142,10 @@ export class ScopeParser {
         text = text.replaceAll("::", "");
         if (text.includes(":")) {
             // Declarator has type appearing after the name like "x:T".
-            p = ScopeParser.parsePostfixDecl(attr, declarator, action, g);
+            p = ScopeParser.parsePostfixDecl({ attr, decl: declarator, action, g });
         } else {
             // Declarator has type appearing before the name like "T x".
-            p = ScopeParser.parsePrefixDecl(attr, declarator, action, g);
+            p = ScopeParser.parsePrefixDecl({ attr, decl: declarator, action, g });
         }
 
         const [idStart, idStop] = p;
@@ -143,7 +196,7 @@ export class ScopeParser {
         return attr;
     }
 
-    private static parsePrefixDecl(attr: IAttribute, decl: string, a: ActionAST | null, g: Grammar): [number, number] {
+    private static parsePrefixDecl({ attr, decl, action, g }: IDeclaratorParameters): [number, number] {
         // Walk backwards looking for start of an ID.
         let inID = false;
         let start = -1;
@@ -164,8 +217,8 @@ export class ScopeParser {
         }
 
         if (start < 0) {
-            g.tool.errorManager.grammarError(IssueCode.CannotFindAttributeNameInDecl, g.fileName, a?.token ?? null,
-                decl);
+            g.tool.errorManager.grammarError(IssueCode.CannotFindAttributeNameInDecl, g.fileName,
+                action?.token ?? null, decl);
         }
 
         // Walk forward looking for end of an ID.
@@ -200,7 +253,7 @@ export class ScopeParser {
         return [start, stop];
     }
 
-    private static parsePostfixDecl(attr: IAttribute, decl: string, a: ActionAST | null, g: Grammar): [number, number] {
+    private static parsePostfixDecl({ attr, decl, action, g }: IDeclaratorParameters): [number, number] {
         let start = -1;
         let stop = -1;
         const colon = decl.indexOf(":");
@@ -217,8 +270,8 @@ export class ScopeParser {
 
         if (start === -1) {
             start = 0;
-            g.tool.errorManager.grammarError(IssueCode.CannotFindAttributeNameInDecl, g.fileName, a?.token ?? null,
-                decl);
+            g.tool.errorManager.grammarError(IssueCode.CannotFindAttributeNameInDecl, g.fileName,
+                action?.token ?? null, decl);
         }
 
         // Look for stop of name.
@@ -272,18 +325,20 @@ export class ScopeParser {
      */
     private static splitDecls(s: string, separatorChar: string): Array<[string, number]> {
         const args = new Array<[string, number]>();
-        ScopeParser.splitArgumentList(s, 0, -1, separatorChar.codePointAt(0)!, args);
+        ScopeParser.splitArgumentList({
+            actionText: s, start: 0, targetChar: -1, separatorChar: separatorChar.codePointAt(0)!, args
+        });
 
         return args;
     }
 
-    private static splitArgumentList(actionText: string | null, start: number, targetChar: number,
-        separatorChar: number, args: Array<[string, number]>): number {
-        if (actionText === null) {
+    private static splitArgumentList(parameters: ISplitArgumentListParameters): number {
+        const { start, targetChar, separatorChar, args } = parameters;
+        if (parameters.actionText === null) {
             return -1;
         }
 
-        actionText = actionText.replaceAll(/\/\/[^\n]*/g, "");
+        const actionText = parameters.actionText.replaceAll(/\/\/[^\n]*/g, "");
         const n = actionText.length;
 
         let p = start;
@@ -321,13 +376,17 @@ export class ScopeParser {
                 }
 
                 case 0x28: { // '('
-                    p = ScopeParser.splitArgumentList(actionText, p + 1, 0x23, separatorChar, args);
+                    p = ScopeParser.splitArgumentList({
+                        actionText, start: p + 1, targetChar: 0x23, separatorChar, args
+                    });
 
                     break;
                 }
 
                 case 0x7B: { // '{'
-                    p = ScopeParser.splitArgumentList(actionText, p + 1, 0x7D, separatorChar, args);
+                    p = ScopeParser.splitArgumentList({
+                        actionText, start: p + 1, targetChar: 0x7D, separatorChar, args
+                    });
 
                     break;
                 }
@@ -336,7 +395,9 @@ export class ScopeParser {
                     if (actionText.indexOf(">", p + 1) >= p) {
                         // Do we see a matching '>' ahead?  if so, hope it's a generic
                         // and not less followed by expr with greater than.
-                        p = ScopeParser.splitArgumentList(actionText, p + 1, 0x3E, separatorChar, args);
+                        p = ScopeParser.splitArgumentList({
+                            actionText, start: p + 1, targetChar: 0x3E, separatorChar, args
+                        });
                     } else {
                         // Treat as normal char.
                         ++p;
@@ -346,7 +407,9 @@ export class ScopeParser {
                 }
 
                 case 0x5B: { // '['
-                    p = ScopeParser.splitArgumentList(actionText, p + 1, 0x5D, separatorChar, args);
+                    p = ScopeParser.splitArgumentList({
+                        actionText, start: p + 1, targetChar: 0x5D, separatorChar, args
+                    });
 
                     break;
                 }

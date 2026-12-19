@@ -6,7 +6,9 @@
 import { CharStream, type Token } from "antlr4ng";
 
 import { ActionSplitter } from "../generated/ActionSplitter.js";
-import { IActionSplitterListener } from "../parse/IActionSplitterListener.js";
+import type {
+    IActionSplitterListener, IAttrReferenceParameters, ISetAttrParameters, ISetNonLocalAttrParameters
+} from "../parse/IActionSplitterListener.js";
 
 import { DictType } from "../misc/types.js";
 import { IssueCode } from "../tool/Issues.js";
@@ -194,7 +196,7 @@ export class ActionTranslator implements IActionSplitterListener {
         }
     }
 
-    public qualifiedAttr(expr: string, x: Token, y: Token): void {
+    public qualifiedAttr({ expr, x, y }: IAttrReferenceParameters): void {
         this.factory.grammar.tool.logInfo({ component: "action-translator", msg: "q-attr " + x.text! + "." + y.text! });
         if (this.node.resolver.resolveToAttribute(x.text!, this.node) !== null) {
             // Must be a member access to a predefined attribute like $ctx.foo.
@@ -242,7 +244,7 @@ export class ActionTranslator implements IActionSplitterListener {
         }
     }
 
-    public setAttr(_expr: string, x: Token, rhs: Token): void {
+    public setAttr({ x, rhs }: ISetAttrParameters): void {
         this.factory.grammar.tool.logInfo({
             component: "action-translator",
             msg: "setAttr " + x.text + " " + rhs.text
@@ -252,7 +254,7 @@ export class ActionTranslator implements IActionSplitterListener {
         this.chunks.push(s);
     }
 
-    public nonLocalAttr(_expr: string, x: Token, y: Token): void {
+    public nonLocalAttr({ x, y }: IAttrReferenceParameters): void {
         this.factory.grammar.tool.logInfo({
             component: "action-translator",
             msg: "nonLocalAttr " + x.text! + "::" + y.text!
@@ -263,7 +265,7 @@ export class ActionTranslator implements IActionSplitterListener {
             this.targetGenerator.escapeIfNeeded(y.text!), r!.index));
     }
 
-    public setNonLocalAttr(_expr: string, x: Token, y: Token, rhs: string): void {
+    public setNonLocalAttr({ x, y, rhs }: ISetNonLocalAttrParameters): void {
         this.factory.grammar.tool.logInfo({
             component: "action-translator",
             msg: "setNonLocalAttr " + x.text! + "::" + y.text! + "=" + rhs
