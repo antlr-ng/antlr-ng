@@ -321,7 +321,7 @@ export class ScopeParser {
                 }
 
                 case 0x28: { // '('
-                    p = ScopeParser.splitArgumentList(actionText, p + 1, 0x23, separatorChar, args);
+                    p = ScopeParser.splitArgumentList(actionText, p + 1, 0x29, separatorChar, args);
 
                     break;
                 }
