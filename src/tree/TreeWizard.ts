@@ -13,6 +13,30 @@ import { TreePatternLexer } from "./TreePatternLexer.js";
 import { TreePatternParser } from "./TreePatternParser.js";
 import { WildcardTreePattern } from "./WildcardTreePattern.js";
 
+/** The parameters for matching a tree against a pattern string. */
+interface ITreeParseParameters<T extends CommonTree> {
+    /** The tree to match. */
+    tree: T;
+
+    /** The pattern to match the tree against, like `(ASSIGN %lhs:ID %rhs:.)`. */
+    pattern: string;
+
+    /** Receives the nodes matched by labeled pattern nodes, if given. */
+    labels?: Map<string, T>;
+}
+
+/** The parameters for matching a tree against a parsed tree pattern. */
+interface ITreePatternMatchParameters {
+    /** The tree to match. */
+    tree: CommonTree;
+
+    /** The parsed pattern to match the tree against. */
+    pattern: TreePattern;
+
+    /** Receives the nodes matched by labeled pattern nodes, or null if labels are not needed. */
+    labels: Map<string, CommonTree> | null;
+}
+
 /**
  * Build and navigate trees with this object. Must know about the names of tokens so you have to pass in a map or
  * array of token names (from which this class can build the map). I.e., Token DECL means nothing unless the
@@ -33,13 +57,13 @@ export class TreeWizard {
      * the node/subtree wildcard, returns true if the pattern matches and fill the labels Map with the labels pointing
      * at the appropriate nodes. Returns false if the pattern is malformed or the tree does not match.
      *
-     * If a node specifies a text arg in pattern, then that must match for that node in t.
+     * If a node specifies a text arg in pattern, then that must match for that node in the tree.
      */
-    public parse<T extends CommonTree>(t: T, pattern: string, labels?: Map<string, T>): boolean {
+    public parse<T extends CommonTree>({ tree, pattern, labels }: ITreeParseParameters<T>): boolean {
         const tokenizer = new TreePatternLexer(pattern);
         const parser = new TreePatternParser(tokenizer, this);
         const tpattern = parser.pattern() as TreePattern;
-        const matched = this.doParse(t, tpattern, labels ?? null);
+        const matched = this.doParse({ tree, pattern: tpattern, labels: labels ?? null });
 
         return matched;
     }
@@ -68,11 +92,11 @@ export class TreeWizard {
     }
 
     /**
-     * Does the work for parse. Check to see if the t2 pattern fits the structure and token types in t1. Check text
+     * Does the work for parse. Check to see if the pattern fits the structure and token types in the tree. Check text
      * if the pattern has text arguments on nodes.  Fill labels map with pointers to nodes in tree matched against
      * nodes in pattern with labels.
      */
-    private doParse(t1: CommonTree, tpattern: TreePattern, labels: Map<string, CommonTree> | null): boolean {
+    private doParse({ tree: t1, pattern: tpattern, labels }: ITreePatternMatchParameters): boolean {
         // Check roots (wildcard matches anything).
         if (!(tpattern instanceof WildcardTreePattern)) {
             if (t1.getType() !== tpattern.getType()) {
@@ -100,7 +124,7 @@ export class TreeWizard {
         for (let i = 0; i < n1; i++) {
             const child1 = t1.children[i];
             const child2 = tpattern.children[i] as TreePattern;
-            if (!this.doParse(child1, child2, labels)) {
+            if (!this.doParse({ tree: child1, pattern: child2, labels })) {
                 return false;
             }
         }

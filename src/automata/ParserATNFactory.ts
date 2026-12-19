@@ -454,7 +454,7 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
             // Find rule's block.
             const blk = r.ast.getFirstChildWithType(ANTLRv4Parser.BLOCK) as GrammarAST;
             const nodes = new CommonTreeNodeStream(blk);
-            const b = new ATNBuilder(this.g.tool.errorManager, nodes, this);
+            const b = new ATNBuilder({ errorManager: this.g.tool.errorManager, input: nodes, factory: this });
 
             this.setCurrentRuleName(r.name);
             const h = b.ruleBlock(null);

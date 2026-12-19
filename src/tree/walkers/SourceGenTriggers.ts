@@ -22,6 +22,18 @@ import { EarlyExitException } from "../exceptions/EarlyExitException.js";
 import { NoViableAltException } from "../exceptions/NoViableAltException.js";
 import { TreeParser } from "../TreeParser.js";
 
+/** The parameters for creating a source generation walker. */
+interface ISourceGenTriggersParameters {
+    /** The error manager to report issues to. */
+    errorManager: ErrorManager;
+
+    /** The node stream of the rule block to walk. */
+    input: CommonTreeNodeStream;
+
+    /** The controller that builds the output model. */
+    controller?: OutputModelController;
+}
+
 interface IAltResults {
     altCodeBlock?: CodeBlockForAlt;
     ops: Array<SrcOp | null>;
@@ -50,7 +62,7 @@ export class SourceGenTriggers extends TreeParser {
 
     private controller?: OutputModelController;
 
-    public constructor(errorManager: ErrorManager, input: CommonTreeNodeStream, controller?: OutputModelController) {
+    public constructor({ errorManager, input, controller }: ISourceGenTriggersParameters) {
         super(errorManager, input);
         this.controller = controller;
     }

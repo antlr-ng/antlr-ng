@@ -1352,7 +1352,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
     protected static defAlias(r: GrammarAST, pattern: string, wiz: TreeWizard,
         lexerRuleToStringLiteral: Array<[GrammarAST, GrammarAST]>): boolean {
         const nodes = new Map<string, GrammarAST>();
-        if (wiz.parse(r, pattern, nodes)) {
+        if (wiz.parse({ tree: r, pattern, labels: nodes })) {
             const litNode = nodes.get("lit")!;
             const nameNode = nodes.get("name")!;
             lexerRuleToStringLiteral.push([nameNode, litNode]);

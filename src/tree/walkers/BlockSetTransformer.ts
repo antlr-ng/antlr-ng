@@ -27,11 +27,23 @@ import { RewriteRuleSubtreeStream } from "../RewriteRuleSubtreeStream.js";
 import { TreeRewriter } from "../TreeRewriter.js";
 import { ANTLRv4Lexer } from "../../generated/ANTLRv4Lexer.js";
 
+/** The parameters for creating a block set transformer. */
+interface IBlockSetTransformerParameters {
+    /** The error manager to report issues to. */
+    errorManager: ErrorManager;
+
+    /** The node stream of the grammar tree to transform. */
+    input: CommonTreeNodeStream;
+
+    /** The grammar the tree belongs to. */
+    grammar: Grammar;
+}
+
 export class BlockSetTransformer extends TreeRewriter {
     private currentRuleName?: string;
     private g: Grammar;
 
-    public constructor(errorManager: ErrorManager, input: CommonTreeNodeStream, grammar: Grammar) {
+    public constructor({ errorManager, input, grammar }: IBlockSetTransformerParameters) {
         super(errorManager, input);
         this.g = grammar;
     }
