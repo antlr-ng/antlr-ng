@@ -16,6 +16,24 @@ import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
 import type { GrammarAST } from "./ast/GrammarAST.js";
 import { Grammar } from "./Grammar.js";
 
+/** The parameters for creating a build dependency generator. */
+interface IBuildDependencyGeneratorParameters {
+    /** The tool instance which processes the grammar. */
+    tool: Tool;
+
+    /** The grammar to list the dependencies for. */
+    g: Grammar;
+
+    /** The generation options, which determine the files that are generated. */
+    options: IGenerationOptions;
+
+    /** The generator of the target language. */
+    targetGenerator: ITargetGenerator;
+
+    /** The directory to look for token vocabulary files first. */
+    libDir?: string;
+}
+
 /**
  * Given a grammar file, lists the files it depends on and the files antlr-ng generates for it, in a simple make
  * compatible format. For example, combined grammar T.g4 (no token import) with the TypeScript target generates:
@@ -47,10 +65,18 @@ import { Grammar } from "./Grammar.js";
 export class BuildDependencyGenerator {
     protected generator: CodeGenerator;
 
-    public constructor(private tool: Tool, private g: Grammar, private options: IGenerationOptions,
-        targetGenerator: ITargetGenerator,
-        private libDir?: string) {
-        this.generator = new CodeGenerator(g, targetGenerator, options);
+    private tool: Tool;
+    private g: Grammar;
+    private options: IGenerationOptions;
+    private libDir?: string;
+
+    public constructor(parameters: IBuildDependencyGeneratorParameters) {
+        const { tool, g, options, targetGenerator, libDir } = parameters;
+        this.tool = tool;
+        this.g = g;
+        this.options = options;
+        this.libDir = libDir;
+        this.generator = new CodeGenerator({ grammar: g, targetGenerator, generationOptions: options });
     }
 
     /**

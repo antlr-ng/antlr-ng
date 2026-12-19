@@ -22,6 +22,18 @@ import { EarlyExitException } from "../exceptions/EarlyExitException.js";
 import { NoViableAltException } from "../exceptions/NoViableAltException.js";
 import { TreeParser } from "../TreeParser.js";
 
+/** The parameters for creating a source generation walker. */
+interface ISourceGenTriggersParameters {
+    /** The error manager to report issues to. */
+    errorManager: ErrorManager;
+
+    /** The node stream of the rule block to walk. */
+    input: CommonTreeNodeStream;
+
+    /** The controller that builds the output model. */
+    controller?: OutputModelController;
+}
+
 interface IAltResults {
     altCodeBlock?: CodeBlockForAlt;
     ops: Array<SrcOp | null>;
@@ -50,7 +62,7 @@ export class SourceGenTriggers extends TreeParser {
 
     private controller?: OutputModelController;
 
-    public constructor(errorManager: ErrorManager, input: CommonTreeNodeStream, controller?: OutputModelController) {
+    public constructor({ errorManager, input, controller }: ISourceGenTriggersParameters) {
         super(errorManager, input);
         this.controller = controller;
     }
@@ -102,7 +114,7 @@ export class SourceGenTriggers extends TreeParser {
             }
 
             if (ebnfRoot === null) {
-                result = [this.controller!.getChoiceBlock(blk as BlockAST, alts, label)];
+                result = [this.controller!.getChoiceBlock({ blkAST: blk as BlockAST, alts, label })];
             } else {
                 const choice = this.controller!.getEBNFBlock(ebnfRoot, alts);
                 this.hasLookaheadBlock ||= choice instanceof PlusBlock || choice instanceof StarBlock;
@@ -129,7 +141,7 @@ export class SourceGenTriggers extends TreeParser {
             result.altCodeBlock = a.altCodeBlock;
             result.ops = a.ops;
 
-            this.controller!.finishAlternative(result.altCodeBlock!, result.ops, outerMost);
+            this.controller!.finishAlternative({ blk: result.altCodeBlock!, ops: result.ops, outerMost });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -589,7 +601,7 @@ export class SourceGenTriggers extends TreeParser {
             }
 
             this.match(this.input, Constants.Up);
-            result = this.controller!.set(set, label, invert);
+            result = this.controller!.set({ setAST: set, label, invert });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -773,7 +785,7 @@ export class SourceGenTriggers extends TreeParser {
                 this.match(this.input, Constants.Up);
             }
 
-            result = this.controller!.ruleRef(ruleRef, label, argAction ?? null);
+            result = this.controller!.ruleRef({ id: ruleRef, label, args: argAction ?? null });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -848,7 +860,7 @@ export class SourceGenTriggers extends TreeParser {
                             this.matchAny();
                             this.match(this.input, Constants.Up);
 
-                            result = this.controller!.tokenRef(tokenRef, label, argAction);
+                            result = this.controller!.tokenRef({ id: tokenRef, label, args: argAction });
                         } else {
                             if (lookahead4 >= Constants.Down && lookahead4 <= Constants.Up) {
                                 const tokenRef = this.match(this.input, ANTLRv4Lexer.TOKEN_REF)!;
@@ -856,7 +868,7 @@ export class SourceGenTriggers extends TreeParser {
                                 this.matchAny();
                                 this.match(this.input, Constants.Up);
 
-                                result = this.controller!.tokenRef(tokenRef, label, null);
+                                result = this.controller!.tokenRef({ id: tokenRef, label, args: null });
                             } else {
                                 const mark = this.input.mark();
                                 const lastIndex = this.input.index;
@@ -880,7 +892,7 @@ export class SourceGenTriggers extends TreeParser {
                             this.matchAny();
                             this.match(this.input, Constants.Up);
 
-                            result = this.controller!.tokenRef(tokenRef, label, null);
+                            result = this.controller!.tokenRef({ id: tokenRef, label, args: null });
                         } else {
                             const mark = this.input.mark();
                             const lastIndex = this.input.index;
@@ -903,7 +915,7 @@ export class SourceGenTriggers extends TreeParser {
                         || (lookahead2 >= ANTLRv4Lexer.OPTIONAL && lookahead2 <= ANTLRv4Lexer.POSITIVE_CLOSURE)
                         || (lookahead2 >= ANTLRv4Lexer.SET && lookahead2 <= ANTLRv4Lexer.WILDCARD)) {
                         const tokenRef = this.match(this.input, ANTLRv4Lexer.TOKEN_REF)!;
-                        result = this.controller!.tokenRef(tokenRef, label, null);
+                        result = this.controller!.tokenRef({ id: tokenRef, label, args: null });
                     } else {
                         const mark = this.input.mark();
                         const lastIndex = this.input.index;

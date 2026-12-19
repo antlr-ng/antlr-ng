@@ -14,12 +14,29 @@ import type { RuleAST } from "./tool/ast/RuleAST.js";
 import type { TerminalAST } from "./tool/ast/TerminalAST.js";
 import { GrammarTreeVisitor } from "./tree/walkers/GrammarTreeVisitor.js";
 
+/** The parameters for creating an undefined reference checker. */
+interface IUndefCheckerParameters {
+    /** Whether the grammar is a lexer grammar. */
+    isLexer: boolean;
+
+    /** Maps rule names to their ASTs. */
+    ruleToAST: Map<string, RuleAST>;
+
+    /** The error manager to report issues to. */
+    errorManager: ErrorManager;
+}
+
 export class UndefChecker extends GrammarTreeVisitor {
     public badRef = false;
 
-    public constructor(private isLexer: boolean, private ruleToAST: Map<string, RuleAST>,
-        errorManager: ErrorManager) {
+    private isLexer: boolean;
+    private ruleToAST: Map<string, RuleAST>;
+
+    public constructor(parameters: IUndefCheckerParameters) {
+        const { isLexer, ruleToAST, errorManager } = parameters;
         super(errorManager);
+        this.isLexer = isLexer;
+        this.ruleToAST = ruleToAST;
     }
 
     public override tokenRef(ref: TerminalAST): void {

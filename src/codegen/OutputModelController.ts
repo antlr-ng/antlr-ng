@@ -18,10 +18,11 @@ import type { Grammar } from "../tool/Grammar.js";
 import { LeftRecursiveRule } from "../tool/LeftRecursiveRule.js";
 import { Rule } from "../tool/Rule.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
-import { BlockAST } from "../tool/ast/BlockAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { PredAST } from "../tool/ast/PredAST.js";
-import { IOutputModelFactory } from "./IOutputModelFactory.js";
+import type {
+    IChoiceBlockParameters, IElementRefParameters, IOutputModelFactory, ISetMatchParameters,
+} from "./IOutputModelFactory.js";
 import { Action } from "./model/Action.js";
 import { AltBlock } from "./model/AltBlock.js";
 import { BaseListenerFile } from "./model/BaseListenerFile.js";
@@ -44,6 +45,42 @@ import { StarBlock } from "./model/StarBlock.js";
 import { VisitorFile } from "./model/VisitorFile.js";
 import { CodeBlock } from "./model/decl/CodeBlock.js";
 
+/** The parameters for creating an output model controller. */
+interface IOutputModelControllerParameters {
+    /** The factory which creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The error manager to report issues to. */
+    errorManager: ErrorManager;
+
+    /** The grammar to generate code for. */
+    grammar: Grammar;
+}
+
+/** The parameters for building the function of a left recursive rule. */
+interface ILeftRecursiveRuleFunctionParameters {
+    /** The parser which contains the rule function. */
+    parser: Parser;
+
+    /** The left recursive rule. */
+    r: LeftRecursiveRule;
+
+    /** The rule function to build. */
+    ruleFunction: LeftRecursiveRuleFunction;
+}
+
+/** The parameters for finishing the code block of an alternative. */
+interface IFinishAlternativeParameters {
+    /** The code block of the alternative. */
+    blk: CodeBlockForAlt;
+
+    /** The operations of the alternative. */
+    ops: Array<SrcOp | null>;
+
+    /** Whether the alternative is an outermost alternative of a rule. */
+    outerMost: boolean;
+}
+
 /**
  * This receives events from SourceGenTriggers.g and asks factory to do work. Then runs extensions in order on
  * resulting SrcOps to get final list.
@@ -61,8 +98,13 @@ export class OutputModelController {
 
     private currentRuleStack = new Array<RuleFunction>();
 
-    public constructor(factory: IOutputModelFactory, private errorManager: ErrorManager, private grammar: Grammar) {
+    private errorManager: ErrorManager;
+    private grammar: Grammar;
+
+    public constructor({ factory, errorManager, grammar }: IOutputModelControllerParameters) {
         this.factory = factory;
+        this.errorManager = errorManager;
+        this.grammar = grammar;
     }
 
     /**
@@ -143,7 +185,7 @@ export class OutputModelController {
         ruleFunction.fillNamedActions(this.factory, r);
 
         if (r instanceof LeftRecursiveRule) {
-            this.buildLeftRecursiveRuleFunction(parser, r, ruleFunction);
+            this.buildLeftRecursiveRuleFunction({ parser, r, ruleFunction });
         } else {
             this.buildNormalRuleFunction(r, ruleFunction);
         }
@@ -162,8 +204,7 @@ export class OutputModelController {
         this.popCurrentRule();
     }
 
-    public buildLeftRecursiveRuleFunction(parser: Parser, r: LeftRecursiveRule,
-        ruleFunction: LeftRecursiveRuleFunction): void {
+    public buildLeftRecursiveRuleFunction({ parser, r, ruleFunction }: ILeftRecursiveRuleFunctionParameters): void {
         this.buildNormalRuleFunction(r, ruleFunction);
 
         // Now inject code to start alts.
@@ -244,7 +285,7 @@ export class OutputModelController {
         // Trigger factory functions for rule alts, elements.
         const blk = r.ast.getFirstChildWithType(ANTLRv4Parser.BLOCK) as GrammarAST;
         const nodes = new CommonTreeNodeStream(blk);
-        this.walker = new SourceGenTriggers(this.errorManager, nodes, this);
+        this.walker = new SourceGenTriggers({ errorManager: this.errorManager, input: nodes, controller: this });
 
         // Walk AST of rule alts/elements.
         ruleFunction.code = this.walker.block(null, null)!;
@@ -294,16 +335,16 @@ export class OutputModelController {
         return this.factory.alternative(alt, outerMost)!;
     }
 
-    public finishAlternative(blk: CodeBlockForAlt, ops: Array<SrcOp | null>, outerMost: boolean): CodeBlockForAlt {
+    public finishAlternative({ blk, ops }: IFinishAlternativeParameters): CodeBlockForAlt {
         return this.factory.finishAlternative(blk, ops);
     }
 
-    public ruleRef(id: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): SrcOp[] {
-        return this.factory.ruleRef(id, label, args)!;
+    public ruleRef(parameters: IElementRefParameters): SrcOp[] {
+        return this.factory.ruleRef(parameters)!;
     }
 
-    public tokenRef(id: GrammarAST, label: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null> {
-        return this.factory.tokenRef(id, label, args);
+    public tokenRef(parameters: IElementRefParameters): Array<SrcOp | null> {
+        return this.factory.tokenRef(parameters);
     }
 
     public stringRef(id: GrammarAST, label: GrammarAST | null): Array<SrcOp | null> {
@@ -311,8 +352,8 @@ export class OutputModelController {
     }
 
     /** (A|B|C) possibly with ebnfRoot and label. */
-    public set(setAST: GrammarAST, labelAST: GrammarAST | null, invert: boolean): Array<SrcOp | null> {
-        return this.factory.set(setAST, labelAST, invert);
+    public set(parameters: ISetMatchParameters): Array<SrcOp | null> {
+        return this.factory.set(parameters);
     }
 
     public epsilon(alt: Alternative, outerMost: boolean): CodeBlockForAlt {
@@ -331,8 +372,8 @@ export class OutputModelController {
         return this.factory.sempred(ast)!;
     }
 
-    public getChoiceBlock(blkAST: BlockAST, alts: CodeBlockForAlt[], label: GrammarAST | null): Choice {
-        return this.factory.getChoiceBlock(blkAST, alts, label)!;
+    public getChoiceBlock(parameters: IChoiceBlockParameters): Choice {
+        return this.factory.getChoiceBlock(parameters)!;
     }
 
     public getEBNFBlock(ebnfRoot: GrammarAST | null, alts: CodeBlockForAlt[]): Choice {

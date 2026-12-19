@@ -79,7 +79,7 @@ describe("TestScopeParsing", () => {
         const dummy = new Grammar("grammar T; a:'a';");
         dummy.tool.process(dummy, testParameters, false);
 
-        const attributes = ScopeParser.parseTypedArgList(null, parameter.input, dummy).attributes;
+        const attributes = ScopeParser.parseTypedArgList({ action: null, s: parameter.input, g: dummy }).attributes;
         const out: string[] = [];
         for (const arg of attributes.keys()) {
             const attr = attributes.get(arg)!;
@@ -94,11 +94,13 @@ describe("TestScopeParsing", () => {
         dummy.tool.process(dummy, testParameters, false);
 
         // A separator after a closing parenthesis must still start a new declaration.
-        let attributes = ScopeParser.parseTypedArgList(null, "x:T?, f:func(array[3] of int), y:int", dummy).attributes;
+        let attributes = ScopeParser.parseTypedArgList({
+            action: null, s: "x:T?, f:func(array[3] of int), y:int", g: dummy
+        }).attributes;
         expect([...attributes.keys()]).toEqual(["x", "f", "y"]);
         expect(attributes.get("f")!.type).toBe("func(array[3] of int)");
 
-        attributes = ScopeParser.parseTypedArgList(null, "int a = f(1, 2), int b", dummy).attributes;
+        attributes = ScopeParser.parseTypedArgList({ action: null, s: "int a = f(1, 2), int b", g: dummy }).attributes;
         expect([...attributes.keys()]).toEqual(["a", "b"]);
         expect(attributes.get("a")!.initValue).toBe("f(1, 2)");
     });

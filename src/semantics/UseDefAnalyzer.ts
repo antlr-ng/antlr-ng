@@ -34,15 +34,15 @@ export class UseDefAnalyzer {
         const input = CharStream.fromString(actionAST.token!.text!);
         const dependent = [false]; // can't be simple bool with anon class
         const listener = new class implements IActionSplitterListener {
-            public nonLocalAttr(expr: string, x: Token, y: Token): void {
+            public nonLocalAttr(): void {
                 dependent[0] = true;
             }
 
-            public qualifiedAttr(expr: string, x: Token, y: Token): void {
+            public qualifiedAttr(): void {
                 dependent[0] = true;
             }
 
-            public setAttr(expr: string, x: Token, rhs: Token): void {
+            public setAttr(): void {
                 dependent[0] = true;
             }
 
@@ -50,7 +50,7 @@ export class UseDefAnalyzer {
                 dependent[0] = true;
             }
 
-            public setNonLocalAttr(expr: string, x: Token, y: Token, rhs: string): void {
+            public setNonLocalAttr(): void {
                 dependent[0] = true;
             }
 

@@ -3,6 +3,18 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
+/** The parameters for a depth first search in the graph. */
+interface IDfsParameters {
+    /** The node to start from. */
+    n: InstanceType<typeof Graph.Node>;
+
+    /** The nodes visited so far. */
+    visited: Set<InstanceType<typeof Graph.Node>>;
+
+    /** The payloads of the visited nodes, in topological order. */
+    sorted: string[];
+}
+
 /**
  * A generic graph with edges; Each node has a single Object payload.
  * This is only used to topologically sort a list of file dependencies at the moment.
@@ -75,22 +87,22 @@ export class Graph {
 
             if (n !== null) {
                 // If at least one unvisited.
-                this.dfs(n, visited, sorted);
+                this.dfs({ n, visited, sorted });
             }
         }
 
         return sorted;
     }
 
-    public dfs(n: InstanceType<typeof Graph.Node>, visited: Set<InstanceType<typeof Graph.Node>>,
-        sorted: string[]): void {
+    public dfs(parameters: IDfsParameters): void {
+        const { n, visited, sorted } = parameters;
         if (visited.has(n)) {
             return;
         }
 
         visited.add(n);
         for (const target of n.edges) {
-            this.dfs(target, visited, sorted);
+            this.dfs({ n: target, visited, sorted });
         }
 
         sorted.push(n.payload);

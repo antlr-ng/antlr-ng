@@ -10,6 +10,30 @@ import type { IPosition } from "../support/helpers.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { Grammar } from "../tool/Grammar.js";
 
+/** The parameters for getting the string value of a string literal in a grammar. */
+interface IStringLiteralParameters {
+    /** The string literal to examine, including its quotes. */
+    literal: string;
+
+    /** The grammar with details for error reporting. */
+    grammar?: Grammar;
+
+    /** The position of the literal in the input string (needed for error reporting). */
+    position?: IPosition;
+}
+
+/** The parameters for parsing a hexadecimal value in a string. */
+interface IHexValueParameters {
+    /** The string containing the hexadecimal digits. */
+    cstr: string;
+
+    /** The offset of the first digit, or -1 if there is none. */
+    startOff: number;
+
+    /** The offset after the last digit, or -1 if there is none. */
+    endOff: number;
+}
+
 export class CharSupport {
     /** When converting ANTLR char and string literals, here is the value set of escape chars. */
     public static readonly ANTLRLiteralEscapedCharValue = new Map<string, number>([
@@ -94,15 +118,12 @@ export class CharSupport {
     /**
      * Scans the given literal for escape sequences and returns the string.
      *
-     * @param literal The string literal to examine.
-     * @param grammar The grammar with details for error reporting.
-     * @param position The position of the literal in the input string (needed for error reporting).
+     * @param parameters The literal and, for error reporting, the grammar and the position of the literal.
      *
      * @returns the string value of the literal or null if the literal is invalid.
      */
-    public static getStringFromGrammarStringLiteral(literal: string, grammar?: Grammar,
-        position?: IPosition): string | null {
-
+    public static getStringFromGrammarStringLiteral(parameters: IStringLiteralParameters): string | null {
+        const { literal, grammar, position } = parameters;
         let reported: boolean;
 
         const reportError = (invalid: string, offset: number) => {
@@ -248,12 +269,12 @@ export class CharSupport {
                     endOff = cstr.length;
                 }
 
-                return CharSupport.parseHexValue(cstr, startOff, endOff);
+                return CharSupport.parseHexValue({ cstr, startOff, endOff });
             }
 
             default: {
                 if (cstr.startsWith("\\u{")) {
-                    return CharSupport.parseHexValue(cstr, 3, cstr.indexOf("}"));
+                    return CharSupport.parseHexValue({ cstr, startOff: 3, endOff: cstr.indexOf("}") });
                 }
 
                 return -1;
@@ -261,7 +282,8 @@ export class CharSupport {
         }
     }
 
-    public static parseHexValue(cstr: string, startOff: number, endOff: number): number {
+    public static parseHexValue(parameters: IHexValueParameters): number {
+        const { cstr, startOff, endOff } = parameters;
         if (startOff < 0 || endOff < 0) {
             return -1;
         }

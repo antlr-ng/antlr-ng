@@ -34,8 +34,22 @@ import { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
 import { ATNBuilder } from "../tree/walkers/ATNBuilder.js";
 import type { IGrammar, IParserATNFactory } from "../types.js";
 import { ATNOptimizer } from "./ATNOptimizer.js";
-import { IATNFactory, type IStatePair } from "./IATNFactory.js";
+import {
+    IATNFactory, type IBlockParameters, type IRuleParameters, type ISetParameters, type IStatePair
+} from "./IATNFactory.js";
 import { TailEpsilonRemover } from "./TailEpsilonRemover.js";
+
+/** The parameters for connecting the alternatives of a block with its start and end states. */
+interface IMakeBlockParameters {
+    /** The start state of the block. */
+    start: BlockStartState;
+
+    /** The AST node of the block. */
+    blockAST: BlockAST;
+
+    /** The state pairs of the alternatives in the block. */
+    alts: IStatePair[];
+}
 
 /**
  * ATN construction routines triggered by ATNBuilder.g.
@@ -113,7 +127,8 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
      * From set build single edge graph `o->o-set->o`. To conform to what an alt block looks like, must have extra
      * state on left. This also handles `~A`, converted to `~{A}` set.
      */
-    public set(associatedAST: GrammarAST, terminals: GrammarAST[], invert: boolean): IStatePair {
+    public set(parameters: ISetParameters): IStatePair {
+        const { associatedAST, alts: terminals, invert } = parameters;
         const left = this.newState(BasicState);
         const right = this.newState(BasicState);
         const set = new IntervalSet();
@@ -259,7 +274,8 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
      *
      * TODO: Set alt number (1..n) in the states?
      */
-    public block(blkAST: BlockAST, ebnfRoot: GrammarAST | null, alts: IStatePair[]): IStatePair | undefined {
+    public block(parameters: IBlockParameters): IStatePair | undefined {
+        const { blockAST: blkAST, ebnfRoot, alts } = parameters;
         if (ebnfRoot === null) {
             if (alts.length === 1) {
                 const h = alts[0];
@@ -273,14 +289,14 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
                 this.atn.defineDecisionState(start);
             }
 
-            return this.makeBlock(start, blkAST, alts);
+            return this.makeBlock({ start, blockAST: blkAST, alts });
         }
 
         switch (ebnfRoot.getType()) {
             case ANTLRv4Parser.OPTIONAL: {
                 const start = this.newState(BasicBlockStartState);
                 this.atn.defineDecisionState(start);
-                const h = this.makeBlock(start, blkAST, alts);
+                const h = this.makeBlock({ start, blockAST: blkAST, alts });
 
                 return this.optional(ebnfRoot, h);
             }
@@ -291,7 +307,7 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
                     this.atn.defineDecisionState(star);
                 }
 
-                const h = this.makeBlock(star, blkAST, alts);
+                const h = this.makeBlock({ start: star, blockAST: blkAST, alts });
 
                 return this.star(ebnfRoot, h);
             }
@@ -302,7 +318,7 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
                     this.atn.defineDecisionState(plus);
                 }
 
-                const h = this.makeBlock(plus, blkAST, alts);
+                const h = this.makeBlock({ start: plus, blockAST: blkAST, alts });
 
                 return this.plus(ebnfRoot, h);
             }
@@ -349,7 +365,8 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
     }
 
     /** start-> rule - block -> end */
-    protected rule(ruleAST: GrammarAST, name: string, blk: IStatePair): IStatePair {
+    protected rule(parameters: IRuleParameters): IStatePair {
+        const { ruleAST, name, block: blk } = parameters;
         const r = this.g.getRule(name)!;
 
         const start = this.atn.ruleToStartState[r.index]!;
@@ -437,12 +454,12 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
             // Find rule's block.
             const blk = r.ast.getFirstChildWithType(ANTLRv4Parser.BLOCK) as GrammarAST;
             const nodes = new CommonTreeNodeStream(blk);
-            const b = new ATNBuilder(this.g.tool.errorManager, nodes, this);
+            const b = new ATNBuilder({ errorManager: this.g.tool.errorManager, input: nodes, factory: this });
 
             this.setCurrentRuleName(r.name);
             const h = b.ruleBlock(null);
             if (h) {
-                this.rule(r.ast, r.name, h);
+                this.rule({ ruleAST: r.ast, name: r.name, block: h });
             }
         }
     }
@@ -686,7 +703,8 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
         return ParserATNFactory.blockHasWildcardAlt(blkAST);
     }
 
-    private makeBlock(start: BlockStartState, blkAST: BlockAST, alts: IStatePair[]): IStatePair {
+    private makeBlock(parameters: IMakeBlockParameters): IStatePair {
+        const { start, blockAST: blkAST, alts } = parameters;
         const end = this.newState(BlockEndState);
         start.endState = end;
         for (const alt of alts) {

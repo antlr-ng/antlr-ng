@@ -46,7 +46,7 @@ export class RuleCollector extends GrammarTreeVisitor {
         const numAlts = parameters.block!.children.length;
         let r: Rule;
         if (LeftRecursiveRuleAnalyzer.hasImmediateRecursiveRuleRefs(rule, id.getText())) {
-            r = new LeftRecursiveRule(this.g, id.getText(), rule);
+            r = new LeftRecursiveRule({ g: this.g, name: id.getText(), ast: rule });
         } else {
             r = new Rule(this.g, id.getText(), rule, numAlts);
         }
@@ -54,20 +54,20 @@ export class RuleCollector extends GrammarTreeVisitor {
         this.nameToRuleMap.set(r.name, r);
 
         if (arg !== undefined) {
-            r.args = ScopeParser.parseTypedArgList(arg, arg.getText(), this.g);
+            r.args = ScopeParser.parseTypedArgList({ action: arg, s: arg.getText(), g: this.g });
             r.args.type = DictType.Argument;
             r.args.ast = arg;
             arg.resolver = r.alt[this.currentOuterAltNumber];
         }
 
         if (returns !== undefined) {
-            r.retvals = ScopeParser.parseTypedArgList(returns, returns.getText(), this.g);
+            r.retvals = ScopeParser.parseTypedArgList({ action: returns, s: returns.getText(), g: this.g });
             r.retvals.type = DictType.Return;
             r.retvals.ast = returns;
         }
 
         if (locals !== undefined) {
-            r.locals = ScopeParser.parseTypedArgList(locals, locals.getText(), this.g);
+            r.locals = ScopeParser.parseTypedArgList({ action: locals, s: locals.getText(), g: this.g });
             r.locals.type = DictType.Local;
             r.locals.ast = locals;
         }

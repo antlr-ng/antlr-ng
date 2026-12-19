@@ -7,7 +7,9 @@ import { CharStream, type Token } from "antlr4ng";
 
 import { ActionSplitter } from "../generated/ActionSplitter.js";
 
-import type { IActionSplitterListener } from "../parse/IActionSplitterListener.js";
+import type {
+    IActionSplitterListener, IAttrReferenceParameters, ISetAttrParameters, ISetNonLocalAttrParameters
+} from "../parse/IActionSplitterListener.js";
 import { Alternative } from "../tool/Alternative.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
 import { Grammar } from "../tool/Grammar.js";
@@ -62,16 +64,16 @@ export class ActionSniffer implements IActionSplitterListener {
         this.trackRef(x.text!);
     }
 
-    public qualifiedAttr(expr: string, x: Token, y: Token): void {
+    public qualifiedAttr({ x }: IAttrReferenceParameters): void {
         this.trackRef(x.text!);
     }
 
-    public setAttr(expr: string, x: Token, rhs: Token): void {
+    public setAttr({ x, rhs }: ISetAttrParameters): void {
         this.trackRef(x.text!);
         this.processNested(rhs.text!);
     }
 
-    public setNonLocalAttr(expr: string, x: Token, y: Token, rhs: string): void {
+    public setNonLocalAttr({ rhs }: ISetNonLocalAttrParameters): void {
         this.processNested(rhs);
     }
 

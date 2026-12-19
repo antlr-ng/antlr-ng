@@ -21,9 +21,24 @@ import type { TerminalAST } from "../../tool/ast/TerminalAST.js";
 import type { ErrorManager } from "../../tool/ErrorManager.js";
 import type { CommonTreeNodeStream } from "../CommonTreeNodeStream.js";
 
+/** The parameters for creating an ATN builder. */
+interface IATNBuilderParameters {
+    /** The error manager to report issues to. */
+    errorManager: ErrorManager;
+
+    /** The node stream of the rule block to walk. */
+    input: CommonTreeNodeStream;
+
+    /** The factory that creates the ATN states and transitions. */
+    factory: IATNFactory;
+}
+
 export class ATNBuilder extends TreeParser {
-    public constructor(errorManager: ErrorManager, input: CommonTreeNodeStream, private factory: IATNFactory) {
+    private factory: IATNFactory;
+
+    public constructor({ errorManager, input, factory }: IATNBuilderParameters) {
         super(errorManager, input);
+        this.factory = factory;
     }
 
     public ruleBlock(ebnfRoot: GrammarAST | null): IStatePair | undefined {
@@ -68,7 +83,7 @@ export class ATNBuilder extends TreeParser {
 
             this.match(this.input, Constants.Up);
 
-            return this.factory.block(block as BlockAST, ebnfRoot, alts);
+            return this.factory.block({ blockAST: block as BlockAST, ebnfRoot, alts });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -119,7 +134,7 @@ export class ATNBuilder extends TreeParser {
 
             this.match(this.input, Constants.Up);
 
-            return this.factory.block(block as BlockAST, ebnfRoot, alts);
+            return this.factory.block({ blockAST: block as BlockAST, ebnfRoot, alts });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);
@@ -575,7 +590,7 @@ export class ATNBuilder extends TreeParser {
 
             this.match(this.input, Constants.Up);
 
-            return this.factory.set((start as GrammarAST), alts, invert);
+            return this.factory.set({ associatedAST: start as GrammarAST, alts, invert });
         } catch (re) {
             if (re instanceof RecognitionException) {
                 this.reportError(re);

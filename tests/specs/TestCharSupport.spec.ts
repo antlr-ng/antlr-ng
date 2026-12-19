@@ -27,12 +27,12 @@ describe("TestCharSupport", () => {
     });
 
     it("testGetStringFromGrammarStringLiteral", (): void => {
-        expect(CharSupport.getStringFromGrammarStringLiteral("foo\\u{bbb")).toBe(null);
-        expect(CharSupport.getStringFromGrammarStringLiteral("foo\\u{[]bb")).toBe(null);
-        expect(CharSupport.getStringFromGrammarStringLiteral("foo\\u[]bb")).toBe(null);
-        expect(CharSupport.getStringFromGrammarStringLiteral("foo\\ubb")).toBe(null);
+        expect(CharSupport.getStringFromGrammarStringLiteral({ literal: "foo\\u{bbb" })).toBe(null);
+        expect(CharSupport.getStringFromGrammarStringLiteral({ literal: "foo\\u{[]bb" })).toBe(null);
+        expect(CharSupport.getStringFromGrammarStringLiteral({ literal: "foo\\u[]bb" })).toBe(null);
+        expect(CharSupport.getStringFromGrammarStringLiteral({ literal: "foo\\ubb" })).toBe(null);
 
-        expect(CharSupport.getStringFromGrammarStringLiteral("foo\\u{bb}bb")).toBe("oo»b");
+        expect(CharSupport.getStringFromGrammarStringLiteral({ literal: "foo\\u{bb}bb" })).toBe("oo»b");
     });
 
     it("testGetCharValueFromCharInGrammarLiteral", (): void => {
@@ -49,10 +49,10 @@ describe("TestCharSupport", () => {
     });
 
     it("testParseHexValue", (): void => {
-        expect(CharSupport.parseHexValue("foobar", -1, 3)).toBe(- 1);
-        expect(CharSupport.parseHexValue("foobar", 1, -1)).toBe(-1);
-        expect(CharSupport.parseHexValue("foobar", 1, 3)).toBe(-1);
-        expect(CharSupport.parseHexValue("123456", 1, 3)).toBe(35);
+        expect(CharSupport.parseHexValue({ cstr: "foobar", startOff: -1, endOff: 3 })).toBe(- 1);
+        expect(CharSupport.parseHexValue({ cstr: "foobar", startOff: 1, endOff: -1 })).toBe(-1);
+        expect(CharSupport.parseHexValue({ cstr: "foobar", startOff: 1, endOff: 3 })).toBe(-1);
+        expect(CharSupport.parseHexValue({ cstr: "123456", startOff: 1, endOff: 3 })).toBe(35);
     });
 
     it("testCapitalize", (): void => {

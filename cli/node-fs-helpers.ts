@@ -151,7 +151,7 @@ const findImportedFile = (grammarFile: string, grammarImport: IGrammarImport, li
 
     if (grammarImport.isPath) {
         // Invalid or empty literals are left to the tool, which reports them.
-        const path = CharSupport.getStringFromGrammarStringLiteral(grammarImport.text);
+        const path = CharSupport.getStringFromGrammarStringLiteral({ literal: grammarImport.text });
         if (!path) {
             return undefined;
         }

@@ -17,6 +17,42 @@ export interface IStatePair {
     right: ATNState | null;
 }
 
+/** The parameters for building a set transition. */
+export interface ISetParameters {
+    /** The AST node of the whole set. */
+    associatedAST: GrammarAST;
+
+    /** The elements of the set. */
+    alts: GrammarAST[];
+
+    /** Whether the set is inverted (`~`). */
+    invert: boolean;
+}
+
+/** The parameters for building a block. */
+export interface IBlockParameters {
+    /** The AST node of the block. */
+    blockAST: BlockAST;
+
+    /** The EBNF operator applied to the block (`?`, `*`, `+`), or null if there is none. */
+    ebnfRoot: GrammarAST | null;
+
+    /** The state pairs of the alternatives in the block. */
+    alts: IStatePair[];
+}
+
+/** The parameters for connecting a rule's start and stop states with its block. */
+export interface IRuleParameters {
+    /** The AST node of the rule. */
+    ruleAST: GrammarAST;
+
+    /** The name of the rule. */
+    name: string;
+
+    /** The state pair of the rule's block. */
+    block: IStatePair;
+}
+
 export interface IATNFactory {
     currentOuterAlt: number;
 
@@ -25,7 +61,7 @@ export interface IATNFactory {
     label(t: IStatePair): IStatePair;
     listLabel(t: IStatePair): IStatePair;
     tokenRef(node: TerminalAST): IStatePair | null;
-    set(associatedAST: GrammarAST, alts: GrammarAST[], invert: boolean): IStatePair;
+    set(parameters: ISetParameters): IStatePair;
     charSetLiteral(charSetAST: GrammarAST): IStatePair | null;
     range(a: GrammarAST, b: GrammarAST): IStatePair | null;
 
@@ -98,7 +134,7 @@ export interface IATNFactory {
      *
      * Set alt number (1..n) in the left-Transition ATNState.
      */
-    block(blockAST: BlockAST, ebnfRoot: GrammarAST | null, alternativeGrips: IStatePair[]): IStatePair | undefined;
+    block(parameters: IBlockParameters): IStatePair | undefined;
 
     /**
      * From (A)? build either:

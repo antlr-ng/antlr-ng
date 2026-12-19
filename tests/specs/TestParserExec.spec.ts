@@ -302,7 +302,9 @@ describe("TestParserExec", { concurrent: false }, () => {
         const g = new Grammar(grammarText);
         g.tool.process(g, parameters, false);
 
-        const gen = new CodeGenerator(g, tsGenerator, parameters.generationOptions);
+        const gen = new CodeGenerator({
+            grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,
+        });
         const outputFile = gen.generateParser(parameters.generationOptions);
         expect(outputFile).toContain("createFailedPredicateException(\"false\", \"custom message\");");
     });

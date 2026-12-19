@@ -11,6 +11,18 @@ import type { IFileSystem } from "../support/MemoryFileSystem.js";
 import { IssueCode } from "../tool/Issues.js";
 import type { IGrammar } from "../types.js";
 
+/** The parameters of the {@link TokenVocabParser} constructor. */
+export interface ITokenVocabParserParameters {
+    /** The grammar that imports the token vocabulary. */
+    g: IGrammar;
+
+    /** The output directory, which is searched for the vocab file if it is not found in the lib directory. */
+    outputDirectory: string;
+
+    /** The lib directory, which is searched first for the vocab file. Defaults to the current directory. */
+    libDirectory?: string;
+}
+
 const linePattern = /\s*(?<tokenID>\w+|'(\\'|[^'])*')\s*=\s*(?<tokenTypeS>\d*)/;
 
 export class TokenVocabParser {
@@ -23,9 +35,13 @@ export class TokenVocabParser {
     protected readonly g: IGrammar;
 
     private readonly fileSystem: IFileSystem;
+    private readonly outputDirectory: string;
+    private readonly libDirectory?: string;
 
-    public constructor(g: IGrammar, private outputDirectory: string, private libDirectory?: string) {
+    public constructor({ g, outputDirectory, libDirectory }: ITokenVocabParserParameters) {
         this.g = g;
+        this.outputDirectory = outputDirectory;
+        this.libDirectory = libDirectory;
         this.fileSystem = g.tool.fileSystem;
     }
 

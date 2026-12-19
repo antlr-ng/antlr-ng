@@ -95,7 +95,7 @@ public getActionTokens(delegate: IActionSplitterListener, refToken?: Token): Tok
                 xToken.text = x;
                 yToken!.text = y;
 
-                delegate.setNonLocalAttr(text, xToken, yToken!, expr);
+                delegate.setNonLocalAttr({ expr: text, x: xToken, y: yToken!, rhs: expr });
 
                 break;
             }
@@ -114,7 +114,7 @@ public getActionTokens(delegate: IActionSplitterListener, refToken?: Token): Tok
                 xToken.text = x;
                 yToken!.text = y;
 
-                delegate.nonLocalAttr(text, xToken, yToken!);
+                delegate.nonLocalAttr({ expr: text, x: xToken, y: yToken! });
 
                 break;
             }
@@ -146,7 +146,7 @@ public getActionTokens(delegate: IActionSplitterListener, refToken?: Token): Tok
                     break;
                 }
 
-                delegate.qualifiedAttr(text, xToken, yToken!);
+                delegate.qualifiedAttr({ expr: text, x: xToken, y: yToken! });
 
                 break;
             }
@@ -166,7 +166,7 @@ public getActionTokens(delegate: IActionSplitterListener, refToken?: Token): Tok
                 xToken.text = x;
                 yToken!.text = expr;
 
-                delegate.setAttr(text, xToken, yToken!);
+                delegate.setAttr({ expr: text, x: xToken, rhs: yToken! });
 
                 break;
             }

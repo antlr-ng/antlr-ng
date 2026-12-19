@@ -309,7 +309,9 @@ export class Tool implements ITool {
 
         let codeGenerator;
         if (genCode) {
-            codeGenerator = new CodeGenerator(g, targetGenerator, this.toolConfiguration.generationOptions);
+            codeGenerator = new CodeGenerator({
+                grammar: g, targetGenerator, generationOptions: this.toolConfiguration.generationOptions,
+            });
         }
 
         if (codeGenerator && this.toolConfiguration.generationOptions.atn) {
@@ -332,7 +334,9 @@ export class Tool implements ITool {
 
         // Generate code.
         if (genCode && codeGenerator) {
-            const gen = new CodeGenPipeline(g, codeGenerator, this.toolConfiguration.generationOptions);
+            const gen = new CodeGenPipeline({
+                grammar: g, gen: codeGenerator, options: this.toolConfiguration.generationOptions,
+            });
             gen.process();
         }
     }
@@ -371,7 +375,7 @@ export class Tool implements ITool {
             ruleToAST.set(ruleName, ruleAST);
         }
 
-        const chk = new UndefChecker(g.isLexer(), ruleToAST, this.errorManager);
+        const chk = new UndefChecker({ isLexer: g.isLexer(), ruleToAST, errorManager: this.errorManager });
         chk.visitGrammar(g.ast);
 
         return redefinition || chk.badRef;
@@ -541,7 +545,9 @@ export class Tool implements ITool {
      */
     public findImportedGrammarFile(g: Grammar, importNode: GrammarAST): string | undefined {
         if (importNode.getType() === ANTLRv4Parser.STRING_LITERAL) {
-            const path = CharSupport.getStringFromGrammarStringLiteral(importNode.getText(), g, importNode.token);
+            const path = CharSupport.getStringFromGrammarStringLiteral({
+                literal: importNode.getText(), grammar: g, position: importNode.token,
+            });
             if (path === null) {
                 return undefined; // Invalid escape sequences were already reported.
             }
@@ -761,8 +767,13 @@ export class Tool implements ITool {
 
                 if (this.toolConfiguration.generationOptions.generateDependencies) {
                     g.loadImportedGrammars();
-                    const dep = new BuildDependencyGenerator(this, g, this.toolConfiguration.generationOptions,
-                        targetGenerator!, this.toolConfiguration.lib);
+                    const dep = new BuildDependencyGenerator({
+                        tool: this,
+                        g,
+                        options: this.toolConfiguration.generationOptions,
+                        targetGenerator: targetGenerator!,
+                        libDir: this.toolConfiguration.lib,
+                    });
                     console.log(dep.getDependencies());
                 } else if (this.errorManager.errors === 0) {
                     this.process(g, this.toolConfiguration, true, targetGenerator);

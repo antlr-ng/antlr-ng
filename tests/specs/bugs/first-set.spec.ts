@@ -39,7 +39,7 @@ describe("General", () => {
         const startState = lexerGrammar.atn!.ruleToStartState[rule.index]!;
 
         const dotGenerator = new DOTGenerator(lexerGrammar);
-        const result = dotGenerator.getDOTFromState(startState, true);
+        const result = dotGenerator.getDOTFromState({ startState, isLexer: true });
 
         expect(result.indexOf(`s327 -> s335 [fontsize=11, fontname="Courier", arrowsize=.7, ` +
             String.raw`label = "'\\'", arrowhead = normal];`)).toBeGreaterThan(-1);
@@ -56,7 +56,7 @@ describe("General", () => {
         const startState = lexerGrammar.atn!.ruleToStartState[rule.index]!;
 
         const dotGenerator = new DOTGenerator(lexerGrammar);
-        const result = dotGenerator.getDOTFromState(startState, true);
+        const result = dotGenerator.getDOTFromState({ startState, isLexer: true });
         expect(result.indexOf(`s833 -> s835 [fontsize=11, fontname="Courier", arrowsize=.7, label = "EOF", ` +
             `arrowhead = normal];`)).toBeGreaterThan(-1);
     });
@@ -144,7 +144,9 @@ describe("General", () => {
         const g = new Grammar(grammarText);
         g.tool.process(g, parameters, false);
 
-        const gen = new CodeGenerator(g, tsGenerator, parameters.generationOptions);
+        const gen = new CodeGenerator({
+            grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,
+        });
         const output = gen.generateParser(parameters.generationOptions);
         expect(output).toContain("createFailedPredicateException(\"false\", \"custom message\");");
         expect(output).toContain("\"\"\"Returns `True` iff on the current index of the parser's");
@@ -162,7 +164,9 @@ describe("General", () => {
         g.tool.process(g, parameters, false);
         expect(g.tool.getNumErrors()).toBe(0);
 
-        const gen = new CodeGenerator(g, tsGenerator, parameters.generationOptions);
+        const gen = new CodeGenerator({
+            grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,
+        });
         const output = gen.generateParser(parameters.generationOptions);
         expect(output).toContain("this.t();");
     });

@@ -93,8 +93,8 @@ export class GrammarTransformPipeline {
     }
 
     public reduceBlocksToSets(root: CommonTree): void {
-        const nodes = new CommonTreeNodeStream(root);
-        const transformer = new BlockSetTransformer(this.tool.errorManager, nodes, this.g);
+        const input = new CommonTreeNodeStream(root);
+        const transformer = new BlockSetTransformer({ errorManager: this.tool.errorManager, input, grammar: this.g });
         transformer.downUp(root);
     }
 

@@ -104,7 +104,7 @@ export class SymbolCollector extends GrammarTreeVisitor {
     }
 
     public override label({ op, id, element }: ILabelParameters): void {
-        const lp = new LabelElementPair(this.g, id!, element, op!.getType());
+        const lp = new LabelElementPair({ g: this.g, label: id!, element, labelOp: op!.getType() });
 
         const list = this.currentRule!.alt[this.currentOuterAltNumber].labelDefs.get(id!.getText());
         if (list) {

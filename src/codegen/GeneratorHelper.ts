@@ -11,6 +11,21 @@ import type { CodeGenerator } from "./CodeGenerator.js";
 /** Represets a single code point in Unicode. */
 export type CodePoint = number;
 
+/** The parameters for converting a string literal from a grammar to a target string literal. */
+interface IStringLiteralParameters {
+    /** The code generator instance. */
+    generator: CodeGenerator;
+
+    /** The string literal to convert. */
+    literal: string;
+
+    /** If true, the string is quoted. If false, it is not. */
+    addQuotes: boolean;
+
+    /** If true, escape special characters. Defaults to false. */
+    escapeSpecial?: boolean;
+}
+
 /**
  * Base class for all target generators. It provides some common functionality.
  * The actual code generation is done in the subclasses.
@@ -136,16 +151,12 @@ export class GeneratorHelper {
      * Note that we have decided to allow people to use '\"' without penalty, so we must build the target string in
      * a loop as {@link String.replaceAll} cannot handle both `\"` and `"` without a lot of messing around.
      *
-     * @param generator The code generator instance.
-     * @param literal The string literal to convert.
-     * @param addQuotes If true, the string is quoted. If false, it is not.
-     * @param escapeSpecial If true, escape special characters.
+     * @param parameters The code generator, the literal and how to convert it.
      *
      * @returns The converted string.
      */
-    public static getTargetStringLiteralFromANTLRStringLiteral(generator: CodeGenerator, literal: string,
-        addQuotes: boolean, escapeSpecial?: boolean): string {
-        escapeSpecial ??= false;
+    public static getTargetStringLiteralFromANTLRStringLiteral(parameters: IStringLiteralParameters): string {
+        const { literal, addQuotes, escapeSpecial = false } = parameters;
 
         let result = "";
         if (addQuotes) {

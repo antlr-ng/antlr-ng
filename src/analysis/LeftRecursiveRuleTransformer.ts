@@ -38,6 +38,33 @@ import type { RuleAST } from "../tool/ast/RuleAST.js";
 import type { ILeftRecursiveRuleAltInfo } from "./ILeftRecursiveRuleAltInfo.js";
 import { LeftRecursiveRuleAnalyzer } from "./LeftRecursiveRuleAnalyzer.js";
 
+/** The parameters for creating a left recursive rule transformer. */
+interface ILeftRecursiveRuleTransformerParameters {
+    /** The root AST of the grammar to transform. */
+    ast: GrammarRootAST;
+
+    /** The rules of the grammar. */
+    rules: Rule[];
+
+    /** The grammar to transform. */
+    g: Grammar;
+
+    /** The generator of the target language, used to render precedence predicates. */
+    targetGenerator?: ITargetGenerator;
+}
+
+/** The parameters for translating a single left recursive rule. */
+interface ITranslateLeftRecursiveRuleParameters {
+    /** The root AST of the grammar containing the rule. */
+    context: GrammarRootAST;
+
+    /** The rule to translate. */
+    r: LeftRecursiveRule;
+
+    /** The target language. */
+    language: ToolLanguage;
+}
+
 /**
  * Remove left-recursive rule refs, add precedence args to recursive rule refs.
  * Rewrite rule so we can create ATN.
@@ -46,9 +73,17 @@ import { LeftRecursiveRuleAnalyzer } from "./LeftRecursiveRuleAnalyzer.js";
  */
 export class LeftRecursiveRuleTransformer {
     private tool: Tool;
+    private ast: GrammarRootAST;
+    private rules: Rule[];
+    private g: Grammar;
+    private targetGenerator?: ITargetGenerator;
 
-    public constructor(private ast: GrammarRootAST, private rules: Rule[], private g: Grammar,
-        private targetGenerator?: ITargetGenerator) {
+    public constructor(parameters: ILeftRecursiveRuleTransformerParameters) {
+        const { ast, rules, g, targetGenerator } = parameters;
+        this.ast = ast;
+        this.rules = rules;
+        this.g = g;
+        this.targetGenerator = targetGenerator;
         this.tool = g.tool;
     }
 
@@ -60,7 +95,9 @@ export class LeftRecursiveRuleTransformer {
         for (const r of this.rules) {
             if (!isTokenName(r.name)) {
                 if (LeftRecursiveRuleAnalyzer.hasImmediateRecursiveRuleRefs(r.ast, r.name)) {
-                    const fitsPattern = this.translateLeftRecursiveRule(this.ast, r as LeftRecursiveRule, language);
+                    const fitsPattern = this.translateLeftRecursiveRule({
+                        context: this.ast, r: r as LeftRecursiveRule, language,
+                    });
                     if (fitsPattern) {
                         leftRecursiveRuleNames.push(r.name);
                     } else { // Better given an error that non-conforming left-recursion exists.
@@ -93,12 +130,13 @@ export class LeftRecursiveRuleTransformer {
     }
 
     /** @returns true if successful */
-    public translateLeftRecursiveRule(context: GrammarRootAST, r: LeftRecursiveRule,
-        language: ToolLanguage): boolean {
+    public translateLeftRecursiveRule(parameters: ITranslateLeftRecursiveRuleParameters): boolean {
+        const { context, r, language } = parameters;
         const prevRuleAST = r.ast;
         const ruleName = prevRuleAST.children[0].getText();
-        const leftRecursiveRuleWalker = new LeftRecursiveRuleAnalyzer(prevRuleAST, this.tool, ruleName, language,
-            this.targetGenerator);
+        const leftRecursiveRuleWalker = new LeftRecursiveRuleAnalyzer({
+            ruleAST: prevRuleAST, tool: this.tool, ruleName, language, targetGenerator: this.targetGenerator,
+        });
 
         let isLeftRec: boolean;
         try {
@@ -172,7 +210,7 @@ export class LeftRecursiveRuleTransformer {
         // Update Rule to just one alt and add prec alt.
         const arg = r.ast.getFirstChildWithType(ANTLRv4Parser.ARG_ACTION) as ActionAST | null;
         if (arg !== null) {
-            r.args = ScopeParser.parseTypedArgList(arg, arg.getText(), this.g);
+            r.args = ScopeParser.parseTypedArgList({ action: arg, s: arg.getText(), g: this.g });
             r.args.type = DictType.Argument;
             r.args.ast = arg;
             arg.resolver = r.alt[1];
@@ -183,7 +221,9 @@ export class LeftRecursiveRuleTransformer {
         for (const [ast, _] of leftRecursiveRuleWalker.leftRecursiveRuleRefLabels) {
             const labelOpNode = ast.parent as GrammarAST;
             const elementNode = labelOpNode.children[1] as GrammarAST;
-            const lp = new LabelElementPair(this.g, ast, elementNode, labelOpNode.getType());
+            const lp = new LabelElementPair({
+                g: this.g, label: ast, element: elementNode, labelOp: labelOpNode.getType(),
+            });
             r.alt[1].labelDefs.set(ast.getText(), [lp]);
         }
 

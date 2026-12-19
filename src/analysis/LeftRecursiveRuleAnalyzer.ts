@@ -28,6 +28,24 @@ enum Associativity {
     Right = "right"
 };
 
+/** The parameters for creating a left recursive rule analyzer. */
+interface ILeftRecursiveRuleAnalyzerParameters {
+    /** The AST of the rule to analyze. */
+    ruleAST: GrammarAST;
+
+    /** The tool instance, used for error reporting. */
+    tool: Tool;
+
+    /** The name of the rule. */
+    ruleName: string;
+
+    /** The target language. */
+    language: ToolLanguage;
+
+    /** The generator of the target language, used to render precedence predicates. */
+    targetGenerator?: ITargetGenerator;
+}
+
 /**
  * Using a tree walker on the rules, determine if a rule is directly left-recursive and if it follows
  *  our pattern.
@@ -50,10 +68,13 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
 
     public altAssociativity = new Map<number, Associativity>();
 
-    public constructor(ruleAST: GrammarAST, tool: Tool, ruleName: string, language: ToolLanguage,
-        private targetGenerator?: ITargetGenerator) {
+    private targetGenerator?: ITargetGenerator;
+
+    public constructor(parameters: ILeftRecursiveRuleAnalyzerParameters) {
+        const { ruleAST, tool, ruleName, language, targetGenerator } = parameters;
         super(new CommonTreeNodeStream(ruleAST), tool.errorManager);
         this.tool = tool;
+        this.targetGenerator = targetGenerator;
         this.ruleName = ruleName;
         this.language = language;
         this.tokenStream = ruleAST.g.tokenStream;

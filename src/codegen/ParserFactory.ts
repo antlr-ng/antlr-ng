@@ -17,7 +17,9 @@ import type { BlockAST } from "../tool/ast/BlockAST.js";
 import type { GrammarAST } from "../tool/ast/GrammarAST.js";
 import type { IQuantifierAST } from "../tool/ast/IQuantifierAST.js";
 import type { CodeGenerator } from "./CodeGenerator.js";
-import type { IOutputModelFactory } from "./IOutputModelFactory.js";
+import type {
+    IChoiceBlockParameters, IElementRefParameters, IOutputModelFactory, ISetMatchParameters,
+} from "./IOutputModelFactory.js";
 import type { OutputModelController } from "./OutputModelController.js";
 import { Action } from "./model/Action.js";
 import { AddToLabelList } from "./model/AddToLabelList.js";
@@ -54,10 +56,42 @@ import { RuleContextDecl } from "./model/decl/RuleContextDecl.js";
 import { TokenDecl } from "./model/decl/TokenDecl.js";
 import { TokenListDecl } from "./model/decl/TokenListDecl.js";
 
+/** The parameters for creating a parser factory. */
+interface IParserFactoryParameters {
+    /** The code generator which uses this factory. */
+    gen: CodeGenerator;
+
+    /** The grammar to generate code for. */
+    grammar: Grammar;
+
+    /** If true, all decisions use adaptive prediction, even if they are LL(1). */
+    forceAtn?: boolean;
+}
+
+/** The parameters for declaring the label of a token match. */
+interface ITokenLabelParameters {
+    /** The matched element. */
+    ast: GrammarAST;
+
+    /** The match operation. */
+    op: ILabeledOp;
+
+    /** The label, if there's one. */
+    labelAST: GrammarAST | null;
+}
+
 export class ParserFactory implements IOutputModelFactory {
     public controller!: OutputModelController;
+    public grammar: Grammar;
 
-    public constructor(private gen: CodeGenerator, public grammar: Grammar, private forceAtn?: boolean) { }
+    private gen: CodeGenerator;
+    private forceAtn?: boolean;
+
+    public constructor({ gen, grammar, forceAtn }: IParserFactoryParameters) {
+        this.gen = gen;
+        this.grammar = grammar;
+        this.forceAtn = forceAtn;
+    }
 
     public parserFile(fileName: string): ParserFile {
         return new ParserFile(this, fileName);
@@ -104,7 +138,7 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public stringRef(id: GrammarAST, label: GrammarAST | null): Array<SrcOp | null> {
-        return this.tokenRef(id, label, null);
+        return this.tokenRef({ id, label, args: null });
     }
 
     public action(ast: ActionAST): SrcOp[] {
@@ -115,7 +149,7 @@ export class ParserFactory implements IOutputModelFactory {
         return [new SemPred(this, ast)];
     }
 
-    public ruleRef(id: GrammarAST, label: GrammarAST | null, args: GrammarAST): SrcOp[] {
+    public ruleRef({ id, label }: IElementRefParameters): SrcOp[] {
         const invokeOp = new InvokeRule(this, id, label);
 
         // If no manual label and action refs as token/rule not label, we need to define implicit label.
@@ -132,10 +166,10 @@ export class ParserFactory implements IOutputModelFactory {
         return this.controller.currentRuleFunction;
     }
 
-    public tokenRef(id: GrammarAST, labelAST: GrammarAST | null, args: GrammarAST | null): Array<SrcOp | null> {
+    public tokenRef({ id, label }: IElementRefParameters): Array<SrcOp | null> {
         const matchOp = new MatchToken(this, id);
 
-        return [matchOp, this.addTokenLabels(id, matchOp, labelAST)];
+        return [matchOp, this.addTokenLabels({ ast: id, op: matchOp, labelAST: label })];
     }
 
     public getTokenLabelDecl(label: string): Decl {
@@ -146,7 +180,7 @@ export class ParserFactory implements IOutputModelFactory {
         return new TokenListDecl(this, this.gen.targetGenerator.renderListLabelName(label));
     }
 
-    public set(setAST: GrammarAST, labelAST: GrammarAST | null, invert: boolean): SrcOp[] {
+    public set({ setAST, label, invert }: ISetMatchParameters): SrcOp[] {
         let matchOp: MatchSet;
         if (invert) {
             matchOp = new MatchNotSet(this, setAST);
@@ -154,16 +188,16 @@ export class ParserFactory implements IOutputModelFactory {
             matchOp = new MatchSet(this, setAST);
         }
 
-        return [matchOp, this.addTokenLabels(setAST, matchOp, labelAST)!];
+        return [matchOp, this.addTokenLabels({ ast: setAST, op: matchOp, labelAST: label })!];
     }
 
     public wildcard(ast: GrammarAST, labelAST: GrammarAST | null): SrcOp[] {
         const wild = new Wildcard(this, ast);
 
-        return [wild, this.addTokenLabels(ast, wild, labelAST)!];
+        return [wild, this.addTokenLabels({ ast, op: wild, labelAST })!];
     }
 
-    public getChoiceBlock(blkAST: BlockAST, alts: CodeBlockForAlt[], labelAST: GrammarAST | null): Choice {
+    public getChoiceBlock({ blkAST, alts, label: labelAST }: IChoiceBlockParameters): Choice {
         const decision = (blkAST.atnState as DecisionState).decision;
         let c: Choice;
         if (!this.forceAtn && disjoint(this.grammar.decisionLookahead[decision])) {
@@ -366,13 +400,12 @@ export class ParserFactory implements IOutputModelFactory {
      * token label plus the list, so the list doesn't share its name with a single token label. Also adds an
      * implicit label if actions need one.
      *
-     * @param ast The matched element.
-     * @param op The match operation.
-     * @param labelAST The label, if there's one.
+     * @param parameters The element, its match operation and its label.
      *
      * @returns The operation that adds the match to the list label, if there's one.
      */
-    private addTokenLabels(ast: GrammarAST, op: ILabeledOp, labelAST: GrammarAST | null): AddToLabelList | null {
+    private addTokenLabels(parameters: ITokenLabelParameters): AddToLabelList | null {
+        const { ast, op, labelAST } = parameters;
         if (labelAST) {
             const label = labelAST.getText();
             const rf = this.getCurrentRuleFunction()!;
