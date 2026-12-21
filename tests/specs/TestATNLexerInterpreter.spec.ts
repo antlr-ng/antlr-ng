@@ -617,6 +617,26 @@ describe("TestATNLexerInterpreter", () => {
         checkLexerMatches(lg, inputString, expecting);
     });
 
+    it("testLexerCaseInsensitiveWithExpandingCaseMapping", (): void => {
+        // The upper case of these characters consists of more than one code point (e.g. "ß" -> "SS"), so they must
+        // only match themselves and not the first code point of their full case mapping.
+        const lg = new LexerGrammar(
+            "lexer grammar L;\n" +
+            "options { caseInsensitive = true; }\n" +
+            "SHARP_S:     'ß';\n" +
+            "SET:         [ŉǰﬀ];\n" +
+            "DOTTED_I:    'İ';\n" +
+            "OTHER:       .;\n"
+        );
+        lg.tool.process(lg, dummyParameters, false);
+
+        checkLexerMatches(lg, "ßSs", "SHARP_S, OTHER, OTHER, EOF");
+        checkLexerMatches(lg, "ŉʼǰJjﬀFf", "SET, OTHER, SET, OTHER, OTHER, SET, OTHER, OTHER, EOF");
+
+        // Like in Java, the lower case of "İ" is "i".
+        checkLexerMatches(lg, "İiI", "DOTTED_I, DOTTED_I, OTHER, EOF");
+    });
+
     it("testNotImpliedCharactersWithEnabledCaseInsensitiveOption", (): void => {
         const lg = new LexerGrammar(
             "lexer grammar L;\n" +

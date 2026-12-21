@@ -456,7 +456,18 @@ export class Character {
     public static toUpperCase(c: number): number;
     public static toUpperCase(s: string | number): string | number {
         if (typeof s === "number") {
-            return String.fromCodePoint(s).toUpperCase().codePointAt(0)!;
+            // The full mapping of the Greek small letters with ypogegrammeni (iota subscript) is the capital letter
+            // plus U+0399 (e.g. U+1FB3 becomes "ΑΙ"). Java's simple mapping returns their title case letter
+            // (U+1FB3 -> U+1FBC), so do the same.
+            if ((s >= 0x1F80 && s <= 0x1F87) || (s >= 0x1F90 && s <= 0x1F97) || (s >= 0x1FA0 && s <= 0x1FA7)) {
+                return s + 8;
+            }
+
+            if (s === 0x1FB3 || s === 0x1FC3 || s === 0x1FF3) {
+                return s + 9;
+            }
+
+            return Character.singleCodePoint(s, String.fromCodePoint(s).toUpperCase());
         }
 
         return s.toUpperCase();
@@ -466,7 +477,13 @@ export class Character {
     public static toLowerCase(c: number): number;
     public static toLowerCase(s: string | number): string | number {
         if (typeof s === "number") {
-            return String.fromCodePoint(s).toLowerCase().codePointAt(0)!;
+            // The full mapping of U+0130 (capital I with dot above) is "i" + U+0307 (combining dot above).
+            // Java's simple mapping returns "i" here, so do the same.
+            if (s === 0x130) {
+                return 0x69;
+            }
+
+            return Character.singleCodePoint(s, String.fromCodePoint(s).toLowerCase());
         }
 
         return s.toLowerCase();
@@ -483,5 +500,24 @@ export class Character {
      */
     public static charCount(codePoint: number): number {
         return codePoint >= 0x10000 ? 2 : 1;
+    }
+
+    /**
+     * Returns the code point of a case mapping result, if the mapping produced a single code point. JavaScript uses
+     * the full Unicode case mapping, which can turn one code point into several (e.g. "ß" becomes "SS"). Like Java's
+     * simple case mapping, keep the original code point in that case.
+     *
+     * @param codePoint The code point that was converted.
+     * @param mapped The result of the case conversion.
+     *
+     * @returns The converted code point or the original one, if the conversion produced more than one code point.
+     */
+    private static singleCodePoint(codePoint: number, mapped: string): number {
+        const result = mapped.codePointAt(0)!;
+        if (mapped.length > Character.charCount(result)) {
+            return codePoint;
+        }
+
+        return result;
     }
 };
