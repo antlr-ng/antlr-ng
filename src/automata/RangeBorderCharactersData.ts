@@ -45,18 +45,27 @@ export interface IRangeBorderCheckParameters {
 }
 
 export class RangeBorderCharactersData implements IRangeBorderCharacters {
-    public readonly lowerFrom: number;
-    public readonly upperFrom: number;
-    public readonly lowerTo: number;
-    public readonly upperTo: number;
-    public readonly mixOfLowerAndUpperCharCase: boolean;
+    public constructor(private characters: IRangeBorderCharacters) {
+    }
 
-    public constructor(characters: IRangeBorderCharacters) {
-        this.lowerFrom = characters.lowerFrom;
-        this.upperFrom = characters.upperFrom;
-        this.lowerTo = characters.lowerTo;
-        this.upperTo = characters.upperTo;
-        this.mixOfLowerAndUpperCharCase = characters.mixOfLowerAndUpperCharCase;
+    public get lowerFrom(): number {
+        return this.characters.lowerFrom;
+    }
+
+    public get upperFrom(): number {
+        return this.characters.upperFrom;
+    }
+
+    public get lowerTo(): number {
+        return this.characters.lowerTo;
+    }
+
+    public get upperTo(): number {
+        return this.characters.upperTo;
+    }
+
+    public get mixOfLowerAndUpperCharCase(): boolean {
+        return this.characters.mixOfLowerAndUpperCharCase;
     }
 
     public static getAndCheckCharactersData(parameters: IRangeBorderCheckParameters): RangeBorderCharactersData {
