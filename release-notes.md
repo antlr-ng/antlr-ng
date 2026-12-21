@@ -11,6 +11,10 @@
 - Fixed splitting of rule arguments, return values and locals that contain parentheses. After a `(`, the parser
   looked for `#` instead of `)`, so every declaration after the first parenthesis was merged into one. For example,
   `[int a = f(1), int b]` produced a single argument `a` with the initial value `f(1), int b`.
+- Fixed case-insensitive lexer rules matching unrelated letters for characters whose case mapping consists of more
+  than one code point. For example, `'ß'` matched `S`, because its upper case is `SS`. Such characters now keep their
+  code point, like Java's simple case mapping, so `'ß'` only matches `ß`. The lower case of `İ` is still `i`, and the
+  upper case of Greek letters with iota subscript is their title case letter (`'ᾳ'` matches `ᾼ`), as in Java.
 
 ## 2.0.0
 

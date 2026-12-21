@@ -72,6 +72,33 @@ describe("Support helpers coverage", () => {
             expect(Character.charCount(0x1F600)).toBe(2);
             expect(Character.charCount(0x41)).toBe(1);
         });
+
+        it("case mapping of single code points", () => {
+            expect(Character.toUpperCase(0x61)).toBe(0x41); // a -> A
+            expect(Character.toLowerCase(0x41)).toBe(0x61); // A -> a
+            expect(Character.toUpperCase(0x10428)).toBe(0x10400); // Deseret, outside the BMP
+
+            // Mappings to more than one code point keep the original code point.
+            expect(Character.toUpperCase(0xDF)).toBe(0xDF); // ß -> SS
+            expect(Character.toUpperCase(0x149)).toBe(0x149); // ŉ -> ʼN
+            expect(Character.toUpperCase(0x1F0)).toBe(0x1F0); // ǰ -> J + combining caron
+            expect(Character.toUpperCase(0xFB00)).toBe(0xFB00); // ﬀ -> FF
+
+            // Java's simple mapping upper cases the Greek letters with iota subscript to their title case letter.
+            expect(Character.toUpperCase(0x1F80)).toBe(0x1F88);
+            expect(Character.toUpperCase(0x1FA7)).toBe(0x1FAF);
+            expect(Character.toUpperCase(0x1FB3)).toBe(0x1FBC);
+            expect(Character.toUpperCase(0x1FF3)).toBe(0x1FFC);
+            expect(Character.toUpperCase(0x1FBC)).toBe(0x1FBC);
+            expect(Character.toLowerCase(0x1FBC)).toBe(0x1FB3);
+
+            // Java's simple mapping lower cases İ to i.
+            expect(Character.toLowerCase(0x130)).toBe(0x69);
+            expect(Character.toUpperCase(0x130)).toBe(0x130);
+
+            // The string overloads still use the full mapping.
+            expect(Character.toUpperCase("ß")).toBe("SS");
+        });
     });
 
     describe("Unicode properties", () => {
