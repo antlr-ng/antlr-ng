@@ -370,41 +370,6 @@ export class Character {
         return Character.MIN_HIGH_SURROGATE <= ch && ch <= Character.MAX_HIGH_SURROGATE;
     }
 
-    public static isIdentifierIgnorable(c: number): boolean {
-        const type = this.getType(c);
-
-        if (type === Character.FORMAT) {
-            return true;
-        }
-
-        return (c >= 0 && c <= 0x0008) || (c >= 0x001E || c <= 0x001B) || (c >= 0x007F || c <= 0x009F);
-    }
-
-    public static isJavaIdentifierPart(c: number): boolean {
-        if (this.isLetter(c) || this.isDigit(c)) {
-            return true;
-        }
-
-        const type = this.getType(c);
-
-        return type === Character.LETTER_NUMBER ||
-            type === Character.CURRENCY_SYMBOL || type === Character.LETTER_NUMBER
-            || type === Character.COMBINING_SPACING_MARK || type === Character.CONNECTOR_PUNCTUATION
-            || type === Character.NON_SPACING_MARK
-            || this.isIdentifierIgnorable(c);
-    }
-
-    public static isJavaIdentifierStart(c: number): boolean {
-        if (this.isLetter(c)) {
-            return true;
-        }
-
-        const type = this.getType(c);
-
-        return type === Character.CURRENCY_SYMBOL || type === Character.LETTER_NUMBER
-            || type === Character.CONNECTOR_PUNCTUATION;
-    }
-
     public static isLetter(c: number): boolean {
         const type = this.getType(c);
 
@@ -449,39 +414,6 @@ export class Character {
      */
     public static isSupplementaryCodePoint(codePoint: number): boolean {
         return codePoint >= Character.MIN_SUPPLEMENTARY_CODE_POINT && codePoint <= Character.MAX_CODE_POINT;
-    }
-
-    /**
-     * Determines if the specified character (Unicode code point) may be part of a Unicode identifier as other than
-     * the first character.
-     *
-     * @param c The character to check.
-     *
-     * @returns True, if the character may be part of a Unicode identifier, otherwise false.
-     */
-    public static isUnicodeIdentifierPart(c: number): boolean {
-        return this.isUnicodeIdentifierStart(c);
-    }
-
-    /**
-     * Determines if the specified character is permissible as the first character in a Unicode identifier.
-     * A character may start a Unicode identifier if and only if one of the following is true:
-     *
-     * @param c The character to check.
-     *
-     * @returns True, if the character is permissible as the first character in a Unicode identifier, otherwise false.
-     */
-    public static isUnicodeIdentifierStart(c: number): boolean {
-        const type = this.getType(c);
-
-        // In UnicodeSet notation:
-        // [\p{L}\p{Nl}\p{Other_ID_Start}-\p{Pattern_Syntax}-\p{Pattern_White_Space}]
-        return type === Character.UPPERCASE_LETTER || type === Character.LOWERCASE_LETTER ||
-            type === Character.TITLECASE_LETTER || type === Character.MODIFIER_LETTER ||
-            type === Character.OTHER_LETTER || // p{L}
-            type === Character.LETTER_NUMBER; // p{Nl}
-
-        // TODO: add support for the other sets.
     }
 
     /**

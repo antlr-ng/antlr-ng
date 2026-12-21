@@ -11,6 +11,10 @@
 - Fixed splitting of rule arguments, return values and locals that contain parentheses. After a `(`, the parser
   looked for `#` instead of `)`, so every declaration after the first parenthesis was merged into one. For example,
   `[int a = f(1), int b]` produced a single argument `a` with the initial value `f(1), int b`.
+- Removed the unused `Character` helpers `isIdentifierIgnorable()`, `isJavaIdentifierPart()`,
+  `isJavaIdentifierStart()`, `isUnicodeIdentifierPart()` and `isUnicodeIdentifierStart()`. Some of them returned
+  wrong results: `isIdentifierIgnorable()` returned true for every code point, and `isUnicodeIdentifierPart()`
+  rejected digits.
 
 ## 2.0.0
 
