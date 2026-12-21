@@ -15,6 +15,10 @@
   than one code point. For example, `'ß'` matched `S`, because its upper case is `SS`. Such characters now keep their
   code point, like Java's simple case mapping, so `'ß'` only matches `ß`. The lower case of `İ` is still `i`, and the
   upper case of Greek letters with iota subscript is their title case letter (`'ᾳ'` matches `ᾼ`), as in Java.
+- Removed the unused `Character` helpers `isIdentifierIgnorable()`, `isJavaIdentifierPart()`,
+  `isJavaIdentifierStart()`, `isUnicodeIdentifierPart()` and `isUnicodeIdentifierStart()`. Some of them returned
+  wrong results: `isIdentifierIgnorable()` returned true for every code point, and `isUnicodeIdentifierPart()`
+  rejected digits.
 
 ## 2.0.0
 

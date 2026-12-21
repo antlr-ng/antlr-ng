@@ -527,6 +527,20 @@ describe("Code generation triggers coverage", () => {
         expect(result.files.get("UniLexer.tokens")).toContain("'x'");
     });
 
+    it("token references on the right side of a non-local attribute assignment get an implicit label", () => {
+        const result = generate("grammar NL;\n" +
+            "rule1 locals [int z] : rule2 ;\n" +
+            "rule2 : ID {$rule1::z = $ID.int;} ;\n" +
+            "ID : [a-z]+ ;\n");
+        expect(result.queue.errors).toHaveLength(0);
+
+        const parser = parserOf(result, "NL");
+        expect(parser).toContain("public _ID: Token | null = null;");
+        expect(parser).toContain("localContext._ID = this.match(NLParser.ID);");
+        expect(parser).toContain("(this.getInvokingContext(0) as Rule1Context).z = " +
+            "Number(localContext._ID?.text ?? '0');");
+    });
+
     it("rendering log markers can be enabled on a generator", () => {
         const loggingGenerator = new TypeScriptTargetGenerator(true);
         loggingGenerator.setUp();

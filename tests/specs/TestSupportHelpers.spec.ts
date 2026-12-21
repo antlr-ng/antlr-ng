@@ -40,26 +40,6 @@ describe("Support helpers coverage", () => {
     });
 
     describe("Character", () => {
-        it("identifier classification", () => {
-            expect(Character.isJavaIdentifierStart(0x61)).toBe(true); // a
-            expect(Character.isJavaIdentifierStart(0x5F)).toBe(true); // _
-            expect(Character.isJavaIdentifierStart(0x24)).toBe(true); // $
-            expect(Character.isJavaIdentifierStart(0x31)).toBe(false); // 1
-            expect(Character.isJavaIdentifierStart(0x20)).toBe(false); // space
-
-            expect(Character.isJavaIdentifierPart(0x31)).toBe(true); // 1
-            expect(Character.isJavaIdentifierPart(0x5F)).toBe(true); // _
-            expect(Character.isJavaIdentifierPart(0x200B)).toBe(true); // zero width space is ignorable
-
-            expect(Character.isUnicodeIdentifierStart(0x41)).toBe(true); // A
-            expect(Character.isUnicodeIdentifierStart(0x31)).toBe(false);
-            expect(Character.isUnicodeIdentifierPart(0x41)).toBe(true);
-            expect(Character.isUnicodeIdentifierPart(0x20)).toBe(false);
-
-            expect(Character.isIdentifierIgnorable(0x01)).toBe(true);
-            expect(Character.isIdentifierIgnorable(0x200B)).toBe(true);
-        });
-
         it("surrogates and code points", () => {
             expect(Character.isHighSurrogate(0xD83D)).toBe(true);
             expect(Character.isHighSurrogate(0x41)).toBe(false);
