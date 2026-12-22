@@ -19,6 +19,9 @@
   `isJavaIdentifierStart()`, `isUnicodeIdentifierPart()` and `isUnicodeIdentifierStart()`. Some of them returned
   wrong results: `isIdentifierIgnorable()` returned true for every code point, and `isUnicodeIdentifierPart()`
   rejected digits.
+- Fixed `ThrowRecognitionException` (the base of the `ThrowNoViableAlt` output model) never setting
+  `grammarCharPosInLine`. The constructor assigned the column to `grammarLine` instead, so `grammarLine` held the
+  column and `grammarCharPosInLine` was undefined.
 
 ## 2.0.0
 
