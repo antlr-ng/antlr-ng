@@ -22,7 +22,7 @@ const dummyParameters = defineConfig({
 
 describe("TestATNDeserialization", () => {
     const checkDeserializationIsStable = (g: Grammar): void => {
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
         const atn = ToolTestUtils.createATN(g, false);
         const serialized = ATNSerializer.getSerialized(atn);
         const atnData = new ATNDescriber(atn, g.getTokenNames()).decode(serialized);

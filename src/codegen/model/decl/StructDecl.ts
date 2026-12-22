@@ -21,6 +21,24 @@ import { TokenDecl } from "./TokenDecl.js";
 import { TokenListDecl } from "./TokenListDecl.js";
 import { TokenTypeDecl } from "./TokenTypeDecl.js";
 
+/** The parameters of the {@link StructDecl} constructor. */
+export interface IStructDeclParameters {
+    /** The factory that creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The rule for which the structure is created. */
+    r: Rule;
+
+    /** Whether to add listener dispatch methods. */
+    generateListener: boolean;
+
+    /** Whether to add visitor dispatch methods. */
+    generateVisitor: boolean;
+
+    /** The name of the structure (default: the context struct name of the rule). */
+    name?: string;
+}
+
 /**
  * This object models the structure holding all of the parameters,
  *  return values, local variables, and labels associated with a rule.
@@ -54,14 +72,28 @@ export class StructDecl extends Decl {
     /** Used to generate method signatures in Go target interfaces */
     public readonly signatures = new OrderedHashSet<Decl>();
 
-    public constructor(factory: IOutputModelFactory, r: Rule, protected readonly generateListener: boolean,
-        protected readonly generateVisitor: boolean, name?: string) {
+    protected readonly generateListener: boolean;
+    protected readonly generateVisitor: boolean;
+
+    public constructor(parameters: IStructDeclParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, r: Rule, generateListener: boolean, generateVisitor: boolean,
+        name?: string);
+    public constructor(...args: [IStructDeclParameters] | [IOutputModelFactory, Rule, boolean, boolean, string?]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], r: args[1], generateListener: args[2], generateVisitor: args[3], name: args[4] };
+        const { factory, r, generateListener, generateVisitor } = parameters;
+        let { name } = parameters;
         if (!name) {
             const generator = factory.getGenerator()!.targetGenerator;
             name = generator.getRuleFunctionContextStructName(r);
         }
 
-        super(factory, name);
+        super({ factory, name });
+        this.generateListener = generateListener;
+        this.generateVisitor = generateVisitor;
         this.derivedFromName = r.name;
         this.provideCopyFrom = r.hasAltSpecificContexts();
 

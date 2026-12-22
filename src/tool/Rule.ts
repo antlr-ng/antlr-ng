@@ -21,6 +21,27 @@ import type { GrammarAST } from "./ast/GrammarAST.js";
 import type { PredAST } from "./ast/PredAST.js";
 import type { RuleAST } from "./ast/RuleAST.js";
 
+/** The parameters of the {@link Rule} constructor. */
+export interface IRuleParameters {
+    /** The grammar in which the rule lives. */
+    g: Grammar;
+
+    /** The name of the rule. */
+    name: string;
+
+    /** The AST of the rule. */
+    ast: RuleAST;
+
+    /** The number of alternatives of the rule. */
+    numberOfAlts: number;
+
+    /** The lexer mode the rule belongs to, if it is a lexer rule in a mode. */
+    lexerMode?: string;
+
+    /** Whether the rule matches case-insensitively. Default: false. */
+    caseInsensitive?: boolean;
+}
+
 export class Rule implements IAttributeResolver, IComparable, IRule {
     public static readonly validLexerCommands = new Set<string>([
         ...Constants.LexerCommands, ...Constants.LexerCallCommands,
@@ -80,10 +101,35 @@ export class Rule implements IAttributeResolver, IComparable, IRule {
     /** If lexer; 0..n-1 for n actions in a rule. */
     public actionIndex = -1;
 
-    public constructor(g: Grammar, name: string, ast: RuleAST, numberOfAlts: number, lexerMode?: string,
-        caseInsensitive?: boolean) {
-        caseInsensitive ??= false;
+    /**
+     * Creates a new rule.
+     *
+     * @param parameters The grammar, the name, the AST, the number of alternatives, the lexer mode and the case
+     *                   sensitivity of the rule.
+     */
+    public constructor(parameters: IRuleParameters);
 
+    /**
+     * Creates a new rule.
+     *
+     * @param g The grammar in which the rule lives.
+     * @param name The name of the rule.
+     * @param ast The AST of the rule.
+     * @param numberOfAlts The number of alternatives of the rule.
+     * @param lexerMode The lexer mode the rule belongs to, if it is a lexer rule in a mode.
+     * @param caseInsensitive Whether the rule matches case-insensitively. Default: false.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
+     */
+    public constructor(g: Grammar, name: string, ast: RuleAST, numberOfAlts: number, lexerMode?: string,
+        caseInsensitive?: boolean);
+    public constructor(...args: [IRuleParameters] | [Grammar, string, RuleAST, number, string?, boolean?]) {
+        const { g, name, ast, numberOfAlts, lexerMode, caseInsensitive = false } = args.length === 1
+            ? args[0]
+            : {
+                g: args[0], name: args[1], ast: args[2], numberOfAlts: args[3], lexerMode: args[4],
+                caseInsensitive: args[5],
+            };
         this.g = g;
         this.name = name;
         this.ast = ast;

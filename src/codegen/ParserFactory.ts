@@ -110,13 +110,12 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public rule(r: Rule): RuleFunction {
+        const { generateListener, generateVisitor } = this.gen.generationOptions;
         if (r instanceof LeftRecursiveRule) {
-            return new LeftRecursiveRuleFunction(this, r, this.gen.generationOptions.generateListener,
-                this.gen.generationOptions.generateVisitor);
+            return new LeftRecursiveRuleFunction({ factory: this, rule: r, generateListener, generateVisitor });
         }
 
-        return new RuleFunction(this, r, this.gen.generationOptions.generateListener,
-            this.gen.generationOptions.generateVisitor);
+        return new RuleFunction({ factory: this, rule: r, generateListener, generateVisitor });
     }
 
     public epsilon(alt: Alternative, outerMost: boolean): CodeBlockForAlt {
@@ -150,7 +149,7 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public ruleRef({ id, label }: IElementRefParameters): SrcOp[] {
-        const invokeOp = new InvokeRule(this, id, label);
+        const invokeOp = new InvokeRule({ factory: this, ast: id, labelAST: label });
 
         // If no manual label and action refs as token/rule not label, we need to define implicit label.
         if (this.controller.needsImplicitLabel(id, invokeOp)) {
@@ -243,11 +242,11 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public getLL1ChoiceBlock(blkAST: BlockAST, alts: CodeBlockForAlt[]): Choice {
-        return new LL1AltBlock(this, blkAST, alts);
+        return new LL1AltBlock({ factory: this, blkOrEbnfRootAST: blkAST, alts });
     }
 
     public getComplexChoiceBlock(blkAST: BlockAST, alts: CodeBlockForAlt[]): Choice {
-        return new AltBlock(this, blkAST, alts);
+        return new AltBlock({ factory: this, blkOrEbnfRootAST: blkAST, alts });
     }
 
     public getLL1EBNFBlock(ebnfRoot: GrammarAST, alts: CodeBlockForAlt[]): Choice | undefined {
@@ -256,9 +255,9 @@ export class ParserFactory implements IOutputModelFactory {
         switch (ebnf) {
             case ANTLRv4Parser.OPTIONAL: {
                 if (alts.length === 1) {
-                    c = new LL1OptionalBlockSingleAlt(this, ebnfRoot, alts);
+                    c = new LL1OptionalBlockSingleAlt({ factory: this, blkOrEbnfRootAST: ebnfRoot, alts });
                 } else {
-                    c = new LL1OptionalBlock(this, ebnfRoot, alts);
+                    c = new LL1OptionalBlock({ factory: this, blkOrEbnfRootAST: ebnfRoot, alts });
                 }
 
                 break;
@@ -266,7 +265,7 @@ export class ParserFactory implements IOutputModelFactory {
 
             case ANTLRv4Parser.CLOSURE: {
                 if (alts.length === 1) {
-                    c = new LL1StarBlockSingleAlt(this, ebnfRoot, alts);
+                    c = new LL1StarBlockSingleAlt({ factory: this, blkOrEbnfRootAST: ebnfRoot, alts });
                 } else {
                     c = this.getComplexEBNFBlock(ebnfRoot, alts);
                 }
@@ -276,7 +275,7 @@ export class ParserFactory implements IOutputModelFactory {
 
             case ANTLRv4Parser.POSITIVE_CLOSURE: {
                 if (alts.length === 1) {
-                    c = new LL1PlusBlockSingleAlt(this, ebnfRoot, alts);
+                    c = new LL1PlusBlockSingleAlt({ factory: this, blkOrEbnfRootAST: ebnfRoot, alts });
                 } else {
                     c = this.getComplexEBNFBlock(ebnfRoot, alts);
                 }
@@ -296,17 +295,25 @@ export class ParserFactory implements IOutputModelFactory {
         let c;
         switch (ebnf) {
             case ANTLRv4Parser.OPTIONAL: {
-                c = new OptionalBlock(this, ebnfRoot, alts, !this.forceAtn);
+                c = new OptionalBlock({
+                    factory: this, blkOrEbnfRootAST: ebnfRoot, alts, enablePredictionGuard: !this.forceAtn,
+                });
                 break;
             }
 
             case ANTLRv4Parser.CLOSURE: {
-                c = new StarBlock(this, ebnfRoot as IQuantifierAST, alts, !this.forceAtn);
+                c = new StarBlock({
+                    factory: this, blkOrEbnfRootAST: ebnfRoot as IQuantifierAST, alts,
+                    enablePredictionGuard: !this.forceAtn,
+                });
                 break;
             }
 
             case ANTLRv4Parser.POSITIVE_CLOSURE: {
-                c = new PlusBlock(this, ebnfRoot as IQuantifierAST, alts, !this.forceAtn);
+                c = new PlusBlock({
+                    factory: this, blkOrEbnfRootAST: ebnfRoot as IQuantifierAST, alts,
+                    enablePredictionGuard: !this.forceAtn,
+                });
                 break;
             }
 
@@ -318,7 +325,9 @@ export class ParserFactory implements IOutputModelFactory {
     }
 
     public getLL1Test(look: IntervalSet, blkAST: GrammarAST): SrcOp[] {
-        return [new TestSetInline(this, blkAST, look, this.gen.targetGenerator.inlineTestSetWordSize)];
+        return [new TestSetInline({
+            factory: this, ast: blkAST, set: look, wordSize: this.gen.targetGenerator.inlineTestSetWordSize,
+        })];
     }
 
     public getGenerator(): CodeGenerator {
@@ -369,7 +378,7 @@ export class ParserFactory implements IOutputModelFactory {
             const r = this.grammar.getRule(ast.getText())!;
             const implLabel = this.gen.targetGenerator.renderImplicitRuleLabel(ast.getText());
             const ctxName = generator.getRuleFunctionContextStructName(r);
-            d = new RuleContextDecl(this, implLabel, ctxName);
+            d = new RuleContextDecl({ factory: this, name: implLabel, ctxName });
             (d as RuleContextDecl).isImplicit = true;
         } else {
             const implLabel = this.gen.targetGenerator.renderImplicitTokenLabel(ast.getText());
@@ -389,7 +398,7 @@ export class ParserFactory implements IOutputModelFactory {
             const targetGenerator = this.gen.targetGenerator;
             const listLabel = targetGenerator.renderListLabelName(label.getText());
             const listRuntimeName = targetGenerator.escapeIfNeeded(listLabel);
-            labelOp = new AddToLabelList(this, listRuntimeName, op.labels[0]);
+            labelOp = new AddToLabelList({ factory: this, listName: listRuntimeName, label: op.labels[0] });
         }
 
         return labelOp;

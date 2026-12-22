@@ -37,6 +37,36 @@ import { Decl } from "./decl/Decl.js";
 import { StructDecl } from "./decl/StructDecl.js";
 import type { TokenTypeDecl } from "./decl/TokenTypeDecl.js";
 
+/** The parameters of the {@link RuleFunction} constructor. */
+export interface IRuleFunctionParameters {
+    /** The factory that creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The rule to generate the function for. */
+    rule: Rule;
+
+    /** Whether to add listener dispatch methods to the rule contexts. */
+    generateListener: boolean;
+
+    /** Whether to add visitor dispatch methods to the rule contexts. */
+    generateVisitor: boolean;
+}
+
+/** The parameters of {@link RuleFunction.getDeclForAltElement}. */
+export interface IGetDeclForAltElementParameters {
+    /** The rule or token reference. */
+    t: GrammarAST;
+
+    /** The label name of the reference. */
+    refLabelName: string;
+
+    /** Whether the reference occurs more than once in an alternative, which requires list getters. */
+    needList: boolean;
+
+    /** Whether the reference is optional in at least one alternative. */
+    optional: boolean;
+}
+
 export class RuleFunction extends OutputModelObject {
     public readonly name: string;
     public readonly escapedName: string;
@@ -67,9 +97,24 @@ export class RuleFunction extends OutputModelObject {
 
     public postamble: SrcOp[] | undefined;
 
-    public constructor(factory: IOutputModelFactory, public readonly rule: Rule,
-        protected readonly generateListener: boolean, protected readonly generateVisitor: boolean) {
+    public readonly rule: Rule;
+
+    protected readonly generateListener: boolean;
+    protected readonly generateVisitor: boolean;
+
+    public constructor(parameters: IRuleFunctionParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, rule: Rule, generateListener: boolean, generateVisitor: boolean);
+    public constructor(...args: [IRuleFunctionParameters] | [IOutputModelFactory, Rule, boolean, boolean]) {
+        const { factory, rule, generateListener, generateVisitor } = args.length === 1
+            ? args[0]
+            : { factory: args[0], rule: args[1], generateListener: args[2], generateVisitor: args[3] };
         super(factory);
+
+        this.rule = rule;
+        this.generateListener = generateListener;
+        this.generateVisitor = generateVisitor;
 
         this.name = rule.name;
         this.escapedName = factory.getGenerator()!.targetGenerator.escapeIfNeeded(rule.name);
@@ -77,7 +122,7 @@ export class RuleFunction extends OutputModelObject {
 
         this.index = rule.index;
 
-        this.ruleCtx = new StructDecl(factory, rule, generateListener, generateVisitor);
+        this.ruleCtx = new StructDecl({ factory, r: rule, generateListener, generateVisitor });
         this.altToContext = new Array<AltLabelStructDecl>(rule.getOriginalNumberOfAlts() + 1);
         this.addContextGetters(factory, rule);
 
@@ -107,7 +152,7 @@ export class RuleFunction extends OutputModelObject {
         for (const e of rule.exceptions) {
             const catchArg = e.children[0] as ActionAST;
             const catchAction = e.children[1] as ActionAST;
-            this.exceptions.push(new ExceptionClause(factory, catchArg, catchAction));
+            this.exceptions.push(new ExceptionClause({ factory, catchArg, catchAction }));
         }
 
         this.startState = this.factory!.grammar.atn!.ruleToStartState[rule.index]!;
@@ -136,8 +181,10 @@ export class RuleFunction extends OutputModelObject {
 
                 const decls = this.getDeclsForAllElements(alts);
                 for (const [altNum] of list) {
-                    this.altToContext[altNum] = new AltLabelStructDecl(factory, r, altNum, label, this.generateListener,
-                        this.generateVisitor);
+                    this.altToContext[altNum] = new AltLabelStructDecl({
+                        factory, r, altNum, label, generateListener: this.generateListener,
+                        generateVisitor: this.generateVisitor,
+                    });
                     if (!this.altLabelCtxs.has(label)) {
                         this.altLabelCtxs.set(label, this.altToContext[altNum]);
                     }
@@ -214,8 +261,9 @@ export class RuleFunction extends OutputModelObject {
                 continue;
             }
 
-            const d = this.getDeclForAltElement(t, refLabelName, needsList.has(refLabelName),
-                !nonOptional.has(refLabelName));
+            const d = this.getDeclForAltElement({
+                t, refLabelName, needList: needsList.has(refLabelName), optional: !nonOptional.has(refLabelName),
+            });
 
             d.forEach((decl) => {
                 decls.add(decl);
@@ -225,7 +273,15 @@ export class RuleFunction extends OutputModelObject {
         return decls;
     }
 
-    public getDeclForAltElement(t: GrammarAST, refLabelName: string, needList: boolean, optional: boolean): Decl[] {
+    public getDeclForAltElement(parameters: IGetDeclForAltElementParameters): Decl[];
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public getDeclForAltElement(t: GrammarAST, refLabelName: string, needList: boolean, optional: boolean): Decl[];
+    public getDeclForAltElement(...args: [IGetDeclForAltElementParameters]
+        | [GrammarAST, string, boolean, boolean]): Decl[] {
+        const { t, refLabelName, needList, optional } = args.length === 1
+            ? args[0]
+            : { t: args[0], refLabelName: args[1], needList: args[2], optional: args[3] };
         const decls = new Array<Decl>();
         if (t.getType() === ANTLRv4Lexer.RULE_REF) {
             const ruleRef = this.factory!.grammar.getRule(t.getText())!;
@@ -233,22 +289,26 @@ export class RuleFunction extends OutputModelObject {
             const ctxName = generator.getRuleFunctionContextStructName(ruleRef);
             if (needList) {
                 if (this.factory!.getGenerator()!.targetGenerator.supportsOverloadedMethods) {
-                    decls.push(new ContextRuleListGetterDecl(this.factory!, refLabelName, ctxName));
+                    decls.push(new ContextRuleListGetterDecl({ factory: this.factory!, name: refLabelName, ctxName }));
                 }
 
-                decls.push(new ContextRuleListIndexedGetterDecl(this.factory!, refLabelName, ctxName));
+                decls.push(new ContextRuleListIndexedGetterDecl({
+                    factory: this.factory!, name: refLabelName, ctxName,
+                }));
             } else {
-                decls.push(new ContextRuleGetterDecl(this.factory!, refLabelName, ctxName, optional));
+                decls.push(new ContextRuleGetterDecl({
+                    factory: this.factory!, name: refLabelName, ctxName, optional,
+                }));
             }
         } else {
             if (needList) {
                 if (this.factory!.getGenerator()!.targetGenerator.supportsOverloadedMethods) {
-                    decls.push(new ContextTokenListGetterDecl(this.factory!, refLabelName));
+                    decls.push(new ContextTokenListGetterDecl({ factory: this.factory!, name: refLabelName }));
                 }
 
-                decls.push(new ContextTokenListIndexedGetterDecl(this.factory!, refLabelName));
+                decls.push(new ContextTokenListIndexedGetterDecl({ factory: this.factory!, name: refLabelName }));
             } else {
-                decls.push(new ContextTokenGetterDecl(this.factory!, refLabelName, optional));
+                decls.push(new ContextTokenGetterDecl({ factory: this.factory!, name: refLabelName, optional }));
             }
         }
 

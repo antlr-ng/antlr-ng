@@ -115,14 +115,14 @@ describe("Tree infrastructure coverage", () => {
             const tree = buildTree();
 
             // Same number of nodes.
-            tree.replaceChildren(0, 0, node(9, "N"));
+            tree.replaceChildren({ startChildIndex: 0, stopChildIndex: 0, t: node(9, "N") });
             expect(tree.toStringTree()).toBe("(A N E)");
             expect(tree.children[0].parent).toBe(tree);
 
             // Fewer nodes than replaced.
             const nil = new CommonTree();
             nil.addChild(node(10, "P"));
-            tree.replaceChildren(0, 1, nil);
+            tree.replaceChildren({ startChildIndex: 0, stopChildIndex: 1, t: nil });
             expect(tree.toStringTree()).toBe("(A P)");
             expect(tree.children[0].childIndex).toBe(0);
 
@@ -131,12 +131,12 @@ describe("Tree infrastructure coverage", () => {
             more.addChild(node(11, "Q"));
             more.addChild(node(12, "R"));
             more.addChild(node(13, "S"));
-            tree.replaceChildren(0, 0, more);
+            tree.replaceChildren({ startChildIndex: 0, stopChildIndex: 0, t: more });
             expect(tree.toStringTree()).toBe("(A Q R S)");
             expect(tree.children[2].childIndex).toBe(2);
             expect(tree.children[2].parent).toBe(tree);
 
-            expect(() => { node(1, "X").replaceChildren(0, 0, node(2, "Y")); })
+            expect(() => { node(1, "X").replaceChildren({ startChildIndex: 0, stopChildIndex: 0, t: node(2, "Y") }); })
                 .toThrow("indexes invalid; no children in list");
         });
 

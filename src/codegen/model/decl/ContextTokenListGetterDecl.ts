@@ -11,6 +11,6 @@ import { ContextGetterDecl } from "./ContextGetterDecl.js";
  */
 export class ContextTokenListGetterDecl extends ContextGetterDecl {
     public override getSignatureDecl(): ContextGetterDecl {
-        return new ContextTokenListGetterDecl(this.factory!, this.name, true);
+        return new ContextTokenListGetterDecl({ factory: this.factory!, name: this.name, signature: true });
     }
 }

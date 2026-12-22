@@ -47,7 +47,7 @@ describe("Tool AST coverage", () => {
             "d : A B ;\n" +
             "A : 'a'..'c' ;\n" +
             "B : 'b' ;\n");
-        g.tool.process(g, dummyConfiguration(), false);
+        g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
         const collector = new TypeCollector();
         visitAll(g.ast, collector);
@@ -111,7 +111,7 @@ describe("Tool AST coverage", () => {
 
     it("rule AST helpers", () => {
         const g = new LexerGrammar("lexer grammar RuleAst;\nA : 'a' {act();} ;\nfragment B : 'b' ;");
-        g.tool.process(g, dummyConfiguration(), false);
+        g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
         const rules = g.ast.getNodesWithType(ANTLRv4Parser.RULE) as RuleAST[];
         expect(rules).toHaveLength(2);
@@ -167,7 +167,7 @@ describe("Tool AST coverage", () => {
 
     it("alt labels are found through ancestors", () => {
         const g = new Grammar("grammar Labels;\na : A # first | B # second ;\nb : A ;");
-        g.tool.process(g, dummyConfiguration(), false);
+        g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
         const rules = g.ast.getNodesWithType(ANTLRv4Parser.RULE);
         const tokenRefs = rules[0].getNodesWithType(ANTLRv4Parser.TOKEN_REF);

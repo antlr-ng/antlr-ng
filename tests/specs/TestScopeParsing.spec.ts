@@ -77,7 +77,7 @@ describe("TestScopeParsing", () => {
 
     it.each(getAllTestDescriptors())("testArgs: %s", (parameter: IParameter): void => {
         const dummy = new Grammar("grammar T; a:'a';");
-        dummy.tool.process(dummy, testParameters, false);
+        dummy.tool.process({ g: dummy, configuration: testParameters, genCode: false });
 
         const attributes = ScopeParser.parseTypedArgList({ action: null, s: parameter.input, g: dummy }).attributes;
         const out: string[] = [];
@@ -91,7 +91,7 @@ describe("TestScopeParsing", () => {
 
     it("splits declarations after a parenthesized expression", () => {
         const dummy = new Grammar("grammar T; a:'a';");
-        dummy.tool.process(dummy, testParameters, false);
+        dummy.tool.process({ g: dummy, configuration: testParameters, genCode: false });
 
         // A separator after a closing parenthesis must still start a new declaration.
         let attributes = ScopeParser.parseTypedArgList({

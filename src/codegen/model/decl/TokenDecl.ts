@@ -11,6 +11,6 @@ export class TokenDecl extends Decl {
     public isImplicit!: boolean;
 
     public constructor(factory: IOutputModelFactory, varName: string) {
-        super(factory, varName);
+        super({ factory, name: varName });
     }
 }

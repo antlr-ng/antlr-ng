@@ -65,6 +65,42 @@ export interface IInterpreterData {
     modes: string[];
 }
 
+/** The parameters of {@link Grammar.forFile}. */
+export interface IGrammarForFileParameters<T extends Grammar> {
+    /** The grammar class to instantiate. */
+    grammarClass: Constructor<T>;
+
+    /** The name of the grammar file. */
+    fileName: string;
+
+    /** The text of the grammar. */
+    grammarText: string;
+
+    /** The grammar whose token vocabulary is imported, if any. */
+    tokenVocabSource?: Grammar;
+
+    /** A listener for the issues found while processing the grammar, if any. */
+    listener?: ToolListener;
+
+    /** The file system to use. Default: a new memory file system. */
+    fileSystem?: IFileSystem;
+}
+
+/** The parameters of {@link Grammar.defAlias}. */
+export interface IDefAliasParameters {
+    /** The lexer rule to check. */
+    r: GrammarAST;
+
+    /** The tree pattern a literal-only lexer rule has to match. */
+    pattern: string;
+
+    /** The tree wizard used to match the pattern. */
+    wiz: TreeWizard;
+
+    /** Receives the pair of the rule name node and the literal node, if the rule matches. */
+    lexerRuleToStringLiteral: Array<[GrammarAST, GrammarAST]>;
+}
+
 export class Grammar implements IGrammar, IAttributeResolver {
     /**
      * This value is used in the following situations to indicate that a token type does not have an associated
@@ -306,9 +342,41 @@ export class Grammar implements IGrammar, IAttributeResolver {
         }
     }
 
+    /**
+     * Creates a grammar of the given class from the text of a grammar file.
+     *
+     * @param parameters The grammar class, the file name, the grammar text and the optional token vocabulary source,
+     *                   listener and file system.
+     *
+     * @returns The new grammar.
+     */
+    public static forFile<T extends Grammar>(parameters: IGrammarForFileParameters<T>): T;
+
+    /**
+     * Creates a grammar of the given class from the text of a grammar file.
+     *
+     * @param c The grammar class to instantiate.
+     * @param fileName The name of the grammar file.
+     * @param grammarText The text of the grammar.
+     * @param tokenVocabSource The grammar whose token vocabulary is imported, if any.
+     * @param listener A listener for the issues found while processing the grammar, if any.
+     * @param fileSystem The file system to use. Default: a new memory file system.
+     *
+     * @returns The new grammar.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
+     */
     public static forFile<T extends Grammar>(c: Constructor<T>, fileName: string, grammarText: string,
-        tokenVocabSource?: Grammar, listener?: ToolListener, fileSystem?: IFileSystem): T {
-        const ctor = c as new (text: string, source?: Grammar, fs?: IFileSystem) => T;
+        tokenVocabSource?: Grammar, listener?: ToolListener, fileSystem?: IFileSystem): T;
+    public static forFile<T extends Grammar>(...args: [IGrammarForFileParameters<T>]
+        | [Constructor<T>, string, string, Grammar?, ToolListener?, IFileSystem?]): T {
+        const { grammarClass, fileName, grammarText, tokenVocabSource, listener, fileSystem } = args.length === 1
+            ? args[0]
+            : {
+                grammarClass: args[0], fileName: args[1], grammarText: args[2], tokenVocabSource: args[3],
+                listener: args[4], fileSystem: args[5],
+            };
+        const ctor = grammarClass as new (text: string, source?: Grammar, fs?: IFileSystem) => T;
         const grammar = new ctor(grammarText, tokenVocabSource, fileSystem);
 
         grammar.fileName = fileName;
@@ -426,7 +494,7 @@ export class Grammar implements IGrammar, IAttributeResolver {
                 // Check rule against patterns.
                 let isLitRule: boolean;
                 for (const pattern of patterns) {
-                    isLitRule = Grammar.defAlias(r, pattern, wiz, lexerRuleToStringLiteral);
+                    isLitRule = Grammar.defAlias({ r, pattern, wiz, lexerRuleToStringLiteral });
                     if (isLitRule) {
                         break;
                     }
@@ -1351,8 +1419,35 @@ export class Grammar implements IGrammar, IAttributeResolver {
             tokenStream);
     }
 
+    /**
+     * Checks if a lexer rule matches a pattern of a literal-only rule and, if so, records its name and literal.
+     *
+     * @param parameters The rule, the pattern, the tree wizard and the list receiving the rule name and literal.
+     *
+     * @returns True if the rule matches the pattern.
+     */
+    protected static defAlias(parameters: IDefAliasParameters): boolean;
+
+    /**
+     * Checks if a lexer rule matches a pattern of a literal-only rule and, if so, records its name and literal.
+     *
+     * @param r The lexer rule to check.
+     * @param pattern The tree pattern a literal-only lexer rule has to match.
+     * @param wiz The tree wizard used to match the pattern.
+     * @param lexerRuleToStringLiteral Receives the pair of the rule name node and the literal node, if the rule
+     *                                 matches.
+     *
+     * @returns True if the rule matches the pattern.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
+     */
     protected static defAlias(r: GrammarAST, pattern: string, wiz: TreeWizard,
-        lexerRuleToStringLiteral: Array<[GrammarAST, GrammarAST]>): boolean {
+        lexerRuleToStringLiteral: Array<[GrammarAST, GrammarAST]>): boolean;
+    protected static defAlias(...args: [IDefAliasParameters]
+        | [GrammarAST, string, TreeWizard, Array<[GrammarAST, GrammarAST]>]): boolean {
+        const { r, pattern, wiz, lexerRuleToStringLiteral } = args.length === 1
+            ? args[0]
+            : { r: args[0], pattern: args[1], wiz: args[2], lexerRuleToStringLiteral: args[3] };
         const nodes = new Map<string, GrammarAST>();
         if (wiz.parse({ tree: r, pattern, labels: nodes })) {
             const litNode = nodes.get("lit")!;

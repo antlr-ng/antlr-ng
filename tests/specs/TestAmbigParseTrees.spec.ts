@@ -89,7 +89,7 @@ describe("TestAmbigParseTrees", () => {
             "A : 'a' ;\n" +
             "B : 'b' ;\n" +
             "C : 'c' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -98,7 +98,7 @@ describe("TestAmbigParseTrees", () => {
             "  ;" +
             "x : B ; \n",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         testInterpAtSpecificAlt(lg, g, "s", 1, "abc", "(s:1 a (x:1 b) c)");
         testInterpAtSpecificAlt(lg, g, "s", 2, "abc", "(s:2 a b c)");
@@ -110,7 +110,7 @@ describe("TestAmbigParseTrees", () => {
             "A : 'a' ;\n" +
             "B : 'b' ;\n" +
             "C : 'c' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -119,7 +119,7 @@ describe("TestAmbigParseTrees", () => {
             "  ;" +
             "x : B ; \n",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const startRule = "s";
         const input = "abc";
@@ -140,7 +140,7 @@ describe("TestAmbigParseTrees", () => {
             "A : 'a' ;\n" +
             "B : 'b' ;\n" +
             "C : 'c' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -151,7 +151,7 @@ describe("TestAmbigParseTrees", () => {
             "  ;" +
             "z : B ; \n",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const startRule = "s";
         const input = "abc";
@@ -172,7 +172,7 @@ describe("TestAmbigParseTrees", () => {
             "SELF : 'self' ;\n" +
             "ID : [a-z]+ ;\n" +
             "DOT : '.' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -181,7 +181,7 @@ describe("TestAmbigParseTrees", () => {
             "  | SELF DOT ID" +
             "  ;",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const startRule = "e";
         const input = "self.x";
@@ -202,7 +202,7 @@ describe("TestAmbigParseTrees", () => {
             "SELF : 'self' ;\n" +
             "ID : [a-z]+ ;\n" +
             "DOT : '.' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -212,7 +212,7 @@ describe("TestAmbigParseTrees", () => {
             "  | SELF DOT ID" +
             "  ;",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const startRule = "s";
         const input = "self.x";
@@ -233,7 +233,7 @@ describe("TestAmbigParseTrees", () => {
             "SELF : 'self' ;\n" +
             "ID : [a-z]+ ;\n" +
             "DOT : '.' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -243,7 +243,7 @@ describe("TestAmbigParseTrees", () => {
             "  | SELF DOT ID" +
             "  ;",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const startRule = "s";
         const input = "self.x";
@@ -264,7 +264,7 @@ describe("TestAmbigParseTrees", () => {
             "SELF : 'self' ;\n" +
             "ID : [a-z]+ ;\n" +
             "DOT : '.' ;\n");
-        lg.tool.process(lg, dummyParameters, false);
+        lg.tool.process({ g: lg, configuration: dummyParameters, genCode: false });
 
         const g = new Grammar(
             "parser grammar T;\n" +
@@ -273,7 +273,7 @@ describe("TestAmbigParseTrees", () => {
             "  | SELF DOT ID" +
             "  ;",
             lg);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const startRule = "e";
         const input = "self.x";

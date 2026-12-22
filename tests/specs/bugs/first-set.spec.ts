@@ -33,7 +33,7 @@ describe("General", () => {
         const sourcePath = fileURLToPath(new URL("data/abbLexer.g4", import.meta.url));
         const lexerGrammarText = await readFile(sourcePath, "utf8");
         const lexerGrammar = new LexerGrammar(lexerGrammarText);
-        lexerGrammar.tool.process(lexerGrammar, parameters, false);
+        lexerGrammar.tool.process({ g: lexerGrammar, configuration: parameters, genCode: false });
 
         const rule = lexerGrammar.getRule("EscapeSequence")!;
         const startState = lexerGrammar.atn!.ruleToStartState[rule.index]!;
@@ -50,7 +50,7 @@ describe("General", () => {
         const sourcePath = fileURLToPath(new URL("data/GoLexer.g4", import.meta.url));
         const lexerGrammarText = await readFile(sourcePath, "utf8");
         const lexerGrammar = new LexerGrammar(lexerGrammarText);
-        lexerGrammar.tool.process(lexerGrammar, parameters, false);
+        lexerGrammar.tool.process({ g: lexerGrammar, configuration: parameters, genCode: false });
 
         const rule = lexerGrammar.getRule("EOS")!;
         const startState = lexerGrammar.atn!.ruleToStartState[rule.index]!;
@@ -74,7 +74,7 @@ describe("General", () => {
             WS : (' '|'\\n') -> skip;`;
 
         const grammar = new Grammar(grammarText);
-        grammar.tool.process(grammar, parameters, false);
+        grammar.tool.process({ g: grammar, configuration: parameters, genCode: false });
 
         const rule = grammar.getRule("e")!;
         const startState = grammar.atn!.ruleToStartState[rule.index]!;
@@ -94,7 +94,7 @@ describe("General", () => {
         `;
 
         const grammar = new Grammar(grammarText);
-        grammar.tool.process(grammar, parameters, false);
+        grammar.tool.process({ g: grammar, configuration: parameters, genCode: false });
 
         const atn = grammar.atn!;
         const expectedSerializedATN: number[] = [
@@ -142,7 +142,7 @@ describe("General", () => {
                 ID : 'a'..'z'+ ;
                 WS : (' '|'\\n') -> skip ;`;
         const g = new Grammar(grammarText);
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const gen = new CodeGenerator({
             grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,
@@ -161,7 +161,7 @@ describe("General", () => {
             WS : ' ' -> skip ;`;
 
         const g = new Grammar(grammarText);
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
         expect(g.tool.getNumErrors()).toBe(0);
 
         const gen = new CodeGenerator({
@@ -183,7 +183,7 @@ describe("General", () => {
             WS : ' ' -> skip ;`;
 
         const g = new Grammar(grammarText);
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
         expect(g.tool.getNumErrors()).toBe(0);
         expect(g.getRule("e")).toBeInstanceOf(LeftRecursiveRule);
     });

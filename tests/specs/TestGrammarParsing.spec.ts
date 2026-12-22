@@ -68,7 +68,7 @@ describe("Parse coverage", () => {
                 "a[int x,\n" +
                 "String y,\n" +
                 "z:int] returns [int r] locals [int l = 3] : A ;\n");
-            grammar.tool.process(grammar, dummyConfiguration(), false);
+            grammar.tool.process({ g: grammar, configuration: dummyConfiguration(), genCode: false });
 
             const rule = grammar.getRule("a")!;
             expect(rule.args!.size()).toBe(3);

@@ -45,7 +45,7 @@ describe("TestActionTranslation", () => {
             grammarFiles: [],
             generators: [tsGenerator]
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         if (!g.ast.hasErrors) {
             const sem = new SemanticPipeline(g);

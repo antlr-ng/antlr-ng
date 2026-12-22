@@ -7,12 +7,22 @@ import { StarLoopEntryState } from "antlr4ng";
 
 import type { GrammarAST } from "../../tool/ast/GrammarAST.js";
 import type { IOutputModelFactory } from "../IOutputModelFactory.js";
+import type { IChoiceParameters } from "./Choice.js";
 import type { CodeBlockForAlt } from "./CodeBlockForAlt.js";
 import { LL1Loop } from "./LL1Loop.js";
 
 export class LL1StarBlockSingleAlt extends LL1Loop {
-    public constructor(factory: IOutputModelFactory, starRoot: GrammarAST, alts: CodeBlockForAlt[]) {
-        super(factory, starRoot, alts);
+    public constructor(parameters: IChoiceParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, starRoot: GrammarAST, alts: CodeBlockForAlt[]);
+    public constructor(...args: [IChoiceParameters] | [IOutputModelFactory, GrammarAST, CodeBlockForAlt[]]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], blkOrEbnfRootAST: args[1], alts: args[2] };
+        super(parameters);
+
+        const { factory, blkOrEbnfRootAST: starRoot } = parameters;
 
         const star = starRoot.atnState as StarLoopEntryState;
         this.loopBackStateNumber = star.loopBackState.stateNumber;

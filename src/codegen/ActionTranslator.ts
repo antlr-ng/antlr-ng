@@ -166,17 +166,17 @@ export class ActionTranslator implements IActionSplitterListener {
         if (a !== null) {
             switch (a.dict!.type) {
                 case DictType.Argument: {
-                    this.chunks.push(new ArgRef(this.nodeContext!, name, escapedName));
+                    this.chunks.push(new ArgRef({ ctx: this.nodeContext!, name, escapedName }));
                     break;
                 }
 
                 case DictType.Return: {
-                    this.chunks.push(new RetValueRef(this.rf!.ruleCtx, name, escapedName));
+                    this.chunks.push(new RetValueRef({ ctx: this.rf!.ruleCtx, name, escapedName }));
                     break;
                 }
 
                 case DictType.Local: {
-                    this.chunks.push(new LocalRef(this.nodeContext!, name, escapedName));
+                    this.chunks.push(new LocalRef({ ctx: this.nodeContext!, name, escapedName }));
                     break;
                 }
 
@@ -195,8 +195,9 @@ export class ActionTranslator implements IActionSplitterListener {
             const tokenLabel = this.getTokenLabel(name);
 
             // $label
-            this.chunks.push(new TokenRef(this.nodeContext!, tokenLabel,
-                this.targetGenerator.escapeIfNeeded(tokenLabel)));
+            this.chunks.push(new TokenRef({
+                ctx: this.nodeContext!, name: tokenLabel, escapedName: this.targetGenerator.escapeIfNeeded(tokenLabel),
+            }));
 
             return;
         }
@@ -205,15 +206,16 @@ export class ActionTranslator implements IActionSplitterListener {
             const tokenLabel = this.getTokenLabel(name);
 
             // $x for x=ID etc...
-            this.chunks.push(new LabelRef(this.nodeContext!, tokenLabel,
-                this.targetGenerator.escapeIfNeeded(tokenLabel)));
+            this.chunks.push(new LabelRef({
+                ctx: this.nodeContext!, name: tokenLabel, escapedName: this.targetGenerator.escapeIfNeeded(tokenLabel),
+            }));
 
             return;
         }
 
         if (this.node.resolver.resolvesToListLabel(name, this.node)) {
             // $ids for ids+=ID etc...
-            this.chunks.push(new ListLabelRef(this.nodeContext!, name, escapedName));
+            this.chunks.push(new ListLabelRef({ ctx: this.nodeContext!, name, escapedName }));
 
             return;
         }
@@ -223,8 +225,9 @@ export class ActionTranslator implements IActionSplitterListener {
             const ruleLabel = this.getRuleLabel(name);
 
             // $r for r rule ref
-            this.chunks.push(new LabelRef(this.nodeContext!, ruleLabel,
-                this.targetGenerator.escapeIfNeeded(ruleLabel)));
+            this.chunks.push(new LabelRef({
+                ctx: this.nodeContext!, name: ruleLabel, escapedName: this.targetGenerator.escapeIfNeeded(ruleLabel),
+            }));
         }
     }
 
@@ -249,14 +252,18 @@ export class ActionTranslator implements IActionSplitterListener {
 
         switch (a.dict!.type) {
             case DictType.Argument: {
-                this.chunks.push(new ArgRef(this.nodeContext!, y.text!, this.targetGenerator.escapeIfNeeded(y.text!)));
+                this.chunks.push(new ArgRef({
+                    ctx: this.nodeContext!, name: y.text!, escapedName: this.targetGenerator.escapeIfNeeded(y.text!),
+                }));
                 break;
             }
 
             // Has to be current rule.
             case DictType.Return: {
-                this.chunks.push(new QRetValueRef(this.nodeContext!, this.getRuleLabel(x.text!), y.text!,
-                    this.targetGenerator.escapeIfNeeded(y.text!)));
+                this.chunks.push(new QRetValueRef({
+                    ctx: this.nodeContext!, dict: this.getRuleLabel(x.text!), name: y.text!,
+                    escapedName: this.targetGenerator.escapeIfNeeded(y.text!),
+                }));
                 break;
             }
 
@@ -284,7 +291,9 @@ export class ActionTranslator implements IActionSplitterListener {
         const rhsChunks = ActionTranslator.translateActionChunk({
             factory: this.factory, rf: this.rf, action: rhs.text!, node: this.node, refToken: x,
         });
-        const s = new SetAttr(this.nodeContext!, x.text!, this.targetGenerator.escapeIfNeeded(x.text!), rhsChunks);
+        const s = new SetAttr({
+            ctx: this.nodeContext!, name: x.text!, escapedName: this.targetGenerator.escapeIfNeeded(x.text!), rhsChunks,
+        });
         this.chunks.push(s);
     }
 
@@ -295,8 +304,10 @@ export class ActionTranslator implements IActionSplitterListener {
         });
 
         const r = this.factory.grammar.getRule(x.text!);
-        this.chunks.push(new NonLocalAttrRef(this.nodeContext!, x.text!, y.text!,
-            this.targetGenerator.escapeIfNeeded(y.text!), r!.index));
+        this.chunks.push(new NonLocalAttrRef({
+            ctx: this.nodeContext!, ruleName: x.text!, name: y.text!,
+            escapedName: this.targetGenerator.escapeIfNeeded(y.text!), ruleIndex: r!.index,
+        }));
     }
 
     public setNonLocalAttr({ x, y, rhs }: ISetNonLocalAttrParameters): void {
@@ -309,8 +320,10 @@ export class ActionTranslator implements IActionSplitterListener {
         const rhsChunks = ActionTranslator.translateActionChunk({
             factory: this.factory, rf: this.rf, action: rhs, node: this.node,
         });
-        const s = new SetNonLocalAttr(this.nodeContext!, x.text!, y.text!, this.targetGenerator.escapeIfNeeded(y.text!),
-            r!.index, rhsChunks);
+        const s = new SetNonLocalAttr({
+            ctx: this.nodeContext!, ruleName: x.text!, name: y.text!,
+            escapedName: this.targetGenerator.escapeIfNeeded(y.text!), ruleIndex: r!.index, rhsChunks,
+        });
         this.chunks.push(s);
     }
 

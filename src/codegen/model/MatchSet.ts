@@ -23,7 +23,7 @@ export class MatchSet extends MatchToken {
         const st = ast.atnState!.transitions[0] as SetTransition;
         const wordSize = factory.getGenerator()!.targetGenerator.inlineTestSetWordSize;
 
-        this.expr = new TestSetInline(factory, undefined, st.set, wordSize);
+        this.expr = new TestSetInline({ factory, set: st.set, wordSize });
 
         const d = new TokenTypeDecl(factory, this.expr.varName);
         factory.getCurrentRuleFunction()?.addLocalDecl(d);

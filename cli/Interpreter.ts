@@ -147,17 +147,23 @@ export class Interpreter {
         if (grammarFiles.length === 1) {
             // Must be a combined grammar.
             const grammarContent = await nodeFs.promises.readFile(grammarFiles[0], "utf8");
-            g = Grammar.forFile(IgnoreTokenVocabGrammar, grammarFiles[0], grammarContent, undefined, listener, fs);
-            g.tool.process(g, parameters, false);
+            g = Grammar.forFile({
+                grammarClass: IgnoreTokenVocabGrammar, fileName: grammarFiles[0], grammarText: grammarContent, listener,
+                fileSystem: fs,
+            });
+            g.tool.process({ g, configuration: parameters, genCode: false });
         } else {
             const lexerGrammarContent = await nodeFs.promises.readFile(grammarFiles[1], "utf8");
             lg = new LexerGrammar(lexerGrammarContent, undefined, fs);
             lg.tool.errorManager.addListener(listener);
-            lg.tool.process(lg, parameters, false);
+            lg.tool.process({ g: lg, configuration: parameters, genCode: false });
 
             const parserGrammarContent = await nodeFs.promises.readFile(grammarFiles[0], "utf8");
-            g = Grammar.forFile(IgnoreTokenVocabGrammar, grammarFiles[0], parserGrammarContent, lg, listener, fs);
-            g.tool.process(g, parameters, false);
+            g = Grammar.forFile({
+                grammarClass: IgnoreTokenVocabGrammar, fileName: grammarFiles[0], grammarText: parserGrammarContent,
+                tokenVocabSource: lg, listener, fileSystem: fs,
+            });
+            g.tool.process({ g, configuration: parameters, genCode: false });
         }
 
         const input = await nodeFs.promises.readFile(interpreterOptions.inputFile, interpreterOptions.encoding);

@@ -35,7 +35,7 @@ describe("TestBufferedTokenStream", () => {
             "PLUS : '+';\n" +
             "MULT : '*';\n" +
             "WS : ' '+;\n");
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         // Tokens: 012345678901234567
         // Input:  x = 3 * 0 + 2 * 0;
@@ -59,7 +59,7 @@ describe("TestBufferedTokenStream", () => {
             "PLUS : '+';\n" +
             "MULT : '*';\n" +
             "WS : ' '+;\n");
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         // Tokens: 012345678901234567
         // Input:  x = 3 * 0 + 2 * 0;
@@ -82,7 +82,7 @@ describe("TestBufferedTokenStream", () => {
             "PLUS : '+';\n" +
             "MULT : '*';\n" +
             "WS : ' '+;\n");
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         // Tokens: 012345678901234567
         // Input:  x = 3 * 0 + 2 * 0;
@@ -114,7 +114,7 @@ describe("TestBufferedTokenStream", () => {
             "PLUS : '+';\n" +
             "MULT : '*';\n" +
             "WS : ' '+;\n");
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         // Tokens: 012345678901234567
         // Input:  x = 3 * 0 + 2 * 0;
@@ -143,7 +143,7 @@ describe("TestBufferedTokenStream", () => {
             "PLUS : '+';\n" +
             "MULT : '*';\n" +
             "WS : ' '+;\n");
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         // Tokens: 012345678901234567
         // Input:  x = 3 * 0 + 2 * 0;

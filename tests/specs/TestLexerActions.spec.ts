@@ -446,7 +446,7 @@ fragment WS: [ \\r\\t\\n]+ ;
             ID : 'a'..'z'+ ;
             WS : (' '|'\\n') -> skip ;`;
         const g = new Grammar(grammarText);
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         const gen = new CodeGenerator({
             grammar: g, targetGenerator: tsGenerator, generationOptions: testParameters.generationOptions,

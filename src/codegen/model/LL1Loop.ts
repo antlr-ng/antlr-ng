@@ -8,7 +8,7 @@ import { IntervalSet } from "antlr4ng";
 import { GrammarAST } from "../../tool/ast/GrammarAST.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { CaptureNextTokenType } from "./CaptureNextTokenType.js";
-import { Choice } from "./Choice.js";
+import { Choice, type IChoiceParameters } from "./Choice.js";
 import { CodeBlockForAlt } from "./CodeBlockForAlt.js";
 import { SrcOp } from "./SrcOp.js";
 
@@ -22,10 +22,15 @@ export abstract class LL1Loop extends Choice {
 
     public iteration: SrcOp[] = [];
 
-    public constructor(factory: IOutputModelFactory,
-        blkAST: GrammarAST,
-        alts: CodeBlockForAlt[]) {
-        super(factory, blkAST, alts);
+    public constructor(parameters: IChoiceParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, blkAST: GrammarAST, alts: CodeBlockForAlt[]);
+    public constructor(...args: [IChoiceParameters] | [IOutputModelFactory, GrammarAST, CodeBlockForAlt[]]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], blkOrEbnfRootAST: args[1], alts: args[2] };
+        super(parameters);
     }
 
     public addIterationOp(op: SrcOp): void {

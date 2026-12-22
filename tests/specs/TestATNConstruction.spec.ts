@@ -30,7 +30,7 @@ const dummyParameters = defineConfig({
 
 describe("TestATNConstruction", () => {
     const checkRuleATN = (g: Grammar, ruleName: string, expecting: string): void => {
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const r = g.getRule(ruleName)!;
         const startState = g.getATN().ruleToStartState[r.index];
@@ -41,7 +41,7 @@ describe("TestATNConstruction", () => {
     };
 
     const checkTokensRule = (g: LexerGrammar, modeName: string, expecting: string): void => {
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         if (!modeName) {
             modeName = "DEFAULT_MODE";
@@ -687,7 +687,7 @@ describe("TestATNConstruction", () => {
             "\t ID : 'a'..'z'+ ;\n" +
             "\t WS : (' '|'\\n') -> skip ;";
         const g = new Grammar(grammarString);
-        g.tool.process(g, dummyParameters, false);
+        g.tool.process({ g, configuration: dummyParameters, genCode: false });
 
         const expecting =
             "RuleStart_e_2->s7\n" +

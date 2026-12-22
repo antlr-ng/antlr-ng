@@ -154,7 +154,7 @@ describe("TestSymbolIssues", () => {
             "C : 'a' ;\n";
 
         const g = new LexerGrammar(grammar);
-        g.tool.process(g, testParameters, false);
+        g.tool.process({ g, configuration: testParameters, genCode: false });
 
         const expectedTokenIDToTypeMap = "{EOF=-1, A=1, B=2, C=3}";
         const expectedStringLiteralToTypeMap = "{}";

@@ -48,7 +48,7 @@ export class RuleCollector extends GrammarTreeVisitor {
         if (LeftRecursiveRuleAnalyzer.hasImmediateRecursiveRuleRefs(rule, id.getText())) {
             r = new LeftRecursiveRule({ g: this.g, name: id.getText(), ast: rule });
         } else {
-            r = new Rule(this.g, id.getText(), rule, numAlts);
+            r = new Rule({ g: this.g, name: id.getText(), ast: rule, numberOfAlts: numAlts });
         }
 
         this.nameToRuleMap.set(r.name, r);
@@ -116,7 +116,14 @@ export class RuleCollector extends GrammarTreeVisitor {
         }
 
         const numAlts = block.children.length;
-        const r = new Rule(this.g, id!.getText(), rule!, numAlts, this.currentModeName, currentCaseInsensitive);
+        const r = new Rule({
+            g: this.g,
+            name: id!.getText(),
+            ast: rule!,
+            numberOfAlts: numAlts,
+            lexerMode: this.currentModeName,
+            caseInsensitive: currentCaseInsensitive,
+        });
         if (modifiers.length != 0) {
             r.modifiers = modifiers;
         }

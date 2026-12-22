@@ -17,6 +17,18 @@ import { TerminalAST } from "../../tool/ast/TerminalAST.js";
  */
 const sentinel = new FrequencySet<string>();
 
+/** The parameters of {@link ElementFrequenciesVisitor.combineAndClip}. */
+export interface ICombineAndClipParameters {
+    /** The first set. */
+    a: FrequencySet<string>;
+
+    /** The second set. */
+    b: FrequencySet<string>;
+
+    /** The maximum value to allow for any output. */
+    clip: number;
+}
+
 export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
 
     public readonly frequencies: Array<FrequencySet<string>> = [new FrequencySet<string>()];
@@ -32,7 +44,7 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
      * @returns The union of the two sets, with the maximum value chosen whenever both sets contain the same key.
      */
     protected static combineMax(a: FrequencySet<string>, b: FrequencySet<string>): FrequencySet<string> {
-        const result = ElementFrequenciesVisitor.combineAndClip(a, b, 1);
+        const result = ElementFrequenciesVisitor.combineAndClip({ a, b, clip: 1 });
         for (const [key, value] of a.entries()) {
             result.set(key, value);
         }
@@ -59,7 +71,7 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
             return a;
         }
 
-        const result = ElementFrequenciesVisitor.combineAndClip(a, b, Number.MAX_VALUE);
+        const result = ElementFrequenciesVisitor.combineAndClip({ a, b, clip: Number.MAX_VALUE });
         for (const [key] of result.entries()) {
             result.set(key, Math.min(a.count(key), b.count(key)));
         }
@@ -72,14 +84,12 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
      * If an element is contained in both sets, the value for the output, prior to clipping, will be the sum of the
      * two input values.
      *
-     * @param a The first set.
-     * @param b The second set.
-     * @param clip The maximum value to allow for any output.
+     * @param parameters The two sets and the maximum value to allow for any output.
      *
      * @returns The sum of the two sets, with the individual elements clipped to the maximum value given by `clip`.
      */
-    protected static combineAndClip(a: FrequencySet<string>, b: FrequencySet<string>,
-        clip: number): FrequencySet<string> {
+    protected static combineAndClip(parameters: ICombineAndClipParameters): FrequencySet<string> {
+        const { a, b, clip } = parameters;
         const result = new FrequencySet<string>();
         for (const [key, value] of a.entries()) {
             for (let i = 0; i < value; i++) {
@@ -137,10 +147,10 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
     }
 
     protected override exitElement(): void {
-        this.frequencies.unshift(ElementFrequenciesVisitor.combineAndClip(this.frequencies.shift()!,
-            this.frequencies.shift()!, 2));
-        this.minFrequencies.unshift(ElementFrequenciesVisitor.combineAndClip(this.minFrequencies.shift()!,
-            this.minFrequencies.shift()!, 2));
+        this.frequencies.unshift(ElementFrequenciesVisitor.combineAndClip({ a: this.frequencies.shift()!,
+            b: this.frequencies.shift()!, clip: 2 }));
+        this.minFrequencies.unshift(ElementFrequenciesVisitor.combineAndClip({ a: this.minFrequencies.shift()!,
+            b: this.minFrequencies.shift()!, clip: 2 }));
     }
 
     protected override enterBlockSet(): void {
@@ -161,10 +171,10 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
             this.minFrequencies[0].clear();
         }
 
-        this.frequencies.unshift(ElementFrequenciesVisitor.combineAndClip(this.frequencies.shift()!,
-            this.frequencies.shift()!, 2));
-        this.minFrequencies.unshift(ElementFrequenciesVisitor.combineAndClip(this.minFrequencies.shift()!,
-            this.minFrequencies.shift()!, 2));
+        this.frequencies.unshift(ElementFrequenciesVisitor.combineAndClip({ a: this.frequencies.shift()!,
+            b: this.frequencies.shift()!, clip: 2 }));
+        this.minFrequencies.unshift(ElementFrequenciesVisitor.combineAndClip({ a: this.minFrequencies.shift()!,
+            b: this.minFrequencies.shift()!, clip: 2 }));
     }
 
     protected override exitSubrule(tree: GrammarAST): void {
@@ -200,10 +210,10 @@ export class ElementFrequenciesVisitor extends GrammarTreeVisitor {
     }
 
     protected override exitLexerElement(): void {
-        this.frequencies.unshift(ElementFrequenciesVisitor.combineAndClip(this.frequencies.shift()!,
-            this.frequencies.shift()!, 2));
-        this.minFrequencies.unshift(ElementFrequenciesVisitor.combineAndClip(this.minFrequencies.shift()!,
-            this.minFrequencies.shift()!, 2));
+        this.frequencies.unshift(ElementFrequenciesVisitor.combineAndClip({ a: this.frequencies.shift()!,
+            b: this.frequencies.shift()!, clip: 2 }));
+        this.minFrequencies.unshift(ElementFrequenciesVisitor.combineAndClip({ a: this.minFrequencies.shift()!,
+            b: this.minFrequencies.shift()!, clip: 2 }));
     }
 
     protected override exitLexerSubrule(tree: GrammarAST): void {

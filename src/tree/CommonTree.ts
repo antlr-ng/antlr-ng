@@ -5,6 +5,18 @@
 
 import { Interval, Token } from "antlr4ng";
 
+/** The parameters of {@link CommonTree.replaceChildren}. */
+export interface IReplaceChildrenParameters {
+    /** The index of the first child to replace. */
+    startChildIndex: number;
+
+    /** The index of the last child to replace (inclusive). */
+    stopChildIndex: number;
+
+    /** The tree to replace the children with. A nil-root tree supplies its children. */
+    t: CommonTree;
+}
+
 /** A tree node that is wrapper for a Token object. */
 export class CommonTree {
     /** A single token is the payload. */
@@ -147,11 +159,27 @@ export class CommonTree {
      * can increase or decrease. For huge child lists, inserting children can force walking rest of
      * children to set their child index - could be slow.
      *
+     * @param parameters The range of children to delete and the tree to replace them with.
+     */
+    public replaceChildren(parameters: IReplaceChildrenParameters): void;
+
+    /**
+     * Deletes children from start to stop and replaces with t even if t is a list (nil-root tree). Number of children
+     * can increase or decrease. For huge child lists, inserting children can force walking rest of
+     * children to set their child index - could be slow.
+     *
      * @param startChildIndex The index to start deleting children.
      * @param stopChildIndex The index to stop deleting children.
      * @param t The tree to replace the deleted children with.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
      */
-    public replaceChildren(startChildIndex: number, stopChildIndex: number, t: CommonTree): void {
+    public replaceChildren(startChildIndex: number, stopChildIndex: number, t: CommonTree): void;
+    public replaceChildren(...args: [IReplaceChildrenParameters] | [number, number, CommonTree]): void {
+        const { startChildIndex, stopChildIndex, t } = args.length === 1
+            ? args[0]
+            : { startChildIndex: args[0], stopChildIndex: args[1], t: args[2] };
+
         if (this.children.length === 0) {
             throw new Error("indexes invalid; no children in list");
         }

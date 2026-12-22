@@ -8,12 +8,22 @@ import { PlusBlockStartState } from "antlr4ng";
 import type { BlockAST } from "../../tool/ast/BlockAST.js";
 import type { GrammarAST } from "../../tool/ast/GrammarAST.js";
 import type { IOutputModelFactory } from "../IOutputModelFactory.js";
+import type { IChoiceParameters } from "./Choice.js";
 import type { CodeBlockForAlt } from "./CodeBlockForAlt.js";
 import { LL1Loop } from "./LL1Loop.js";
 
 export class LL1PlusBlockSingleAlt extends LL1Loop {
-    public constructor(factory: IOutputModelFactory, plusRoot: GrammarAST, alts: CodeBlockForAlt[]) {
-        super(factory, plusRoot, alts);
+    public constructor(parameters: IChoiceParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, plusRoot: GrammarAST, alts: CodeBlockForAlt[]);
+    public constructor(...args: [IChoiceParameters] | [IOutputModelFactory, GrammarAST, CodeBlockForAlt[]]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], blkOrEbnfRootAST: args[1], alts: args[2] };
+        super(parameters);
+
+        const { factory, blkOrEbnfRootAST: plusRoot } = parameters;
 
         const blkAST = plusRoot.children[0] as BlockAST;
         const blkStart = blkAST.atnState as PlusBlockStartState;

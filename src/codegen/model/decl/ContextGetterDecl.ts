@@ -7,13 +7,26 @@
 
 import { MurmurHash } from "../../../support/MurmurHash.js";
 import { IOutputModelFactory } from "../../IOutputModelFactory.js";
-import { Decl } from "./Decl.js";
+import { Decl, type IDeclParameters } from "./Decl.js";
+
+/** The parameters of the {@link ContextGetterDecl} constructor and of the constructors of its subclasses. */
+export interface IContextGetterDeclParameters extends Omit<IDeclParameters, "decl"> {
+    /** Whether the getter is used as a method signature (default: `false`). */
+    signature?: boolean;
+}
 
 export abstract class ContextGetterDecl extends Decl { // assume no args
     public readonly signature: boolean;
 
-    public constructor(factory: IOutputModelFactory, name: string, signature?: boolean) {
-        super(factory, name);
+    public constructor(parameters: IContextGetterDeclParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, name: string, signature?: boolean);
+    public constructor(...args: [IContextGetterDeclParameters] | [IOutputModelFactory, string, boolean?]) {
+        const { factory, name, signature } = args.length === 1
+            ? args[0]
+            : { factory: args[0], name: args[1], signature: args[2] };
+        super({ factory, name });
         this.signature = signature ?? false;
     }
 

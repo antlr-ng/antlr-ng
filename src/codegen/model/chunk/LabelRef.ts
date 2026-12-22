@@ -4,10 +4,5 @@
  */
 
 import { SymbolRefChunk } from "./SymbolRefChunk.js";
-import { StructDecl } from "../decl/StructDecl.js";
 
-export class LabelRef extends SymbolRefChunk {
-    public constructor(ctx: StructDecl, name: string, escapedName: string) {
-        super(ctx, name, escapedName);
-    }
-}
+export class LabelRef extends SymbolRefChunk { }

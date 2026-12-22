@@ -7,11 +7,30 @@ import { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { Decl } from "./decl/Decl.js";
 import { SrcOp } from "./SrcOp.js";
 
+/** The parameters of the {@link AddToLabelList} constructor. */
+export interface IAddToLabelListParameters {
+    /** The factory that creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The name of the list label. */
+    listName: string;
+
+    /** The declaration of the label to add to the list. */
+    label: Decl;
+}
+
 export class AddToLabelList extends SrcOp {
     public readonly label: Decl;
     public readonly listName: string;
 
-    public constructor(factory: IOutputModelFactory, listName: string, label: Decl) {
+    public constructor(parameters: IAddToLabelListParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, listName: string, label: Decl);
+    public constructor(...args: [IAddToLabelListParameters] | [IOutputModelFactory, string, Decl]) {
+        const { factory, listName, label } = args.length === 1
+            ? args[0]
+            : { factory: args[0], listName: args[1], label: args[2] };
         super(factory);
         this.label = label;
         this.listName = listName;

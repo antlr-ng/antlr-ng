@@ -18,6 +18,18 @@ export interface IIssuePosition {
     column: number;
 }
 
+/** The parameters of {@link ErrorManager.getEndPosition}. */
+interface IEndPositionParameters {
+    /** The token or grammar AST node at which the issue was found. */
+    position: IIssuePosition | null | undefined;
+
+    /** The line of the issue. */
+    line: number;
+
+    /** The column of the issue. */
+    column: number;
+}
+
 /**
  * A class to take care of individual {@link Issue}s. It can notify registered listeners about incoming
  * messages and ensures proper formatting of the messages.
@@ -72,7 +84,11 @@ export class ErrorManager {
      * @param errorType The identifier of the issue.
      */
     public toolError(errorType: IssueCode, e?: Error, arg?: unknown, arg2?: unknown, arg3?: unknown): void {
-        const msg = new Issue(errorType, this.formatOptions, { line: -1, column: -1, error: e, arg, arg2, arg3 });
+        const msg = new Issue({
+            code: errorType,
+            formatOptions: this.formatOptions,
+            params: { line: -1, column: -1, error: e, arg, arg2, arg3 },
+        });
 
         this.emit(msg);
     }
@@ -81,14 +97,17 @@ export class ErrorManager {
         arg?: unknown, arg2?: unknown, arg3?: unknown): void {
         const line = position?.line ?? -1;
         const column = position?.column ?? -1;
-        const msg = new Issue(errorType, this.formatOptions,
-            {
+        const msg = new Issue({
+            code: errorType,
+            formatOptions: this.formatOptions,
+            params: {
                 fileName,
                 line,
                 column,
-                ...ErrorManager.getEndPosition(position, line, column),
+                ...ErrorManager.getEndPosition({ position, line, column }),
                 arg, arg2, arg3,
-            });
+            },
+        });
         this.emit(msg);
     }
 
@@ -121,10 +140,14 @@ export class ErrorManager {
      */
     public syntaxError(errorType: IssueCode, fileName: string, line: number, column: number,
         antlrException?: RecognitionException, arg?: unknown, arg2?: unknown, offendingToken?: Token | null): void {
-        const msg = new Issue(errorType, this.formatOptions, {
-            fileName, error: antlrException, line, column,
-            ...ErrorManager.getEndPosition(offendingToken, line, column),
-            arg, arg2,
+        const msg = new Issue({
+            code: errorType,
+            formatOptions: this.formatOptions,
+            params: {
+                fileName, error: antlrException, line, column,
+                ...ErrorManager.getEndPosition({ position: offendingToken, line, column }),
+                arg, arg2,
+            },
         });
         this.emit(msg);
     }
@@ -209,14 +232,12 @@ export class ErrorManager {
     /**
      * Determines where an issue ends, from the source text of the token at its position.
      *
-     * @param position The token or grammar AST node at which the issue was found.
-     * @param line The line of the issue.
-     * @param column The column of the issue.
+     * @param parameters The position, line and column of the issue.
      *
      * @returns The end line and the (exclusive) end column, or an empty object if the extent of the issue is unknown.
      */
-    private static getEndPosition(position: IIssuePosition | null | undefined, line: number,
-        column: number): { endLine?: number, endColumn?: number; } {
+    private static getEndPosition(parameters: IEndPositionParameters): { endLine?: number, endColumn?: number; } {
+        const { position, line, column } = parameters;
         if (!position || line < 1 || column < 0) {
             return {};
         }

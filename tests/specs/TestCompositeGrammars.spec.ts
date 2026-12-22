@@ -429,7 +429,9 @@ describe("TestCompositeGrammars", () => {
 
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/M.g4", grammarText: master, fileSystem,
+            });
 
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
@@ -441,7 +443,7 @@ describe("TestCompositeGrammars", () => {
                 grammarFiles: [tempDir + "/M.g4"],
                 generators: [tsGenerator],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             const expectedTokenIDToTypeMap = "{EOF=-1, B=1, A=2, C=3, WS=4}";
             const expectedStringLiteralToTypeMap = "{'a'=2, 'b'=1, 'c'=3}";
@@ -636,7 +638,9 @@ describe("TestCompositeGrammars", () => {
                 "WS : (' '|'\\n') -> skip ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/M.g4", grammarText: master, fileSystem,
+            });
             const queue = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(queue);
 
@@ -646,12 +650,15 @@ describe("TestCompositeGrammars", () => {
                 },
                 grammarFiles: [tempDir + "/M.g4"],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             const expectedArg = "S";
             const expectedMsgID = IssueCode.OptionsInDelegate;
-            const expectedMessage = new Issue(expectedMsgID, g.tool.toolConfiguration.messageFormatOptions,
-                { fileName: g.fileName, line: -1, column: -1, arg: expectedArg });
+            const expectedMessage = new Issue({
+                code: expectedMsgID,
+                formatOptions: g.tool.toolConfiguration.messageFormatOptions,
+                params: { fileName: g.fileName, line: -1, column: -1, arg: expectedArg },
+            });
             checkGrammarSemanticsWarning(queue, expectedMessage);
 
             expect(queue.errors).toHaveLength(0);
@@ -678,7 +685,9 @@ describe("TestCompositeGrammars", () => {
                 "s : x ;\n" +
                 "WS : (' '|'\\n') -> skip ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/M.g4", grammarText: master, fileSystem,
+            });
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -688,7 +697,7 @@ describe("TestCompositeGrammars", () => {
                 },
                 grammarFiles: [tempDir + "/M.g4"],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             expect(errors.errors[0].code).toBe(IssueCode.SyntaxError);
         } finally {
@@ -720,7 +729,9 @@ describe("TestCompositeGrammars", () => {
                 "a : M ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/M.g4", grammarText: master, fileSystem,
+            });
             g.name = "M";
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
@@ -732,7 +743,7 @@ describe("TestCompositeGrammars", () => {
                 grammarFiles: [tempDir + "/M.g4"],
                 generators: [tsGenerator],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             const expectedTokenIDToTypeMap = "{EOF=-1, M=1}"; // S and T aren't imported; overridden
             const expectedStringLiteralToTypeMap = "{}";
@@ -794,7 +805,9 @@ describe("TestCompositeGrammars", () => {
                 "a : M ;\n";
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/M.g4", grammarText: master, fileSystem,
+            });
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -805,7 +818,7 @@ describe("TestCompositeGrammars", () => {
                 grammarFiles: [tempDir + "/M.g4"],
                 generators: [tsGenerator],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             expect(errors.all).toHaveLength(0);
 
@@ -844,7 +857,9 @@ describe("TestCompositeGrammars", () => {
                 "a : M x ;\n"; // x MUST BE VISIBLE TO M
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/M.g4", master, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/M.g4", grammarText: master, fileSystem,
+            });
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -855,7 +870,7 @@ describe("TestCompositeGrammars", () => {
                 grammarFiles: [tempDir + "/M.g4"],
                 generators: [tsGenerator],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             const expectedTokenIDToTypeMap = "{EOF=-1, M=1, T=2}";
             const expectedStringLiteralToTypeMap = "{}";
@@ -906,7 +921,9 @@ describe("TestCompositeGrammars", () => {
 
             fileSystem.writeFileSync(join(tempDir, "G3.g4"), grammar3String);
 
-            const g = Grammar.forFile(Grammar, tempDir + "/G3.g4", grammar3String, undefined, undefined, fileSystem);
+            const g = Grammar.forFile({
+                grammarClass: Grammar, fileName: tempDir + "/G3.g4", grammarText: grammar3String, fileSystem,
+            });
             const errors = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(errors);
 
@@ -917,7 +934,7 @@ describe("TestCompositeGrammars", () => {
                 grammarFiles: [tempDir + "/M.g4"],
                 generators: [tsGenerator],
             });
-            g.tool.process(g, parameters, false);
+            g.tool.process({ g, configuration: parameters, genCode: false });
 
             const expectedTokenIDToTypeMap = "{EOF=-1, T4=1, T3=2}";
             const expectedStringLiteralToTypeMap = "{}";

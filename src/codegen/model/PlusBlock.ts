@@ -9,12 +9,22 @@ import { BlockAST } from "../../tool/ast/BlockAST.js";
 import type { IQuantifierAST } from "../../tool/ast/IQuantifierAST.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { CodeBlockForAlt } from "./CodeBlockForAlt.js";
-import { Loop } from "./Loop.js";
+import { Loop, type IGuardedLoopParameters } from "./Loop.js";
 
 export class PlusBlock extends Loop {
+    public constructor(parameters: IGuardedLoopParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
     public constructor(factory: IOutputModelFactory, plusRoot: IQuantifierAST, alts: CodeBlockForAlt[],
-        enablePredictionGuard = true) {
-        super(factory, plusRoot, alts);
+        enablePredictionGuard?: boolean);
+    public constructor(...args: [IGuardedLoopParameters]
+        | [IOutputModelFactory, IQuantifierAST, CodeBlockForAlt[], boolean?]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], blkOrEbnfRootAST: args[1], alts: args[2], enablePredictionGuard: args[3] };
+        super(parameters);
+
+        const { blkOrEbnfRootAST: plusRoot, enablePredictionGuard = true } = parameters;
 
         const blkAST = plusRoot.children[0] as BlockAST;
         const blkStart = blkAST.atnState as PlusBlockStartState;

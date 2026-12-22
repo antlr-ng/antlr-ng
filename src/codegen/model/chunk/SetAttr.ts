@@ -5,14 +5,27 @@
 
 import { StructDecl } from "../decl/StructDecl.js";
 import { ActionChunk } from "./ActionChunk.js";
-import { SymbolRefChunk } from "./SymbolRefChunk.js";
+import { SymbolRefChunk, type ISymbolRefChunkParameters } from "./SymbolRefChunk.js";
+
+/** The parameters of the {@link SetAttr} constructor. */
+export interface ISetAttrChunkParameters extends ISymbolRefChunkParameters {
+    /** The chunks of the assigned expression. */
+    rhsChunks: ActionChunk[];
+}
 
 export class SetAttr extends SymbolRefChunk {
     public rhsChunks: ActionChunk[];
 
-    public constructor(ctx: StructDecl, name: string, escapedName: string, rhsChunks: ActionChunk[]) {
-        super(ctx, name, escapedName);
-        this.rhsChunks = rhsChunks;
+    public constructor(parameters: ISetAttrChunkParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(ctx: StructDecl, name: string, escapedName: string, rhsChunks: ActionChunk[]);
+    public constructor(...args: [ISetAttrChunkParameters] | [StructDecl, string, string, ActionChunk[]]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { ctx: args[0], name: args[1], escapedName: args[2], rhsChunks: args[3] };
+        super(parameters);
+        this.rhsChunks = parameters.rhsChunks;
     }
 
 }

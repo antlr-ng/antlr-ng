@@ -13,7 +13,7 @@ export class AttributeDecl extends Decl {
     public initValue?: string;
 
     public constructor(factory: IOutputModelFactory, a: IAttribute) {
-        super(factory, a.name, a.decl);
+        super({ factory, name: a.name, decl: a.decl });
         this.type = a.type!;
         this.initValue = a.initValue;
     }

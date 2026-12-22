@@ -136,7 +136,7 @@ describe("Tool coverage", () => {
                 // Processing without code generation (e.g. for an interpreter) writes nothing.
                 const g = new Grammar(grammar, undefined, fileSystem);
                 g.fileName = dir + "/src/P.g4";
-                g.tool.process(g, config, false);
+                g.tool.process({ g, configuration: config, genCode: false });
                 expect(g.tool.getNumErrors()).toBe(0);
                 expect(fileSystem.existsSync(dir + "/out/V.tokens")).toBe(false);
 
@@ -631,8 +631,11 @@ describe("Tool coverage", () => {
                 listener.info("a\nb");
                 expect(log).toHaveBeenCalledWith("a b");
 
-                const issue = new Issue(IssueCode.CannotWriteFile, defineConfig({}).messageFormatOptions,
-                    { line: -1, column: -1, arg: "x\ny", arg2: "z" });
+                const issue = new Issue({
+                    code: IssueCode.CannotWriteFile,
+                    formatOptions: defineConfig({}).messageFormatOptions,
+                    params: { line: -1, column: -1, arg: "x\ny", arg2: "z" },
+                });
                 listener.error(issue);
                 expect(error).toHaveBeenCalledWith("error(" + IssueCode.CannotWriteFile + "): <unknown>::: cannot " +
                     "write file x y: z");
@@ -645,8 +648,12 @@ describe("Tool coverage", () => {
         it("renders verbose messages with exception details", () => {
             const options = defineConfig({}).messageFormatOptions;
             const cause = new Error("the cause");
-            const issue = new Issue(IssueCode.InternalError, options,
-                { line: -1, column: -1, arg: "oops", error: cause }, true);
+            const issue = new Issue({
+                code: IssueCode.InternalError,
+                formatOptions: options,
+                params: { line: -1, column: -1, arg: "oops", error: cause },
+                verbose: true,
+            });
 
             const text = issue.toString();
             expect(text).toContain("the cause");
@@ -686,7 +693,7 @@ describe("Tool coverage", () => {
                 "grammar Pred;\n" +
                 "a : {first()}? A | {second()}? B ;\n" +
                 "b : {third()}? A ;\n");
-            g.tool.process(g, dummyConfiguration(), false);
+            g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
             const map = g.getIndexToPredicateMap();
             expect([...map.keys()]).toEqual([0, 1, 2]);
@@ -697,12 +704,12 @@ describe("Tool coverage", () => {
 
         it("reports token and char types", () => {
             const parser = new Grammar("grammar Types;\na : A B ;\nA : 'a' ;\nB : 'b' ;");
-            parser.tool.process(parser, dummyConfiguration(), false);
+            parser.tool.process({ g: parser, configuration: dummyConfiguration(), genCode: false });
             expect(parser.getMaxCharValue()).toBe(0x1FFFF);
             expect(parser.getTokenTypes().toString()).toBe("{1..2}");
 
             const lexer = new LexerGrammar("lexer grammar TypesL;\nA : 'a' ;");
-            lexer.tool.process(lexer, dummyConfiguration(), false);
+            lexer.tool.process({ g: lexer, configuration: dummyConfiguration(), genCode: false });
             expect(lexer.getTokenTypes().toString()).toBe("{0..131071}");
             expect(lexer.getAllCharValues().toString()).toBe("{0..131071}");
         });
@@ -713,7 +720,7 @@ describe("Tool coverage", () => {
                 "a[int x] returns [int y] : b=c xs+=A ;\n" +
                 "c : A ;\n" +
                 "A : 'a' ;\n");
-            g.tool.process(g, dummyConfiguration(), false);
+            g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
             const a = g.getRule("a")!;
             const c = g.getRule("c")!;
@@ -900,7 +907,7 @@ describe("Tool coverage", () => {
                 .toThrow("The ATN must be created");
 
             const lexer = new LexerGrammar("lexer grammar OnlyLexer;\nA : 'a' ;\n");
-            lexer.tool.process(lexer, dummyConfiguration(), false);
+            lexer.tool.process({ g: lexer, configuration: dummyConfiguration(), genCode: false });
             const tokens = new CommonTokenStream(lexer.createLexerInterpreter(CharStream.fromString("a")));
             expect(() => { return lexer.createParserInterpreter(tokens); })
                 .toThrow("A parser interpreter can only be created for a parser or combined grammar.");
@@ -911,12 +918,12 @@ describe("Tool coverage", () => {
                 .toThrow("The ATN must be created");
 
             const parser = new Grammar("parser grammar OnlyParser;\na : A ;\n");
-            parser.tool.process(parser, dummyConfiguration(), false);
+            parser.tool.process({ g: parser, configuration: dummyConfiguration(), genCode: false });
             expect(() => { return parser.createLexerInterpreter(CharStream.fromString("a")); })
                 .toThrow("A lexer interpreter can only be created for a lexer or combined grammar.");
 
             const combined = new Grammar("grammar Both;\na : A ;\nA : 'a' ;\n");
-            combined.tool.process(combined, dummyConfiguration(), false);
+            combined.tool.process({ g: combined, configuration: dummyConfiguration(), genCode: false });
             const lexerInterpreter = combined.createLexerInterpreter(CharStream.fromString("a"));
             expect(lexerInterpreter).toBeInstanceOf(LexerInterpreter);
             expect(lexerInterpreter.nextToken().type).toBe(combined.getTokenType("A"));
