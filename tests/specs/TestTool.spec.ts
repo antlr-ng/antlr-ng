@@ -1074,4 +1074,28 @@ describe("Tool coverage", () => {
             expect(result.queue.errors.map((e) => { return e.code; })).toEqual([IssueCode.SyntaxError]);
         });
     });
+
+    describe("deprecated positional overloads", () => {
+        it("calls overrides of the positional form with positional arguments", () => {
+            const received: unknown[] = [];
+
+            class PositionalTool extends Tool {
+                public override processNonCombinedGrammar(g: Grammar, genCode: boolean,
+                    targetGenerator?: ITargetGenerator): void {
+                    received.push(g);
+                    super.processNonCombinedGrammar(g, genCode, targetGenerator);
+                }
+            }
+
+            const tool = new PositionalTool();
+            const g = new Grammar("grammar Positional;\na : A ;\nA : 'a' ;\n");
+            g.tool = tool;
+            tool.process({ g, configuration: dummyConfiguration(), genCode: false });
+
+            // The implicit lexer and the parser.
+            expect(received).toHaveLength(2);
+            expect(received.every((r) => { return r instanceof Grammar; })).toBe(true);
+            expect(tool.getNumErrors()).toBe(0);
+        });
+    });
 });

@@ -261,9 +261,9 @@ export class RuleFunction extends OutputModelObject {
                 continue;
             }
 
-            const d = this.getDeclForAltElement({
-                t, refLabelName, needList: needsList.has(refLabelName), optional: !nonOptional.has(refLabelName),
-            });
+            // Positional, so that subclasses which override the positional signature keep working.
+            const d = this.getDeclForAltElement(t, refLabelName, needsList.has(refLabelName),
+                !nonOptional.has(refLabelName));
 
             d.forEach((decl) => {
                 decls.add(decl);

@@ -376,9 +376,7 @@ export class BlockSetTransformer extends TreeRewriter {
                 root0.addChild(root1);
 
                 result = BlockSetTransformer.rulePostProcessing(root0)!;
-                start.parent?.replaceChildren({
-                    startChildIndex: start.childIndex, stopChildIndex: last.childIndex, t: result,
-                });
+                start.parent?.replaceChildren(start.childIndex, last.childIndex, result);
 
                 GrammarTransformPipeline.setGrammarPtr(this.g, result);
             }
@@ -634,9 +632,7 @@ export class BlockSetTransformer extends TreeRewriter {
 
                     root0.addChild(root1);
                     result = BlockSetTransformer.rulePostProcessing(root0)!;
-                    result.parent?.replaceChildren({
-                        startChildIndex: start!.childIndex, stopChildIndex: start!.childIndex, t: result,
-                    });
+                    result.parent?.replaceChildren(start!.childIndex, start!.childIndex, result);
                 }
             } else {
                 let first;
@@ -820,9 +816,7 @@ export class BlockSetTransformer extends TreeRewriter {
                     setElementStream.reset();
                     root0.addChild(root1);
                     result = BlockSetTransformer.rulePostProcessing(root0)!;
-                    result.parent?.replaceChildren({
-                        startChildIndex: start!.childIndex, stopChildIndex: start!.childIndex, t: result,
-                    });
+                    result.parent?.replaceChildren(start!.childIndex, start!.childIndex, result);
                 }
             }
 

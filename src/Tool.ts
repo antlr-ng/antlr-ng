@@ -219,7 +219,9 @@ export class Tool implements ITool {
 
                 const g = this.createGrammar(root);
                 g.fileName = root.fileName;
-                this.process({ g, configuration, genCode: false });
+
+                // Positional, so that subclasses which override the positional signature keep working.
+                this.process(g, configuration, false);
                 this.addAnalyzedGrammar(g, result.grammars);
             }
         } catch (e) {
@@ -312,7 +314,9 @@ export class Tool implements ITool {
                 lexerGrammar.originalGrammar = g;
                 g.implicitLexer = lexerGrammar;
                 lexerGrammar.implicitLexerOwner = g;
-                this.processNonCombinedGrammar({ g: lexerGrammar, genCode, targetGenerator });
+
+                // Positional, so that subclasses which override the positional signature keep working.
+                this.processNonCombinedGrammar(lexerGrammar, genCode, targetGenerator);
             }
         }
 
@@ -320,7 +324,8 @@ export class Tool implements ITool {
             g.importVocab(g.implicitLexer);
         }
 
-        this.processNonCombinedGrammar({ g, genCode, targetGenerator });
+        // Positional, so that subclasses which override the positional signature keep working.
+        this.processNonCombinedGrammar(g, genCode, targetGenerator);
     }
 
     /**
@@ -852,7 +857,8 @@ export class Tool implements ITool {
                     });
                     console.log(dep.getDependencies());
                 } else if (this.errorManager.errors === 0) {
-                    this.process({ g, configuration: this.toolConfiguration, genCode: true, targetGenerator });
+                    // Positional, so that subclasses which override the positional signature keep working.
+                    this.process(g, this.toolConfiguration, true, targetGenerator);
                 }
             }
         }
