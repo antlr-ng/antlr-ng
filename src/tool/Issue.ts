@@ -74,12 +74,6 @@ export class Issue {
         this.verbose = verbose;
     }
 
-    public static fromIssue(issue: Issue): Issue {
-        return new Issue({
-            code: issue.code, formatOptions: issue.formatOptions, params: { ...issue.params }, verbose: issue.verbose,
-        });
-    }
-
     /** @returns The file in which the issue was found, if it relates to a file. */
     public get fileName(): string | undefined {
         return this.params.fileName;

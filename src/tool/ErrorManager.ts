@@ -188,7 +188,17 @@ export class ErrorManager {
         }
 
         if (this.formatOptions.warningsAreErrors) {
-            this.emit(Issue.fromIssue(msg));
+            this.emit(new Issue({
+                code: IssueCode.WarningTreatedAsErrors,
+                formatOptions: this.formatOptions,
+                params: {
+                    fileName: msg.fileName,
+                    line: msg.line,
+                    column: msg.column,
+                    endLine: msg.endLine,
+                    endColumn: msg.endColumn,
+                },
+            }));
         }
     }
 

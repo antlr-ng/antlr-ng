@@ -584,6 +584,27 @@ describe("Tool coverage", () => {
             expect(manager.errorTypes.has(IssueCode.CannotWriteFile)).toBe(true);
         });
 
+        it("reports warnings as an error when warningsAreErrors is set", () => {
+            const manager = new ErrorManager();
+            manager.configure(defineConfig({
+                messageFormatOptions: { warningsAreErrors: true },
+            }).messageFormatOptions);
+            const queue = new ErrorQueue(manager);
+            manager.addListener(queue);
+
+            manager.grammarError(IssueCode.ImplicitTokenDefinition, "T.g4", { line: 2, column: 4 }, "A");
+            manager.grammarError(IssueCode.ImplicitTokenDefinition, "T.g4", { line: 3, column: 4 }, "B");
+
+            expect(queue.warnings).toHaveLength(2);
+            expect(queue.errors).toHaveLength(1);
+            expect(queue.errors[0].code).toBe(IssueCode.WarningTreatedAsErrors);
+            expect(queue.errors[0].fileName).toBe("T.g4");
+            expect(queue.errors[0].line).toBe(2);
+            expect(queue.errors[0].column).toBe(4);
+            expect(manager.warnings).toBe(2);
+            expect(manager.errors).toBe(1);
+        });
+
         it("forwards info messages, removes listeners and reports format settings", () => {
             const manager = new ErrorManager();
             manager.configure(defineConfig({ messageFormatOptions: { singleLine: false } }).messageFormatOptions);
@@ -659,11 +680,6 @@ describe("Tool coverage", () => {
             expect(text).toContain("the cause");
             expect(text).toContain("oops");
             expect(issue.severity).toBe(2);
-
-            const copy = Issue.fromIssue(issue);
-            expect(copy).not.toBe(issue);
-            expect(copy.toString()).toBe(text);
-            expect(copy.paramsAsString).toBe("oops");
         });
 
         it("reports internal errors on the console", () => {

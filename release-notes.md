@@ -28,6 +28,11 @@
 - Fixed `ThrowRecognitionException` (the base of the `ThrowNoViableAlt` output model) never setting
   `grammarCharPosInLine`. The constructor assigned the column to `grammarLine` instead, so `grammarLine` held the
   column and `grammarCharPosInLine` was undefined.
+- Fixed the `warningsAreErrors` message option, which emitted the same warning again as a warning until the call stack
+  overflowed. A warning now emits one `WarningTreatedAsErrors` error at the warning's location and remains reported as
+  a warning.
+- Removed the `Issue.fromIssue()` method. It only copied an issue with the same code and severity; a new `Issue` must
+  be created for a different code.
 - Public and protected methods and constructors with more than two parameters can now also be called with a single
   parameter object, for example `tool.process({ g, configuration, genCode: true })`,
   `Grammar.forFile({ grammarClass, fileName, grammarText })` and
