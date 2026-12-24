@@ -1720,49 +1720,21 @@ export abstract class GeneratorBase implements ITargetGenerator {
         return word + "_";
     }
 
+    /**
+     * Escapes a Unicode code point as a Java-style escape sequence. Supplementary code points are rendered as a
+     * surrogate pair. Target generators with a different escape syntax override this method.
+     *
+     * @param codePoint The Unicode code point to escape.
+     *
+     * @returns The escaped code point as a string.
+     */
     protected escapeCodePoint(codePoint: number): string {
-        let introducer = "\\u";
-        let text: string;
-
-        switch (this.language) {
-            case "PHP": {
-                // PHP only supports the \u{...} form (any number of hex digits).
-                return `\\u{${codePoint.toString(16).toUpperCase()}}`;
-            }
-
-            case "CSharp":
-            case "Python3":
-            case "Cpp":
-            case "Go": {
-                if (Character.isSupplementaryCodePoint(codePoint)) {
-                    introducer = "\\U";
-                    text = codePoint.toString(16).padStart(8, "0");
-                } else {
-                    text = codePoint.toString(16).padStart(4, "0");
-                }
-
-                break;
-            }
-
-            case "Swift": {
-                text = `{${codePoint.toString(16).padStart(4, "0")}}`;
-
-                break;
-            }
-
-            default: {
-                if (Character.isSupplementaryCodePoint(codePoint)) {
-                    return introducer +
-                        Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0") +
-                        introducer +
-                        Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0");
-                } else {
-                    text = codePoint.toString(16).padStart(4, "0");
-                }
-            }
+        if (Character.isSupplementaryCodePoint(codePoint)) {
+            return `\\u${Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0")}` +
+                `\\u${Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0")}`;
         }
 
-        return introducer + text.toUpperCase();
+        return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
     }
 
     protected startRendering(section: string): Lines {

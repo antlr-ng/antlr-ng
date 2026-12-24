@@ -4,17 +4,20 @@
  */
 
 import type { ITargetGenerator } from "../src/codegen/ITargetGenerator.js";
-import { noTargetLanguage } from "../src/codegen/TargetLanguage.js";
+import { noTargetLanguage, supportsLanguage } from "../src/codegen/TargetLanguage.js";
 import { defineConfig, type IToolConfiguration } from "../src/config/config.js";
 import type { IToolParameters } from "../src/tool-parameters.js";
 
 const defaultGeneratorsPackage = "@antlr-ng/antlr-ng-default-generators";
 
-/** A generator class as exported by the default generators package. */
-interface ITargetGeneratorConstructor {
+/** The language metadata of a generator class or instance. */
+interface ITargetGeneratorMetadata {
     readonly language: string;
     readonly languageSpecifiers: readonly string[];
+}
 
+/** A generator class as exported by the default generators package. */
+interface ITargetGeneratorConstructor extends ITargetGeneratorMetadata {
     new (): ITargetGenerator;
 }
 
@@ -26,6 +29,42 @@ const isTargetGeneratorConstructor = (value: unknown): value is ITargetGenerator
     const candidate = value as { language?: unknown; languageSpecifiers?: unknown; };
 
     return typeof candidate.language === "string" && Array.isArray(candidate.languageSpecifiers);
+};
+
+/**
+ * Finds the generator for a language in a list of generators or generator constructors.
+ *
+ * @param generators The generators or generator constructors to search.
+ * @param language The language name, or undefined for the TypeScript default.
+ *
+ * @returns The matching generator, or undefined if none matches.
+ */
+const findGenerator = <T extends ITargetGeneratorMetadata>(generators: readonly T[],
+    language: string | undefined): T | undefined => {
+    if (language === undefined) {
+        return generators.find((candidate) => {
+            return candidate.language.toLowerCase() === "typescript";
+        });
+    }
+
+    return generators.find((candidate) => {
+        return supportsLanguage(candidate, language);
+    });
+};
+
+/**
+ * Creates the error for a language which no generator supports.
+ *
+ * @param language The unknown language name.
+ * @param generators The generators which were searched.
+ *
+ * @returns The error to throw.
+ */
+const unknownLanguageError = (language: string, generators: ITargetGeneratorMetadata[]): Error => {
+    const available = generators.map((generator) => { return generator.language; }).join(", ");
+
+    return new Error(`Unknown target language "${language}". Available languages: ${available}, ` +
+        `${noTargetLanguage}. Use a config file for other generators.`);
 };
 
 /**
@@ -68,40 +107,40 @@ const loadDefaultGenerators = async (): Promise<ITargetGeneratorConstructor[]> =
  * Selects and creates the default generator for a language given with `-Dlanguage`.
  *
  * @param language The language name, or undefined if not given.
+ * @param generators Optional generator instances to select from instead of loading the default generators package.
  *
  * @returns The generator for the language, or undefined for `None`, which needs no generator.
  *
  * @throws {Error} If the default generators package is missing or the language is not supported.
  */
-const selectGenerator = async (language: string | undefined): Promise<ITargetGenerator | undefined> => {
+const selectGenerator = async (language: string | undefined,
+    generators?: ITargetGenerator[]): Promise<ITargetGenerator | undefined> => {
     if (language === noTargetLanguage) {
         return undefined;
     }
 
-    const constructors = await loadDefaultGenerators();
+    if (generators) {
+        const generator = findGenerator(generators, language);
+        if (!generator) {
+            if (language === undefined) {
+                throw new Error("No TypeScript generator is configured.");
+            }
 
-    // Without a language the TypeScript generator is used, as for grammars without a language option.
-    if (language === undefined) {
-        const constructor = constructors.find((candidate) => {
-            return candidate.language.toLowerCase() === "typescript";
-        });
-        if (!constructor) {
+            throw unknownLanguageError(language, generators);
+        }
+
+        return generator;
+    }
+
+    const constructors = await loadDefaultGenerators();
+    const constructor = findGenerator(constructors, language);
+    if (!constructor) {
+        // Without a language the TypeScript generator is used, as for grammars without a language option.
+        if (language === undefined) {
             throw new Error(`The package "${defaultGeneratorsPackage}" has no TypeScript generator.`);
         }
 
-        return new constructor();
-    }
-
-    const name = language.toLowerCase();
-    const constructor = constructors.find((candidate) => {
-        return candidate.language.toLowerCase() === name || candidate.languageSpecifiers.includes(name);
-    });
-
-    if (!constructor) {
-        const available = constructors.map((candidate) => { return candidate.language; }).join(", ");
-
-        throw new Error(`Unknown target language "${language}". Available languages: ${available}, ` +
-            `${noTargetLanguage}. Use a config file for other generators.`);
+        throw unknownLanguageError(language, constructors);
     }
 
     return new constructor();
@@ -114,12 +153,14 @@ const selectGenerator = async (language: string | undefined): Promise<ITargetGen
  * `-Dlanguage` (default: TypeScript) and all `-D` values override the grammar options.
  *
  * @param parameters The parsed command line parameters.
+ * @param generators Optional generator instances to select from instead of loading the default generators package.
  *
  * @returns The tool configuration.
  *
  * @throws {Error} If a parameter is not supported.
  */
-export const createLegacyConfiguration = async (parameters: IToolParameters): Promise<IToolConfiguration> => {
+export const createLegacyConfiguration = async (parameters: IToolParameters,
+    generators?: ITargetGenerator[]): Promise<IToolConfiguration> => {
     // Grammar files are always read as UTF-8.
     const encoding = parameters.encoding?.toLowerCase();
     if (encoding !== undefined && encoding !== "utf-8" && encoding !== "utf8") {
@@ -131,7 +172,7 @@ export const createLegacyConfiguration = async (parameters: IToolParameters): Pr
         console.warn("--exact-output-dir is ignored. All generated files are written to the output directory.");
     }
 
-    const generator = await selectGenerator(parameters.define?.language);
+    const generator = await selectGenerator(parameters.define?.language, generators);
 
     return defineConfig({
         grammarFiles: parameters.grammarFiles,

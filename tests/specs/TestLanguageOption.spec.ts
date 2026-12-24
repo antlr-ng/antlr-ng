@@ -108,7 +108,7 @@ describe("The language option", () => {
     });
 
     it("matches the language specifiers of custom generators", () => {
-        const generator = { language: "Kotlin", languageSpecifiers: ["kt", "KTS"] };
+        const generator = makeGenerator("Kotlin", ["kt", "KTS"], ".kt");
         expect(supportsLanguage(generator, "kotlin")).toBe(true);
         expect(supportsLanguage(generator, "KT")).toBe(true);
         expect(supportsLanguage(generator, "kts")).toBe(true);

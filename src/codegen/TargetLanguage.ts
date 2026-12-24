@@ -26,7 +26,7 @@ export type ToolLanguage = SupportedLanguage | NoLanguage;
  *
  * @returns True if the generator generates code for the language.
  */
-export const supportsLanguage = (generator: { language: string, languageSpecifiers: string[]; },
+export const supportsLanguage = (generator: { language: string, languageSpecifiers: readonly string[]; },
     language: string): boolean => {
     const name = language.toLowerCase();
 

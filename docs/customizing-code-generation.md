@@ -62,6 +62,7 @@ The generator reads the lookup table of render methods in `setUp()`, after the c
 A generator for a new language extends `GeneratorBase` from the `@antlr-ng/antlr-ng` package. `GeneratorBase` implements the parts which are the same for most languages: the dispatch from model objects to render methods, the rendering of action code, string literal conversion, file names and some helpers like `renderList`. It leaves the language-specific parts abstract:
 
 - **Identity:** `id` (a unique ID like `"generator.mycompany.kotlin"`), `version`, `language` (a readable name), `languageSpecifiers` (names that identify the language, e.g. `["kotlin", "kt"]`) and `codeFileExtension` (e.g. `".kt"`).
+- **Unicode escapes:** `escapeCodePoint()`, which escapes a Unicode code point. The default implementation produces Java-style `\uXXXX` escapes; override it if the target language uses a different form.
 - **Reserved words:** `reservedWords`, the identifiers of the target language. Grammar symbols with these names are escaped (by default with a `_` suffix, see `escapeWord`).
 - **Files:** `renderParserFile`, `renderLexerFile`, `renderListenerFile`, `renderBaseListenerFile`, `renderVisitorFile` and `renderBaseVisitorFile`. They take a parameter object with the model object, a flag whether the declaration file (e.g. a C++ header) is requested, and the generation options from the configuration.
 - **Model objects:** one render function per kind of model object, e.g. `renderInvokeRule`, `renderLL1AltBlock` or `renderTokenDecl`.

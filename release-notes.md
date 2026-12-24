@@ -34,7 +34,8 @@
 - Removed the `Issue.fromIssue()` method. It only copied an issue with the same code and severity; a new `Issue` must
   be created for a different code.
 - Removed the deprecated `UnicodeEscapes` class. The language-specific escaping of Unicode code points is now
-  implemented in `GeneratorBase.escapeCodePoint()`.
+  implemented by `GeneratorBase.escapeCodePoint()`, which provides a Java-style default implementation and is
+  overridden by target generators with a different syntax.
 - Public and protected methods and constructors with more than two parameters now take a single parameter object, for
   example `tool.process({ g, configuration, genCode: true })`,
   `Grammar.forFile({ grammarClass, fileName, grammarText })` and
