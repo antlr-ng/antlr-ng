@@ -56,7 +56,7 @@ const generateParser = (generator: ITargetGenerator, grammarText: string, forceA
     });
 
     const grammar = new Grammar(grammarText);
-    grammar.tool.process(grammar, config, false);
+    grammar.tool.process({ g: grammar, configuration: config, genCode: false });
     expect(grammar.ast.hasErrors).toBe(false);
 
     const factory = new ParserATNFactory(grammar);

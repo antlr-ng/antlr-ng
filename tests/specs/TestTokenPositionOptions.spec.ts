@@ -32,7 +32,7 @@ describe("TestTokenPositionOptions", () => {
             outputDirectory: "",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const expectedTree = "(COMBINED_GRAMMAR T (RULES (RULE s (BLOCK (ALT e ';'))) (RULE e (BLOCK (ALT (BLOCK " +
             "(ALT {} ('-' (ELEMENT_OPTIONS (= tokenIndex 43))) (e (ELEMENT_OPTIONS (= tokenIndex 45) (= p 2)))) " +
@@ -87,7 +87,7 @@ describe("TestTokenPositionOptions", () => {
             outputDirectory: "",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const expectedTree = "(COMBINED_GRAMMAR T (RULES (RULE s (BLOCK (ALT e ';'))) (RULE e (BLOCK (ALT (BLOCK " +
             "(ALT {} ('-' (ELEMENT_OPTIONS (= tokenIndex 47))) (e (ELEMENT_OPTIONS (= tokenIndex 49) (= p 2)))) " +
@@ -141,7 +141,7 @@ describe("TestTokenPositionOptions", () => {
             outputDirectory: "",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const expectedTree = "(COMBINED_GRAMMAR T (RULES (RULE s (BLOCK (ALT e ';'))) (RULE e (BLOCK (ALT (BLOCK " +
             "(ALT {} ('-' (ELEMENT_OPTIONS (= tokenIndex 49))) (e (ELEMENT_OPTIONS (= tokenIndex 51) (= p 2)))) " +

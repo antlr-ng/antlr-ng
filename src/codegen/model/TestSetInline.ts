@@ -34,30 +34,55 @@ export class Bitset {
     }
 };
 
+/** The parameters of the {@link TestSetInline} constructor. */
+export interface ITestSetInlineParameters {
+    /** The factory that creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The AST of the element that is tested, if any. */
+    ast?: GrammarAST;
+
+    /** The token set to test. */
+    set: IntervalSet;
+
+    /** The number of bits in one bitset word. */
+    wordSize: number;
+
+    /** The name of the lookahead variable (default: `_la`). */
+    varName?: string;
+}
+
 export class TestSetInline extends SrcOp {
 
     public readonly bitsetWordSize: number;
     public readonly varName: string;
     public readonly bitsets: Bitset[];
 
+    public constructor(parameters: ITestSetInlineParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
     public constructor(factory: IOutputModelFactory, ast: GrammarAST | undefined, set: IntervalSet, wordSize: number,
-        varName = "_la") {
+        varName?: string);
+    public constructor(...args: [ITestSetInlineParameters]
+        | [IOutputModelFactory, GrammarAST | undefined, IntervalSet, number, string?]) {
+        const { factory, ast, set, wordSize, varName = "_la" } = args.length === 1
+            ? args[0]
+            : { factory: args[0], ast: args[1], set: args[2], wordSize: args[3], varName: args[4] };
         super(factory, ast);
 
         this.bitsetWordSize = wordSize;
-        const withZeroOffset = this.createBitsets(factory, set, wordSize, true);
-        const withoutZeroOffset = this.createBitsets(factory, set, wordSize, false);
+        const withZeroOffset = this.createBitsets(set, true);
+        const withoutZeroOffset = this.createBitsets(set, false);
         this.bitsets = withZeroOffset.length <= withoutZeroOffset.length ? withZeroOffset : withoutZeroOffset;
 
         this.varName = varName;
     }
 
-    private createBitsets(factory: IOutputModelFactory, set: IntervalSet, wordSize: number,
-        useZeroOffset: boolean): Bitset[] {
+    private createBitsets(set: IntervalSet, useZeroOffset: boolean): Bitset[] {
         const bitsetList: Bitset[] = [];
-        const target = factory.getGenerator()!.targetGenerator;
+        const target = this.factory!.getGenerator()!.targetGenerator;
 
-        const wSize = BigInt(wordSize);
+        const wSize = BigInt(this.bitsetWordSize);
         let current: Bitset | undefined;
         for (const ttype of set.toArray()) {
             const type = BigInt(ttype);

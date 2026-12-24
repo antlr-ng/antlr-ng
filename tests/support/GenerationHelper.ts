@@ -166,7 +166,7 @@ export const lexerOf = (result: IGenerationResult, grammarName: string): string 
  */
 export const parserRuleATN = (text: string, ruleName: string): string => {
     const g = new Grammar(text);
-    g.tool.process(g, dummyConfiguration(), false);
+    g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
     const rule = g.getRule(ruleName);
     if (!rule) {
@@ -190,7 +190,7 @@ export const lexerModeATN = (text: string, modeName = "DEFAULT_MODE"): { atn: st
     const g = new LexerGrammar(text);
     const queue = new ErrorQueue(g.tool.errorManager);
     g.tool.errorManager.addListener(queue);
-    g.tool.process(g, dummyConfiguration(), false);
+    g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
     const factory = new LexerATNFactory(g, tsGenerator);
     const atn = factory.createATN();

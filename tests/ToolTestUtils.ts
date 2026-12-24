@@ -330,7 +330,7 @@ export class ToolTestUtils {
             const sem = new SemanticPipeline(g);
             sem.process(tsGenerator, options);
             for (const imp of g.getImportedGrammars()) {
-                tool.processNonCombinedGrammar(imp, false);
+                tool.processNonCombinedGrammar({ g: imp, genCode: false });
             }
         }
     }

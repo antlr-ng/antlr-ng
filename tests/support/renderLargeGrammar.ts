@@ -59,7 +59,7 @@ const parameters = defineConfig({
 });
 
 const g = new Grammar(grammarText);
-g.tool.process(g, parameters, false);
+g.tool.process({ g, configuration: parameters, genCode: false });
 
 const result: Record<string, number | string> = { errors: g.tool.getNumErrors() };
 const options = parameters.generationOptions;

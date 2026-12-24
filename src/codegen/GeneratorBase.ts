@@ -220,6 +220,65 @@ const buildRendererMap = <TModels extends { [K in keyof TModels]: OutputModelObj
     return result;
 };
 
+/** The parameters of {@link GeneratorBase.renderMap}. */
+export interface IRenderMapParameters {
+    /** The map containing key/value pairs to render. */
+    map: Map<string, unknown>;
+
+    /** The number of spaces to use for indentation. */
+    indent: number;
+
+    /**
+     * The template string to use for rendering each key/value pair. The template should contain two placeholders:
+     * `${0}` for the key and `${1}` for the value.
+     */
+    template: string;
+}
+
+/** The parameters of {@link GeneratorBase.renderTemplatedObjectList}. */
+export interface IRenderTemplatedObjectListParameters {
+    /** The list of objects to render. */
+    list: Iterable<object>;
+
+    /** The number of spaces to use for indentation. */
+    indent: number;
+
+    /** The template string to use for rendering each object. It should contain one placeholder per key. */
+    template: string;
+
+    /**
+     * The names of properties of each object to be used in the template. The indexed values are coerced to strings.
+     */
+    keys: string[];
+}
+
+/** The positional parameters of {@link GeneratorBase.renderTemplatedObjectList}: list, indent, template and keys. */
+type TemplatedObjectListArgs = [Iterable<object>, number, string, ...string[]];
+
+/** The parameters of {@link GeneratorBase.addEscapedChar}. */
+export interface IAddEscapedCharParameters {
+    /** The map to add the escape to. */
+    map: Map<Character, string>;
+
+    /** The code point to escape. */
+    key: number;
+
+    /** The code point to put after the backslash. Default: the key. */
+    representation?: number;
+}
+
+/** The parameters of {@link GeneratorBase.filenameForType}. */
+interface IFilenameForTypeParameters {
+    /** Whether the name of the declaration file is requested (if the target has such files). */
+    forDeclarationFile: boolean;
+
+    /** The type of the file, e.g. `Listener`, which is appended to the grammar name. */
+    type: string;
+
+    /** The name of the grammar. */
+    grammarName: string;
+}
+
 /** Flags used when rendering a collection. */
 export interface IRenderCollectionOptions {
     /**
@@ -863,14 +922,29 @@ export abstract class GeneratorBase implements ITargetGenerator {
     /**
      * Renders key/value pairs from a map into a string array using the provided template.
      *
+     * @param parameters The map, the indentation and the template for each key/value pair.
+     *
+     * @returns An array of strings, each representing a rendered key/value pair.
+     */
+    public renderMap(parameters: IRenderMapParameters): string[];
+
+    /**
+     * Renders key/value pairs from a map into a string array using the provided template.
+     *
      * @param map The map containing key/value pairs to render.
      * @param indent The number of spaces to use for indentation.
      * @param template The template string to use for rendering each key/value pair.
      *                 The template should contain two placeholders: `${0}` for the key and `${1}` for the value.
      *
      * @returns An array of strings, each representing a rendered key/value pair.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
      */
-    public renderMap(map: Map<string, unknown>, indent: number, template: string): string[] {
+    public renderMap(map: Map<string, unknown>, indent: number, template: string): string[];
+    public renderMap(...args: [IRenderMapParameters] | [Map<string, unknown>, number, string]): string[] {
+        const { map, indent, template } = args.length === 1
+            ? args[0]
+            : { map: args[0], indent: args[1], template: args[2] };
         if (map.size === 0) {
             return [];
         }
@@ -888,6 +962,15 @@ export abstract class GeneratorBase implements ITargetGenerator {
     /**
      * Renders a list of objects into a string array using the provided template.
      *
+     * @param parameters The list, the indentation, the template and the property names used in the template.
+     *
+     * @returns An array of strings, each representing a rendered object.
+     */
+    public renderTemplatedObjectList(parameters: IRenderTemplatedObjectListParameters): Lines;
+
+    /**
+     * Renders a list of objects into a string array using the provided template.
+     *
      * @param list The list of objects to render.
      * @param indent The number of spaces to use for indentation.
      * @param template The template string to use for rendering each object.
@@ -896,9 +979,23 @@ export abstract class GeneratorBase implements ITargetGenerator {
      *             The indexed values are coerced to strings.
      *
      * @returns An array of strings, each representing a rendered object.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
      */
     public renderTemplatedObjectList(list: Iterable<object>, indent: number, template: string,
-        ...keys: string[]): Lines {
+        ...keys: string[]): Lines;
+    public renderTemplatedObjectList(...args: [IRenderTemplatedObjectListParameters]
+        | TemplatedObjectListArgs): Lines {
+        // The length does not narrow a tuple with a rest element, so the forms are told apart explicitly.
+        let parameters: IRenderTemplatedObjectListParameters;
+        if (args.length === 1) {
+            parameters = args[0] as IRenderTemplatedObjectListParameters;
+        } else {
+            const [list, indent, template, ...keys] = args as TemplatedObjectListArgs;
+            parameters = { list, indent, template, keys };
+        }
+
+        const { list, indent, template, keys } = parameters;
         const result: Lines = [];
         const indentStr = " ".repeat(indent);
 
@@ -934,19 +1031,19 @@ export abstract class GeneratorBase implements ITargetGenerator {
     }
 
     public getListenerFileName(forDeclarationFile: boolean, grammarName: string): string {
-        return this.filenameForType(forDeclarationFile, "Listener", grammarName);
+        return this.filenameForType({ forDeclarationFile, type: "Listener", grammarName });
     }
 
     public getVisitorFileName(forDeclarationFile: boolean, grammarName: string): string {
-        return this.filenameForType(forDeclarationFile, "Visitor", grammarName);
+        return this.filenameForType({ forDeclarationFile, type: "Visitor", grammarName });
     }
 
     public getBaseListenerFileName(forDeclarationFile: boolean, grammarName: string): string {
-        return this.filenameForType(forDeclarationFile, "BaseListener", grammarName);
+        return this.filenameForType({ forDeclarationFile, type: "BaseListener", grammarName });
     }
 
     public getBaseVisitorFileName(forDeclarationFile: boolean, grammarName: string): string {
-        return this.filenameForType(forDeclarationFile, "BaseVisitor", grammarName);
+        return this.filenameForType({ forDeclarationFile, type: "BaseVisitor", grammarName });
     }
 
     public getSerializedATNSegmentLimit(): number {
@@ -1027,8 +1124,28 @@ export abstract class GeneratorBase implements ITargetGenerator {
         return this.toTitleCase(r.name) + this.ruleContextNameSuffix;
     }
 
-    protected static addEscapedChar(map: Map<Character, string>, key: number, representation?: number): void {
-        representation = representation ?? key;
+    /**
+     * Adds an escape sequence for a code point to a map of escapes.
+     *
+     * @param parameters The map, the code point and its representation after the backslash.
+     */
+    protected static addEscapedChar(parameters: IAddEscapedCharParameters): void;
+
+    /**
+     * Adds an escape sequence for a code point to a map of escapes.
+     *
+     * @param map The map to add the escape to.
+     * @param key The code point to escape.
+     * @param representation The code point to put after the backslash. Default: the key.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
+     */
+    protected static addEscapedChar(map: Map<Character, string>, key: number, representation?: number): void;
+    protected static addEscapedChar(...args: [IAddEscapedCharParameters]
+        | [Map<Character, string>, number, number?]): void {
+        const { map, key, representation = key } = args.length === 1
+            ? args[0]
+            : { map: args[0], key: args[1], representation: args[2] };
         map.set(key, "\\" + representation);
     };
 
@@ -1221,7 +1338,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
 
         return result;
     }
-    private filenameForType(forDeclarationFile: boolean, type: string, grammarName: string): string {
+    private filenameForType({ forDeclarationFile, type, grammarName }: IFilenameForTypeParameters): string {
         const extension = (forDeclarationFile && this.declarationFileExtension)
             ? this.declarationFileExtension
             : this.codeFileExtension;

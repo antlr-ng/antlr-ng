@@ -10,6 +10,18 @@ import { IOutputModelFactory } from "../../IOutputModelFactory.js";
 import { SrcOp } from "../SrcOp.js";
 import { StructDecl } from "./StructDecl.js";
 
+/** The parameters of the {@link Decl} constructor. */
+export interface IDeclParameters {
+    /** The factory that creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The name of the declared element. */
+    name: string;
+
+    /** Whole thing if copied from action. */
+    decl?: string;
+}
+
 export class Decl extends SrcOp {
     public readonly name: string;
 
@@ -24,7 +36,14 @@ export class Decl extends SrcOp {
     /** Which context contains us? set by addDecl. */
     public ctx!: StructDecl;
 
-    public constructor(factory: IOutputModelFactory, name: string, decl?: string) {
+    public constructor(parameters: IDeclParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, name: string, decl?: string);
+    public constructor(...args: [IDeclParameters] | [IOutputModelFactory, string, string?]) {
+        const { factory, name, decl } = args.length === 1
+            ? args[0]
+            : { factory: args[0], name: args[1], decl: args[2] };
         super(factory);
         this.name = name;
         this.escapedName = factory.getGenerator()!.targetGenerator.escapeIfNeeded(name);

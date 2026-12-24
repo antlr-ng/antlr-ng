@@ -58,7 +58,7 @@ interface IOutputModelControllerParameters {
 }
 
 /** The parameters for building the function of a left recursive rule. */
-interface ILeftRecursiveRuleFunctionParameters {
+interface IBuildLeftRecursiveRuleFunctionParameters {
     /** The parser which contains the rule function. */
     parser: Parser;
 
@@ -194,7 +194,7 @@ export class OutputModelController {
             if (a instanceof PredAST) {
                 let rsf = parser.sempredFuncs.get(r);
                 if (rsf === undefined) {
-                    rsf = new RuleSempredFunction(this.factory, r, ruleFunction.ctxType);
+                    rsf = new RuleSempredFunction({ factory: this.factory, r, ctxType: ruleFunction.ctxType });
                     parser.sempredFuncs.set(r, rsf);
                 }
                 rsf.actions.set(this.grammar.sempreds.get(a) ?? 0, new Action(this.factory, a));
@@ -204,7 +204,8 @@ export class OutputModelController {
         this.popCurrentRule();
     }
 
-    public buildLeftRecursiveRuleFunction({ parser, r, ruleFunction }: ILeftRecursiveRuleFunctionParameters): void {
+    public buildLeftRecursiveRuleFunction(
+        { parser, r, ruleFunction }: IBuildLeftRecursiveRuleFunctionParameters): void {
         this.buildNormalRuleFunction(r, ruleFunction);
 
         // Now inject code to start alts.
@@ -301,14 +302,14 @@ export class OutputModelController {
 
         const gen = this.factory.getGenerator()!;
         const ctxType = gen.targetGenerator.lexerRuleContext;
-        const raf = lexer.actionFuncs.get(r) ?? new RuleActionFunction(this.factory, r, ctxType);
+        const raf = lexer.actionFuncs.get(r) ?? new RuleActionFunction({ factory: this.factory, r, ctxType });
 
         for (const a of r.actions) {
             if (a instanceof PredAST) {
                 const p = a;
                 let rsf = lexer.sempredFuncs.get(r);
                 if (!rsf) {
-                    rsf = new RuleSempredFunction(this.factory, r, ctxType);
+                    rsf = new RuleSempredFunction({ factory: this.factory, r, ctxType });
                     lexer.sempredFuncs.set(r, rsf);
                 }
                 rsf.actions.set(this.grammar.sempreds.get(p) ?? 0, new Action(this.factory, p));

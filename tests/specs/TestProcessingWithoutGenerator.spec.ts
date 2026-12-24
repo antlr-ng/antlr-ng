@@ -92,7 +92,11 @@ describe("Processing without target generator", () => {
         g.fileName = "Expr.g4";
         const queue = new ErrorQueue(g.tool.errorManager);
         g.tool.errorManager.addListener(queue);
-        g.tool.process(g, defineConfig({ generationOptions: { outputDirectory: "/tmp/no-generator" } }), false);
+        g.tool.process({
+            g,
+            configuration: defineConfig({ generationOptions: { outputDirectory: "/tmp/no-generator" } }),
+            genCode: false,
+        });
         expect(queue.all).toEqual([]);
 
         const lexer = g.createLexerInterpreter(CharStream.fromString("1 + 2 * 3 # note\n"));
@@ -111,8 +115,11 @@ describe("Processing without target generator", () => {
             g.fileName = "L.g4";
             const queue = new ErrorQueue(g.tool.errorManager);
             g.tool.errorManager.addListener(queue);
-            g.tool.process(g, defineConfig({ generators, generationOptions: { outputDirectory: "/tmp/no-gen" } }),
-                false);
+            g.tool.process({
+                g,
+                configuration: defineConfig({ generators, generationOptions: { outputDirectory: "/tmp/no-gen" } }),
+                genCode: false,
+            });
 
             return queue.errors.map((error) => { return error.code; });
         };
@@ -135,8 +142,12 @@ describe("Processing without target generator", () => {
         g.tool.errorManager.addListener(queue);
 
         // The generator is not in the configuration and was not set up before.
-        g.tool.process(g, defineConfig({ generationOptions: { outputDirectory: "/tmp/no-gen" } }), false,
-            new TypeScriptTargetGenerator());
+        g.tool.process({
+            g,
+            configuration: defineConfig({ generationOptions: { outputDirectory: "/tmp/no-gen" } }),
+            genCode: false,
+            targetGenerator: new TypeScriptTargetGenerator(),
+        });
         expect(queue.errors.map((error) => { return error.code; })).toEqual([IssueCode.UnwantedLexerCommandArgument]);
     });
 });

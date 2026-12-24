@@ -38,7 +38,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        lg.tool.process(lg, parameters, false);
+        lg.tool.process({ g: lg, configuration: parameters, genCode: false });
     });
 
     const interpAndGetDecisionInfo = (lg: LexerGrammar, g: Grammar, startRule: string,
@@ -78,7 +78,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const info = interpAndGetDecisionInfo(lg, g, "s", ";");
         expect(info.length).toBe(1);
@@ -101,7 +101,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const info = interpAndGetDecisionInfo(lg, g, "s", "xyz;");
         expect(info.length).toBe(1);
@@ -124,7 +124,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const info = interpAndGetDecisionInfo(lg, g, "s", "xyz;", "abc;");
         expect(info.length).toBe(1);
@@ -147,7 +147,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         // The '.' vs ';' causes another ATN transition
         const info = interpAndGetDecisionInfo(lg, g, "s", "xyz;", "abc;", "z.");
@@ -171,7 +171,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const info = interpAndGetDecisionInfo(lg, g, "s", "a.b;");
         expect(info.length).toBe(2);
@@ -197,7 +197,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const info = interpAndGetDecisionInfo(lg, g, "s", "a.b;", "a.b;");
         expect(info.length).toBe(2);
@@ -222,7 +222,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const info = interpAndGetDecisionInfo(lg, g, "a", "; 1 x");
         expect(info.length).toBe(2);
@@ -262,7 +262,7 @@ describe("TestParserProfiler", () => {
             outputDirectory: ".",
             generators: [tsGenerator],
         });
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         // pred forces to
         // ambig and ('+' e)* tail recursion forces lookahead to fall out of e

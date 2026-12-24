@@ -16,6 +16,18 @@ import { Decl } from "./decl/Decl.js";
 import { RuleContextDecl } from "./decl/RuleContextDecl.js";
 import { RuleContextListDecl } from "./decl/RuleContextListDecl.js";
 
+/** The parameters of the {@link InvokeRule} constructor. */
+export interface IInvokeRuleParameters {
+    /** The factory that creates the output model objects. */
+    factory: ParserFactory;
+
+    /** The rule reference. */
+    ast: GrammarAST;
+
+    /** The label of the rule reference, if any. */
+    labelAST: GrammarAST | null;
+}
+
 export class InvokeRule extends RuleElement implements ILabeledOp {
     public readonly name: string;
     public readonly escapedName: string;
@@ -24,7 +36,14 @@ export class InvokeRule extends RuleElement implements ILabeledOp {
 
     public argExprsChunks?: ActionChunk[];
 
-    public constructor(factory: ParserFactory, ast: GrammarAST, labelAST: GrammarAST | null) {
+    public constructor(parameters: IInvokeRuleParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: ParserFactory, ast: GrammarAST, labelAST: GrammarAST | null);
+    public constructor(...args: [IInvokeRuleParameters] | [ParserFactory, GrammarAST, GrammarAST | null]) {
+        const { factory, ast, labelAST } = args.length === 1
+            ? args[0]
+            : { factory: args[0], ast: args[1], labelAST: args[2] };
         super(factory, ast);
         if (ast.atnState) {
             this.stateNumber = ast.atnState.stateNumber;
@@ -47,9 +66,9 @@ export class InvokeRule extends RuleElement implements ILabeledOp {
             if (labelAST.parent!.getType() === ANTLRv4Parser.PLUS_ASSIGN) {
                 factory.defineImplicitLabel(ast, this);
                 const listLabel = gen.targetGenerator.renderListLabelName(label);
-                decl = new RuleContextListDecl(factory, listLabel, this.ctxName);
+                decl = new RuleContextListDecl({ factory, name: listLabel, ctxName: this.ctxName });
             } else {
-                decl = new RuleContextDecl(factory, label, this.ctxName);
+                decl = new RuleContextDecl({ factory, name: label, ctxName: this.ctxName });
                 this.labels.push(decl);
             }
             rf.addContextDecl(ast.getAltLabel()!, decl);
@@ -65,7 +84,7 @@ export class InvokeRule extends RuleElement implements ILabeledOp {
         // If action refs rule as rule name not label, we need to define implicit label.
         if (factory.getCurrentOuterMostAlt().ruleRefsInActions.has(identifier)) {
             const label = gen.targetGenerator.renderImplicitRuleLabel(identifier);
-            const d = new RuleContextDecl(factory, label, this.ctxName);
+            const d = new RuleContextDecl({ factory, name: label, ctxName: this.ctxName });
             this.labels.push(d);
             rf.addContextDecl(ast.getAltLabel()!, d);
         }

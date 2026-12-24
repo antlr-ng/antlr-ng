@@ -4,18 +4,33 @@
  */
 
 import { ANTLRv4Parser } from "../../generated/ANTLRv4Parser.js";
-
 import { type LeftRecursiveRule } from "../../tool/LeftRecursiveRule.js";
 import type { GrammarAST } from "../../tool/ast/GrammarAST.js";
 import type { IOutputModelFactory } from "../IOutputModelFactory.js";
-import { RuleFunction } from "./RuleFunction.js";
+import { RuleFunction, type IRuleFunctionParameters } from "./RuleFunction.js";
 import { RuleContextDecl } from "./decl/RuleContextDecl.js";
 import { RuleContextListDecl } from "./decl/RuleContextListDecl.js";
 
+/** The parameters of the {@link LeftRecursiveRuleFunction} constructor. */
+export interface ILeftRecursiveRuleFunctionParameters extends IRuleFunctionParameters {
+    /** The left-recursive rule to generate the function for. */
+    rule: LeftRecursiveRule;
+}
+
 export class LeftRecursiveRuleFunction extends RuleFunction {
+    public constructor(parameters: ILeftRecursiveRuleFunctionParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
     public constructor(factory: IOutputModelFactory, r: LeftRecursiveRule, generateListener: boolean,
-        generateVisitor: boolean) {
-        super(factory, r, generateListener, generateVisitor);
+        generateVisitor: boolean);
+    public constructor(...args: [ILeftRecursiveRuleFunctionParameters]
+        | [IOutputModelFactory, LeftRecursiveRule, boolean, boolean]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], rule: args[1], generateListener: args[2], generateVisitor: args[3] };
+        super(parameters);
+
+        const { factory, rule: r } = parameters;
 
         const generator = factory.getGenerator()!.targetGenerator;
 
@@ -28,9 +43,9 @@ export class LeftRecursiveRuleFunction extends RuleFunction {
 
                 let d: RuleContextDecl;
                 if (idAST.parent!.getType() === ANTLRv4Parser.ASSIGN) {
-                    d = new RuleContextDecl(factory, label, ctxName);
+                    d = new RuleContextDecl({ factory, name: label, ctxName });
                 } else {
-                    d = new RuleContextListDecl(factory, label, ctxName);
+                    d = new RuleContextListDecl({ factory, name: label, ctxName });
                 }
 
                 let struct = this.ruleCtx;

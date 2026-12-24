@@ -8,14 +8,24 @@ import { StarLoopEntryState } from "antlr4ng";
 import type { IQuantifierAST } from "../../tool/ast/IQuantifierAST.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { CodeBlockForAlt } from "./CodeBlockForAlt.js";
-import { Loop } from "./Loop.js";
+import { Loop, type IGuardedLoopParameters } from "./Loop.js";
 
 export class StarBlock extends Loop {
     public readonly loopLabel: string;
 
+    public constructor(parameters: IGuardedLoopParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
     public constructor(factory: IOutputModelFactory, blkOrEbnfRootAST: IQuantifierAST, alts: CodeBlockForAlt[],
-        enablePredictionGuard = true) {
-        super(factory, blkOrEbnfRootAST, alts);
+        enablePredictionGuard?: boolean);
+    public constructor(...args: [IGuardedLoopParameters]
+        | [IOutputModelFactory, IQuantifierAST, CodeBlockForAlt[], boolean?]) {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], blkOrEbnfRootAST: args[1], alts: args[2], enablePredictionGuard: args[3] };
+        super(parameters);
+
+        const { factory, blkOrEbnfRootAST, enablePredictionGuard = true } = parameters;
 
         this.loopLabel = factory.getGenerator()!.targetGenerator.getLoopLabel(blkOrEbnfRootAST);
 

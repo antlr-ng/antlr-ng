@@ -54,6 +54,45 @@ export interface IAnalysisResult {
     issues: Issue[];
 }
 
+/** The parameters of {@link Tool.processNonCombinedGrammar}. */
+export interface IProcessGrammarParameters {
+    /** The grammar to process. */
+    g: Grammar;
+
+    /** Whether to generate code (write the output files) or not. */
+    genCode: boolean;
+
+    /**
+     * The generator to process the grammar for. Without one, no target code can be generated, but the ATN is built
+     * and the metadata of a grammar with the language `None` is written.
+     */
+    targetGenerator?: ITargetGenerator;
+}
+
+/** The parameters of {@link Tool.process}. */
+export interface IProcessParameters extends IProcessGrammarParameters {
+    /** Details about the generation process (source + target files, options, etc.). */
+    configuration: IToolConfiguration;
+
+    /**
+     * The generator to process the grammar for. Default: the first configured generator which supports the
+     * grammar's language, or the first configured generator.
+     */
+    targetGenerator?: ITargetGenerator;
+}
+
+/** The parameters of {@link Tool.isGeneratedWith}. */
+interface IGeneratedWithParameters {
+    /** The grammar to check. */
+    root: GrammarRootAST;
+
+    /** The generator of the current run, or undefined if no generator is configured. */
+    targetGenerator: ITargetGenerator | undefined;
+
+    /** True for the first generator. Errors are reported only once, in the first run. */
+    firstRun: boolean;
+}
+
 /** The main class in antlr-ng, which is used to do full grammar processing and output generation. */
 export class Tool implements ITool {
     public readonly errorManager = new ErrorManager();
@@ -180,7 +219,9 @@ export class Tool implements ITool {
 
                 const g = this.createGrammar(root);
                 g.fileName = root.fileName;
-                this.process(g, configuration, false, undefined);
+
+                // Positional, so that subclasses which override the positional signature keep working.
+                this.process(g, configuration, false);
                 this.addAnalyzedGrammar(g, result.grammars);
             }
         } catch (e) {
@@ -214,14 +255,36 @@ export class Tool implements ITool {
      * a grammar object can only be processed for one target generator. Without a generator the ATN is still built,
      * which is all that interpreters and grammars with the language `None` need.
      *
+     * @param parameters The grammar, the configuration, whether to generate code and the target generator.
+     */
+    public process(parameters: IProcessParameters): void;
+
+    /**
+     * To process a grammar, we load all of its imported grammars into subordinate grammar objects. Then we merge the
+     * imported rules into the root grammar. If a root grammar is a combined grammar, we have to extract the implicit
+     * lexer. Once all this is done, we process the lexer first, if present, and then the parser grammar
+     *
+     * Processing changes the grammar (e.g. left-recursive rules are rewritten with code of the target generator), so
+     * a grammar object can only be processed for one target generator. Without a generator the ATN is still built,
+     * which is all that interpreters and grammars with the language `None` need.
+     *
      * @param g The grammar to process.
      * @param configuration Details about the generation process (source + target files, options, etc.).
      * @param genCode Whether to generate code or not.
      * @param targetGenerator The generator to process the grammar for. Default: the first configured generator which
      *                        supports the grammar's language, or the first configured generator.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
      */
     public process(g: Grammar, configuration: IToolConfiguration, genCode: boolean,
-        targetGenerator: ITargetGenerator | undefined = Tool.findGenerator(configuration.generators, g)): void {
+        targetGenerator?: ITargetGenerator): void;
+    public process(...args: [IProcessParameters]
+        | [Grammar, IToolConfiguration, boolean, (ITargetGenerator | undefined)?]): void {
+        const {
+            g, configuration, genCode, targetGenerator = Tool.findGenerator(configuration.generators, g),
+        } = args.length === 1
+            ? args[0]
+            : { g: args[0], configuration: args[1], genCode: args[2], targetGenerator: args[3] };
         this.toolConfiguration = configuration;
 
         // Reset and (re)configure the error manager.
@@ -251,6 +314,8 @@ export class Tool implements ITool {
                 lexerGrammar.originalGrammar = g;
                 g.implicitLexer = lexerGrammar;
                 lexerGrammar.implicitLexerOwner = g;
+
+                // Positional, so that subclasses which override the positional signature keep working.
                 this.processNonCombinedGrammar(lexerGrammar, genCode, targetGenerator);
             }
         }
@@ -259,8 +324,17 @@ export class Tool implements ITool {
             g.importVocab(g.implicitLexer);
         }
 
+        // Positional, so that subclasses which override the positional signature keep working.
         this.processNonCombinedGrammar(g, genCode, targetGenerator);
     }
+
+    /**
+     * Processes a lexer or parser grammar: semantic checks, ATN construction, analysis and (optionally) code
+     * generation.
+     *
+     * @param parameters The grammar, whether to write the output files and the target generator.
+     */
+    public processNonCombinedGrammar(parameters: IProcessGrammarParameters): void;
 
     /**
      * Processes a lexer or parser grammar: semantic checks, ATN construction, analysis and (optionally) code
@@ -270,8 +344,15 @@ export class Tool implements ITool {
      * @param genCode Whether to write the output files or not.
      * @param targetGenerator The generator to process the grammar for. Without one, no target code can be generated,
      *                        but the ATN is built and the metadata of a grammar with the language `None` is written.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
      */
-    public processNonCombinedGrammar(g: Grammar, genCode: boolean, targetGenerator?: ITargetGenerator): void {
+    public processNonCombinedGrammar(g: Grammar, genCode: boolean, targetGenerator?: ITargetGenerator): void;
+    public processNonCombinedGrammar(...args: [IProcessGrammarParameters]
+        | [Grammar, boolean, (ITargetGenerator | undefined)?]): void {
+        const { g, genCode, targetGenerator } = args.length === 1
+            ? args[0]
+            : { g: args[0], genCode: args[1], targetGenerator: args[2] };
         const ruleFail = this.checkForRuleIssues(g);
         if (ruleFail) {
             return;
@@ -758,7 +839,7 @@ export class Tool implements ITool {
 
             const sortedGrammars = this.sortGrammarByTokenVocab(this.toolConfiguration.grammarFiles);
             for (const t of sortedGrammars) {
-                if (!this.isGeneratedWith(t, targetGenerator, run === 0)) {
+                if (!this.isGeneratedWith({ root: t, targetGenerator, firstRun: run === 0 })) {
                     continue;
                 }
 
@@ -776,6 +857,7 @@ export class Tool implements ITool {
                     });
                     console.log(dep.getDependencies());
                 } else if (this.errorManager.errors === 0) {
+                    // Positional, so that subclasses which override the positional signature keep working.
                     this.process(g, this.toolConfiguration, true, targetGenerator);
                 }
             }
@@ -788,14 +870,12 @@ export class Tool implements ITool {
      * language. A grammar with the language `None` is processed once, because it only gets the metadata files, which
      * are the same for all generators.
      *
-     * @param root The grammar to check.
-     * @param targetGenerator The generator of the current run, or undefined if no generator is configured.
-     * @param firstRun True for the first generator. Errors are reported only once, in the first run.
+     * @param parameters The grammar, the generator of the current run and whether it is the first run.
      *
      * @returns True if the grammar is processed with the generator.
      */
-    private isGeneratedWith(root: GrammarRootAST, targetGenerator: ITargetGenerator | undefined,
-        firstRun: boolean): boolean {
+    private isGeneratedWith(parameters: IGeneratedWithParameters): boolean {
+        const { root, targetGenerator, firstRun } = parameters;
         const language = root.getOptionString("language");
 
         // Without a generator, processing reports the missing generator for all grammars that need one.

@@ -300,7 +300,7 @@ describe("TestParserExec", { concurrent: false }, () => {
             ID : 'a'..'z'+ ;
             WS : (' '|'\\n') -> skip ;`;
         const g = new Grammar(grammarText);
-        g.tool.process(g, parameters, false);
+        g.tool.process({ g, configuration: parameters, genCode: false });
 
         const gen = new CodeGenerator({
             grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,

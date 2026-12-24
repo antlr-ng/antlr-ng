@@ -16,8 +16,21 @@ import { RuleElement } from "./RuleElement.js";
 import type { SrcOp } from "./SrcOp.js";
 import { TestSetInline } from "./TestSetInline.js";
 import { ThrowNoViableAlt } from "./ThrowNoViableAlt.js";
+import type { IThrowRecognitionExceptionParameters } from "./ThrowRecognitionException.js";
 import type { Decl } from "./decl/Decl.js";
 import { TokenTypeDecl } from "./decl/TokenTypeDecl.js";
+
+/** The parameters of the {@link Choice} constructor and of the constructors of its subclasses. */
+export interface IChoiceParameters {
+    /** The factory that creates the output model objects. */
+    factory: IOutputModelFactory;
+
+    /** The block or EBNF root AST of the decision. */
+    blkOrEbnfRootAST: GrammarAST;
+
+    /** The code blocks of the alternatives. */
+    alts: CodeBlockForAlt[];
+}
 
 /**
  * The class hierarchy underneath SrcOp is pretty deep but makes sense that, for example LL1StarBlock is a kind of
@@ -37,7 +50,14 @@ export abstract class Choice extends RuleElement {
     /** An optional rejection guard used by complex single-alternative EBNF decisions. */
     public predictionGuard?: PredictionGuard;
 
-    public constructor(factory: IOutputModelFactory, blkOrEbnfRootAST: GrammarAST, alts: CodeBlockForAlt[]) {
+    public constructor(parameters: IChoiceParameters);
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
+    public constructor(factory: IOutputModelFactory, blkOrEbnfRootAST: GrammarAST, alts: CodeBlockForAlt[]);
+    public constructor(...args: [IChoiceParameters] | [IOutputModelFactory, GrammarAST, CodeBlockForAlt[]]) {
+        const { factory, blkOrEbnfRootAST, alts } = args.length === 1
+            ? args[0]
+            : { factory: args[0], blkOrEbnfRootAST: args[1], alts: args[2] };
         super(factory, blkOrEbnfRootAST);
 
         this.alts = alts;
@@ -79,9 +99,18 @@ export abstract class Choice extends RuleElement {
         return expr ?? null;
     }
 
+    public getThrowNoViableAlt(parameters: IThrowRecognitionExceptionParameters): ThrowNoViableAlt;
+
+    /** @deprecated Use the overload taking a single parameter object instead. */
     public getThrowNoViableAlt(factory: IOutputModelFactory, blkAST: GrammarAST,
-        grammarFileName: string): ThrowNoViableAlt {
-        return new ThrowNoViableAlt(factory, blkAST, grammarFileName);
+        grammarFileName: string): ThrowNoViableAlt;
+    public getThrowNoViableAlt(...args: [IThrowRecognitionExceptionParameters]
+        | [IOutputModelFactory, GrammarAST, string]): ThrowNoViableAlt {
+        const parameters = args.length === 1
+            ? args[0]
+            : { factory: args[0], ast: args[1], grammarFile: args[2] };
+
+        return new ThrowNoViableAlt(parameters);
     }
 
     /**
@@ -136,7 +165,7 @@ export abstract class Choice extends RuleElement {
             return undefined;
         }
 
-        return new PredictionGuard(this.factory!, this.ast, firstSet, exitAlt);
+        return new PredictionGuard({ factory: this.factory!, ast: this.ast, firstSet, exitAlt });
     }
 
 }

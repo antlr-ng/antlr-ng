@@ -22,6 +22,14 @@
 - Fixed `ThrowRecognitionException` (the base of the `ThrowNoViableAlt` output model) never setting
   `grammarCharPosInLine`. The constructor assigned the column to `grammarLine` instead, so `grammarLine` held the
   column and `grammarCharPosInLine` was undefined.
+- Public and protected methods and constructors with more than two parameters can now also be called with a single
+  parameter object, for example `tool.process({ g, configuration, genCode: true })`,
+  `Grammar.forFile({ grammarClass, fileName, grammarText })` and
+  `choice.getThrowNoViableAlt({ factory, ast, grammarFile })`. The object forms were added as overloads to `Tool`,
+  `Grammar`, `Rule`, `Issue`, `CommonTree.replaceChildren()`, the `GeneratorBase` helpers (`renderMap()`,
+  `renderTemplatedObjectList()`, `addEscapedChar()`) and the output model classes, and their parameter interfaces
+  are exported. The positional forms keep working, so existing target generators need no change, but they are
+  deprecated and will be removed in a future major version.
 
 ## 2.0.0
 

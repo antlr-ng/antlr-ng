@@ -23,14 +23,61 @@ export interface IIssueParams {
     arg3?: unknown;
 }
 
+/** The parameters of the {@link Issue} constructor. */
+export interface IIssueParameters {
+    /** The identifier of the issue. */
+    code: IssueCode;
+
+    /** The options which determine how the issue is rendered. */
+    formatOptions: IToolMessageOptions;
+
+    /** The position and the message arguments of the issue. */
+    params: IIssueParams;
+
+    /** Whether to render the verbose message of the issue, if it has one. Default: false. */
+    verbose?: boolean;
+}
+
 /** A class that knows how to render an issue to a string. */
 export class Issue {
-    public constructor(public readonly code: IssueCode, private formatOptions: IToolMessageOptions,
-        private params: IIssueParams, private verbose = false) {
+    public readonly code: IssueCode;
+
+    private formatOptions: IToolMessageOptions;
+    private params: IIssueParams;
+    private verbose: boolean;
+
+    /**
+     * Creates a new issue.
+     *
+     * @param parameters The identifier, the format options, the parameters and the verbosity of the issue.
+     */
+    public constructor(parameters: IIssueParameters);
+
+    /**
+     * Creates a new issue.
+     *
+     * @param code The identifier of the issue.
+     * @param formatOptions The options which determine how the issue is rendered.
+     * @param params The position and the message arguments of the issue.
+     * @param verbose Whether to render the verbose message of the issue, if it has one. Default: false.
+     *
+     * @deprecated Use the overload taking a single parameter object instead.
+     */
+    public constructor(code: IssueCode, formatOptions: IToolMessageOptions, params: IIssueParams, verbose?: boolean);
+    public constructor(...args: [IIssueParameters] | [IssueCode, IToolMessageOptions, IIssueParams, boolean?]) {
+        const { code, formatOptions, params, verbose = false } = args.length === 1
+            ? args[0]
+            : { code: args[0], formatOptions: args[1], params: args[2], verbose: args[3] };
+        this.code = code;
+        this.formatOptions = formatOptions;
+        this.params = params;
+        this.verbose = verbose;
     }
 
     public static fromIssue(issue: Issue): Issue {
-        return new Issue(issue.code, issue.formatOptions, { ...issue.params }, issue.verbose);
+        return new Issue({
+            code: issue.code, formatOptions: issue.formatOptions, params: { ...issue.params }, verbose: issue.verbose,
+        });
     }
 
     /** @returns The file in which the issue was found, if it relates to a file. */

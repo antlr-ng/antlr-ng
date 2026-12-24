@@ -33,7 +33,7 @@ export class LeftRecursiveRule extends Rule {
 
     public constructor(parameters: ILeftRecursiveRuleParameters) {
         const { g, name, ast } = parameters;
-        super(g, name, ast, 1); // Always just one.
+        super({ g, name, ast, numberOfAlts: 1 }); // Always just one.
         this.originalAST = ast;
     }
 

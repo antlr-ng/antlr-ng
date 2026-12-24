@@ -24,7 +24,7 @@ describe("TestUnicodeGrammar", () => {
 
     const parseTreeForGrammarWithInput = (grammarText: string, rootRule: string, inputText: string): string => {
         const grammar = new Grammar(grammarText);
-        grammar.tool.process(grammar, testParameters, false);
+        grammar.tool.process({ g: grammar, configuration: testParameters, genCode: false });
 
         const lexEngine = grammar.createLexerInterpreter(CharStream.fromString(inputText));
         const tokens = new CommonTokenStream(lexEngine);

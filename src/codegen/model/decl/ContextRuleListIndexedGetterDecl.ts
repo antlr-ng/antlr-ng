@@ -12,6 +12,8 @@ export class ContextRuleListIndexedGetterDecl extends ContextRuleListGetterDecl 
     }
 
     public override getSignatureDecl(): ContextGetterDecl {
-        return new ContextRuleListIndexedGetterDecl(this.factory!, this.name, this.ctxName, true);
+        return new ContextRuleListIndexedGetterDecl({
+            factory: this.factory!, name: this.name, ctxName: this.ctxName, signature: true,
+        });
     }
 }
