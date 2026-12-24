@@ -45,14 +45,13 @@ describe("TestUnicodeGrammar", () => {
         expect(parseTreeForGrammarWithInput(grammarText, "r", inputText)).toBe("(r:1 " + inputText + ")");
     });
 
-    // TODO: Disabled in the original Java code. Needs changes in the tool to work.
-    it.skip("unicodeSurrogatePairLiteralInGrammar", () => {
+    it("unicodeSurrogatePairLiteralInGrammar", () => {
         const grammarText =
             "grammar Unicode;\n" +
             "r : 'hello' WORLD;\n" +
-            "WORLD : ('\\uD83D\\uDE43' | '\\uD83D\\uDE40' | '\\uD83D\\uDE50'\n" +
+            "WORLD : ('\\uD83C\\uDF0D' | '\\uD83C\\uDF0E' | '\\uD83C\\uDF0F' );\n" +
             "WS : [ \\t\\r\\n]+ -> skip;\n";
-        const inputText = "hello " + String.fromCharCode(0x1F30E);
+        const inputText = "hello " + String.fromCodePoint(0x1F30E);
         expect(parseTreeForGrammarWithInput(grammarText, "r", inputText)).toBe("(r:1 " + inputText + ")");
     });
 
