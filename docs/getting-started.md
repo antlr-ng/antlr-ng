@@ -72,6 +72,31 @@ const parserCode = fileSystem.readFileSync("/generated/ExprParser.ts", "utf8");
 
 Errors and warnings are printed to the console. `tool.getNumErrors()` returns the number of errors, and listeners added with `tool.errorManager.addListener()` receive each issue.
 
+### Analyzing Grammars
+
+`tool.analyze` processes grammars without generating code or writing files. It returns the processed grammars (including implicit lexer grammars and imported grammars) and the issues reported during the run. Target generators and the output directory are ignored, and token vocabularies of grammars in the same run are resolved in memory, so `tokenVocab` grammars need no `.tokens` file:
+
+```typescript
+import { defineConfig, MemoryFileSystem, Tool } from "@antlr-ng/antlr-ng";
+
+const fileSystem = new MemoryFileSystem();
+fileSystem.mkdirSync("/grammars", { recursive: true });
+fileSystem.writeFileSync("/grammars/Expr.g4",
+    "grammar Expr;\ns : ID+ EOF ;\nID : [a-z]+ ;\nWS : [ \\n]+ -> skip ;\n");
+
+const tool = new Tool(fileSystem);
+const { grammars, issues } = tool.analyze(defineConfig({
+    grammarFiles: ["/grammars/Expr.g4"],
+}));
+
+for (const grammar of grammars) {
+    const tokenVocabulary = grammar.getTokenVocabOutput();
+    const interpreterData = grammar.createInterpreterData();
+}
+```
+
+`getTokenVocabOutput()` returns the content of a `.tokens` file and `createInterpreterData()` returns the ATN, vocabulary, rule names and, for lexer grammars, channels and modes in memory. `tool.getAnalyzedTokenVocab(grammarName)` returns the token vocabulary of a grammar from the analysis run. The syntax data of the antlr-ng grammar language itself (token and rule names, channels, modes, ATN and token constants) is available through the exported `grammarSyntax` object.
+
 ### Processing Grammar Objects
 
 A grammar object can also be created directly from a grammar string. `process` checks the grammar and builds its ATN. With `false` as the last argument no code is generated and nothing is written, so the configuration needs no target generator.

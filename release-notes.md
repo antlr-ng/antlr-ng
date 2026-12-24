@@ -8,6 +8,12 @@
 
 ## 2.1.0
 
+- Added a grammar analysis API: `Tool.analyze()` processes grammars without generating code or writing files and
+  returns the processed grammars (including implicit lexer grammars and imports) and the issues collected through a
+  `ToolListener`. Token vocabularies of grammars analyzed in the same run are resolved in memory, so `tokenVocab`
+  grammars need no `.tokens` file. `Grammar.getTokenVocabOutput()` and `Grammar.createInterpreterData()` expose the
+  `.tokens` content and the interpreter data without files, and `grammarSyntax` exports the serialized syntax data of
+  the antlr-ng grammar language (token and rule names, channels, modes, ATN and token constants).
 - Fixed splitting of rule arguments, return values and locals that contain parentheses. After a `(`, the parser
   looked for `#` instead of `)`, so every declaration after the first parenthesis was merged into one. For example,
   `[int a = f(1), int b]` produced a single argument `a` with the initial value `f(1), int b`.
