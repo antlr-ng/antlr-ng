@@ -99,8 +99,11 @@ export abstract class Recognizer extends OutputModelObject {
         }
 
         if (tokenName.startsWith("'")) {
-            const targetString =
-                gen.targetGenerator.getTargetStringLiteralFromANTLRStringLiteral(tokenName, false, true);
+            const targetString = gen.targetGenerator.getTargetStringLiteralFromANTLRStringLiteral({
+                literal: tokenName,
+                addQuotes: false,
+                escapeSpecial: true,
+            });
 
             return "\"'" + targetString + "'\"";
         } else {

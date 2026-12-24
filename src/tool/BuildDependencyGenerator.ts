@@ -110,7 +110,11 @@ export class BuildDependencyGenerator {
 
             if (!this.g.isCodeGenerationDisabled()) {
                 addCodeFile((declaration) => {
-                    return targetGenerator.getRecognizerFileName(declaration, recognizer.name, recognizer.isLexer);
+                    return targetGenerator.getRecognizerFileName({
+                        forDeclarationFile: declaration,
+                        recognizerName: recognizer.name,
+                        isLexer: recognizer.isLexer,
+                    });
                 });
             }
 

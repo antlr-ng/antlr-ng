@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { ATNPrinter } from "../../src/automata/ATNPrinter.js";
 import { LexerATNFactory } from "../../src/automata/LexerATNFactory.js";
 import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { generateRandomFilename } from "../../src/support/fs-helpers.js";
 import { fileSystem } from "./TestFileSystem.js";
+import { TestTargetGenerator } from "./TestTargetGenerator.js";
 import { Grammar, LexerGrammar, Tool } from "../../src/tool/index.js";
 import { ErrorQueue } from "./ErrorQueue.js";
 
@@ -19,7 +19,7 @@ export interface IGenerationResult {
     /** All issues reported during the run. */
     queue: ErrorQueue;
 
-    /** All generated files, keyed by their base name (e.g. "TParser.ts"). */
+    /** All generated files, keyed by their base name (e.g. "TParser.txt"). */
     files: Map<string, string>;
 
     /** The number of errors. */
@@ -35,18 +35,17 @@ export interface IGrammarSource {
     content: string;
 }
 
-export const tsGenerator = new TypeScriptTargetGenerator(false);
-tsGenerator.setUp();
+export const testGenerator = new TestTargetGenerator(false);
+testGenerator.setUp();
 
 /**
- * Creates a tool configuration which does not generate anything (used for ATN construction tests).
+ * Creates a tool configuration for grammar processing without code generation (used for ATN construction tests).
  *
- * @returns A configuration with the TypeScript generator.
+ * @returns A configuration without target generators.
  */
 export const dummyConfiguration = (): IToolConfiguration => {
     return defineConfig({
         grammarFiles: [],
-        generators: [tsGenerator],
         generationOptions: { outputDirectory: "/tmp" },
     });
 };
@@ -76,6 +75,7 @@ export const nameFromGrammar = (grammar: string): string => {
  */
 export const generate = (grammars: IGrammarSource[] | string, options?: Partial<IGenerationOptions>,
     configure?: (config: IToolConfiguration) => void): IGenerationResult => {
+    // Uses the local test generator; tests which check target-specific output live in the default generators package.
     const sources = typeof grammars === "string" ? [{ name: nameFromGrammar(grammars), content: grammars }] : grammars;
 
     const workDir = generateRandomFilename("/tmp/coverage-");
@@ -96,7 +96,7 @@ export const generate = (grammars: IGrammarSource[] | string, options?: Partial<
                 ...options,
                 outputDirectory: workDir,
             },
-            generators: [tsGenerator],
+            generators: [testGenerator],
         });
         configure?.(config);
 
@@ -129,7 +129,7 @@ export const generate = (grammars: IGrammarSource[] | string, options?: Partial<
  * @returns The content of the parser file.
  */
 export const parserOf = (result: IGenerationResult, grammarName: string): string => {
-    const content = result.files.get(`${grammarName}Parser.ts`) ?? result.files.get(`${grammarName}.ts`);
+    const content = result.files.get(`${grammarName}Parser.txt`) ?? result.files.get(`${grammarName}.txt`);
     if (content === undefined) {
         throw new Error(`No parser generated for ${grammarName}. Files: ${[...result.files.keys()].join(", ")}; ` +
             `issues: ${result.queue.toString(true)}`);
@@ -147,7 +147,7 @@ export const parserOf = (result: IGenerationResult, grammarName: string): string
  * @returns The content of the lexer file.
  */
 export const lexerOf = (result: IGenerationResult, grammarName: string): string => {
-    const content = result.files.get(`${grammarName}Lexer.ts`) ?? result.files.get(`${grammarName}.ts`);
+    const content = result.files.get(`${grammarName}Lexer.txt`) ?? result.files.get(`${grammarName}.txt`);
     if (content === undefined) {
         throw new Error(`No lexer generated for ${grammarName}. Files: ${[...result.files.keys()].join(", ")}; ` +
             `issues: ${result.queue.toString(true)}`);
@@ -192,7 +192,7 @@ export const lexerModeATN = (text: string, modeName = "DEFAULT_MODE"): { atn: st
     g.tool.errorManager.addListener(queue);
     g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
-    const factory = new LexerATNFactory(g, tsGenerator);
+    const factory = new LexerATNFactory(g);
     const atn = factory.createATN();
     const startState = atn.modeNameToStartState.get(modeName);
     if (!startState) {

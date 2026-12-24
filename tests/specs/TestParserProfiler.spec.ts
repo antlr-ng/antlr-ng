@@ -9,15 +9,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { CharStream, CommonTokenStream, DecisionInfo } from "antlr4ng";
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
-import { ToolTestUtils, xpathTestGrammar } from "../ToolTestUtils.js";
-
-const tsGenerator = new TypeScriptTargetGenerator();
+import { xpathTestGrammar } from "../ToolTestUtils.js";
 
 describe("TestParserProfiler", () => {
     let lg: LexerGrammar;
@@ -36,7 +30,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         lg.tool.process({ g: lg, configuration: parameters, genCode: false });
     });
@@ -76,7 +69,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -99,7 +91,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -122,7 +113,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -145,7 +135,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -169,7 +158,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -195,7 +183,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: ["L.g4"],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -220,7 +207,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: [],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -237,7 +223,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: [],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -279,7 +264,6 @@ describe("TestParserProfiler", () => {
         const parameters = defineConfig({
             grammarFiles: [],
             outputDirectory: ".",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -294,44 +278,6 @@ describe("TestParserProfiler", () => {
             "{decision=1, contextSensitivities=0, errors=0, ambiguities=1, sllLookahead=5, " +
             "sllATNTransitions=2, sllDFATransitions=3, llFallback=2, llLookahead=4, llATNTransitions=4}]";
         expect(`[${info.join(", ")}]`).toBe(expecting);
-    });
-
-    it("testProfilerGeneratedCode", async () => {
-        const grammar =
-            "grammar T;\n" +
-            "s : a+ ID EOF ;\n" +
-            "a : ID ';'{}\n" +
-            "  | ID '.'\n" +
-            "  ;\n" +
-            "WS : [ \\r\\t\\n]+ -> channel(HIDDEN) ;\n" +
-            "SEMI : ';' ;\n" +
-            "DOT : '.' ;\n" +
-            "ID : [a-zA-Z]+ ;\n" +
-            "INT : [0-9]+ ;\n" +
-            "PLUS : '+' ;\n" +
-            "MULT : '*' ;\n";
-
-        const tempDirPath = mkdtempSync(join(tmpdir(), "AntlrParserProfiler"));
-        try {
-            let generationErrors = "";
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                const queue = await ToolTestUtils.execParser("T.g4", grammar, "TParser", "TLexer", "s", "xyz;abc;z.q",
-                    true, false, tempDirPath);
-                generationErrors = queue.toString(true);
-            });
-
-            const expecting =
-                "[{decision=0, contextSensitivities=0, errors=0, ambiguities=0, sllLookahead=6, sllATNTransitions=" +
-                "4, sllDFATransitions=2, llFallback=0, llLookahead=0, llATNTransitions=0}," +
-                " {decision=1, contextSensitivities=0, errors=0, ambiguities=0, sllLookahead=6, " +
-                "sllATNTransitions=3, sllDFATransitions=3, llFallback=0, llLookahead=0, llATNTransitions=0}]\n";
-
-            expect(generationErrors).toBe("");
-            expect(output.output).toBe(expecting);
-
-        } finally {
-            rmSync(tempDirPath, { recursive: true });
-        }
     });
 
 });

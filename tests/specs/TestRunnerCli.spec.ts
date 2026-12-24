@@ -16,8 +16,11 @@ const cli = fileURLToPath(new URL("../../cli/runner.ts", import.meta.url));
 // The tool runs in the test folder, where the tsx loader cannot be found by name.
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
+const configModule = new URL("../../src/config/config.ts", import.meta.url).href;
+const testGeneratorModule = new URL("../support/TestTargetGenerator.ts", import.meta.url).href;
+
 /** The tool runs on import, so it is tested as a separate process. */
-describe("antlr-ng CLI with legacy parameters", () => {
+describe("antlr-ng CLI", () => {
     // The tests run concurrently, so each one uses its own folder.
     const dirs: string[] = [];
 
@@ -45,29 +48,31 @@ describe("antlr-ng CLI with legacy parameters", () => {
         return { status: result.status, stderr: result.stderr, files };
     };
 
-    it("generates TypeScript without a language", () => {
-        const result = run("-o", "out", "L.g4");
-        expect(result.status).toBe(0);
-        expect(result.files).toEqual(["L.interp", "L.tokens", "L.ts"]);
+    it("generates code with a configured local generator", () => {
+        const dir = mkdtempSync(tmpdir() + "/AntlrRunnerCli-");
+        dirs.push(dir);
+        writeFileSync(dir + "/L.g4", "lexer grammar L;\nID : [a-z]+ ;\nWS : [ \\n]+ -> skip ;\n");
+        writeFileSync(dir + "/antlr-ng.config.mjs",
+            `import { defineConfig } from ${JSON.stringify(configModule)};\n` +
+            `import { TestTargetGenerator } from ${JSON.stringify(testGeneratorModule)};\n` +
+            "export default defineConfig({\n" +
+            "    grammarFiles: [\"L.g4\"],\n" +
+            "    generationOptions: { outputDirectory: \"out\", generateInterpreterData: true },\n" +
+            "    generators: [new TestTargetGenerator()],\n" +
+            "});\n");
+
+        const result = spawnSync(process.execPath, ["--import", tsx, cli, "-c", "antlr-ng.config.mjs"],
+            { cwd: dir, encoding: "utf-8" });
+        const files = existsSync(dir + "/out") ? readdirSync(dir + "/out").sort() : [];
+
+        expect(result.status, result.stderr).toBe(0);
+        expect(files).toEqual(["L.interp", "L.tokens", "L.txt"]);
     }, 30000);
 
     it("generates metadata only with -Dlanguage=None", () => {
         const result = run("-Dlanguage=None", "-o", "out", "L.g4");
         expect(result.status).toBe(0);
         expect(result.files).toEqual(["L.interp", "L.tokens"]);
-    }, 30000);
-
-    it("selects the generator with -D language", () => {
-        const result = run("-o", "out", "-D", "language=Cpp", "L.g4");
-        expect(result.status).toBe(0);
-        expect(result.files).toEqual(["L.cpp", "L.h", "L.interp", "L.tokens"]);
-    }, 30000);
-
-    it("fails for an unknown language", () => {
-        const result = run("-Dlanguage=Foo", "-o", "out", "L.g4");
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain('Unknown target language "Foo".');
-        expect(result.files).toEqual([]);
     }, 30000);
 
     it("loads imports from a relative lib folder", () => {

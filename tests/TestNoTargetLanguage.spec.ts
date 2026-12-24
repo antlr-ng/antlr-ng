@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { defineConfig } from "../src/config/config.js";
-import { JavaTargetGenerator, TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { fileSystem } from "./support/TestFileSystem.js";
+import { TestTargetGenerator } from "./support/TestTargetGenerator.js";
 import { ToolTestUtils } from "./ToolTestUtils.js";
 
 /**
@@ -22,7 +22,7 @@ import { ToolTestUtils } from "./ToolTestUtils.js";
 describe("TestNoTargetLanguage", () => {
     /** File extensions of target language sources that must never be written when the language is None. */
     const targetSourceExtensions = [
-        ".java", ".ts", ".js", ".go", ".py", ".cpp", ".h", ".cs", ".dart", ".swift", ".php"
+        ".java", ".ts", ".js", ".go", ".py", ".cpp", ".h", ".cs", ".dart", ".swift", ".php", ".txt"
     ];
 
     /**
@@ -64,7 +64,9 @@ describe("TestNoTargetLanguage", () => {
             const javaConfig = defineConfig({
                 grammarFiles: [join(javaDir, grammarFileName)],
                 generationOptions: { outputDirectory: javaDir, generateInterpreterData: true },
-                generators: [new JavaTargetGenerator(false)],
+                generators: [new TestTargetGenerator(false, {
+                    language: "Java", languageSpecifiers: ["java"], codeFileExtension: ".java",
+                })],
             });
             const javaQueue = ToolTestUtils.antlrOnString(javaConfig, grammarStr, false);
             expect(javaQueue.errors).toHaveLength(0);
@@ -72,7 +74,7 @@ describe("TestNoTargetLanguage", () => {
             const noneConfig = defineConfig({
                 grammarFiles: [join(noneDir, grammarFileName)],
                 generationOptions: { outputDirectory: noneDir },
-                generators: [new TypeScriptTargetGenerator()],
+                generators: [new TestTargetGenerator()],
             });
             const noneGrammar = grammarStr.replace(/^(grammar\s+\w+;)/m, "$1\noptions { language=None; }");
             const noneQueue = ToolTestUtils.antlrOnString(noneConfig, noneGrammar, false);
@@ -179,7 +181,7 @@ describe("TestNoTargetLanguage", () => {
             const config = defineConfig({
                 grammarFiles: [join(tempDir, "OptNone.g4")],
                 generationOptions: { outputDirectory: tempDir },
-                generators: [new TypeScriptTargetGenerator()],
+                generators: [new TestTargetGenerator()],
             });
             const queue = ToolTestUtils.antlrOnString(config, grammar, false);
             expect(queue.errors).toHaveLength(0);

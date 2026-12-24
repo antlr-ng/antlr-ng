@@ -7,11 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { IntervalSet, type Token } from "antlr4ng";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { ANTLRv4Parser } from "../../src/generated/ANTLRv4Parser.js";
 import { Grammar } from "../../src/tool/index.js";
-
-const tsGenerator = new TypeScriptTargetGenerator();
 
 describe("TestTokenPositionOptions", () => {
     it("testLeftRecursionRewrite", () => {
@@ -30,17 +27,16 @@ describe("TestTokenPositionOptions", () => {
         const parameters = defineConfig({
             grammarFiles: [],
             outputDirectory: "",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
         const expectedTree = "(COMBINED_GRAMMAR T (RULES (RULE s (BLOCK (ALT e ';'))) (RULE e (BLOCK (ALT (BLOCK " +
             "(ALT {} ('-' (ELEMENT_OPTIONS (= tokenIndex 43))) (e (ELEMENT_OPTIONS (= tokenIndex 45) (= p 2)))) " +
-            "(ALT (ID (ELEMENT_OPTIONS (= tokenIndex 49))))) (* (BLOCK (ALT ({this.precpred(this.context, 5)}? " +
+            "(ALT (ID (ELEMENT_OPTIONS (= tokenIndex 49))))) (* (BLOCK (ALT ({precpred(_ctx, 5)}? " +
             "(ELEMENT_OPTIONS (= p 5))) ('*' (ELEMENT_OPTIONS (= tokenIndex 21))) (e (ELEMENT_OPTIONS (= " +
-            "tokenIndex 23) (= p 6)))) (ALT ({this.precpred(this.context, 4)}? (ELEMENT_OPTIONS (= p 4))) ('+' " +
+            "tokenIndex 23) (= p 6)))) (ALT ({precpred(_ctx, 4)}? (ELEMENT_OPTIONS (= p 4))) ('+' " +
             "(ELEMENT_OPTIONS (= tokenIndex 29))) (e (ELEMENT_OPTIONS (= tokenIndex 31) (= p 5)))) (ALT " +
-            "({this.precpred(this.context, 3)}? (ELEMENT_OPTIONS (= p 3))) ('.' (ELEMENT_OPTIONS (= tokenIndex 37))) " +
+            "({precpred(_ctx, 3)}? (ELEMENT_OPTIONS (= p 3))) ('.' (ELEMENT_OPTIONS (= tokenIndex 37))) " +
             "(ID (ELEMENT_OPTIONS (= tokenIndex 39)))))))))))";
         expect(g.ast.toStringTree()).toBe(expectedTree);
 
@@ -85,17 +81,16 @@ describe("TestTokenPositionOptions", () => {
         const parameters = defineConfig({
             grammarFiles: [],
             outputDirectory: "",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
         const expectedTree = "(COMBINED_GRAMMAR T (RULES (RULE s (BLOCK (ALT e ';'))) (RULE e (BLOCK (ALT (BLOCK " +
             "(ALT {} ('-' (ELEMENT_OPTIONS (= tokenIndex 47))) (e (ELEMENT_OPTIONS (= tokenIndex 49) (= p 2)))) " +
-            "(ALT (ID (ELEMENT_OPTIONS (= tokenIndex 53))))) (* (BLOCK (ALT ({this.precpred(this.context, 5)}? " +
+            "(ALT (ID (ELEMENT_OPTIONS (= tokenIndex 53))))) (* (BLOCK (ALT ({precpred(_ctx, 5)}? " +
             "(ELEMENT_OPTIONS (= p 5))) ('*' (ELEMENT_OPTIONS (= tokenIndex 21))) (= x (e (ELEMENT_OPTIONS " +
-            "(= tokenIndex 25) (= p 6))))) (ALT ({this.precpred(this.context, 4)}? (ELEMENT_OPTIONS (= p 4))) ('+' " +
+            "(= tokenIndex 25) (= p 6))))) (ALT ({precpred(_ctx, 4)}? (ELEMENT_OPTIONS (= p 4))) ('+' " +
             "(ELEMENT_OPTIONS (= tokenIndex 31))) (e (ELEMENT_OPTIONS (= tokenIndex 33) (= p 5)))) (ALT " +
-            "({this.precpred(this.context, 3)}? (ELEMENT_OPTIONS (= p 3))) ('.' (ELEMENT_OPTIONS (= tokenIndex 39))) " +
+            "({precpred(_ctx, 3)}? (ELEMENT_OPTIONS (= p 3))) ('.' (ELEMENT_OPTIONS (= tokenIndex 39))) " +
             "(= y (ID (ELEMENT_OPTIONS (= tokenIndex 43))))))))))))";
         expect(g.ast.toStringTree()).toBe(expectedTree);
 
@@ -139,18 +134,17 @@ describe("TestTokenPositionOptions", () => {
         const parameters = defineConfig({
             grammarFiles: [],
             outputDirectory: "",
-            generators: [tsGenerator],
         });
         g.tool.process({ g, configuration: parameters, genCode: false });
 
         const expectedTree = "(COMBINED_GRAMMAR T (RULES (RULE s (BLOCK (ALT e ';'))) (RULE e (BLOCK (ALT (BLOCK " +
             "(ALT {} ('-' (ELEMENT_OPTIONS (= tokenIndex 49))) (e (ELEMENT_OPTIONS (= tokenIndex 51) (= p 2)))) " +
-            "(ALT (ID (ELEMENT_OPTIONS (= tokenIndex 55))))) (* (BLOCK (ALT ({this.precpred(this.context, 5)}? " +
+            "(ALT (ID (ELEMENT_OPTIONS (= tokenIndex 55))))) (* (BLOCK (ALT ({precpred(_ctx, 5)}? " +
             "(ELEMENT_OPTIONS (= p 5))) (= op (SET ('*' (ELEMENT_OPTIONS (= tokenIndex 24))) ('/' " +
             "(ELEMENT_OPTIONS (= tokenIndex 26))))) (e (ELEMENT_OPTIONS (= tokenIndex 29) (= p 6)))) " +
-            "(ALT ({this.precpred(this.context, 4)}? (ELEMENT_OPTIONS (= p 4))) ('+' (ELEMENT_OPTIONS " +
+            "(ALT ({precpred(_ctx, 4)}? (ELEMENT_OPTIONS (= p 4))) ('+' (ELEMENT_OPTIONS " +
             "(= tokenIndex 35))) (e (ELEMENT_OPTIONS (= tokenIndex 37) (= p 5)))) (ALT " +
-            "({this.precpred(this.context, 3)}? (ELEMENT_OPTIONS (= p 3))) ('.' (ELEMENT_OPTIONS " +
+            "({precpred(_ctx, 3)}? (ELEMENT_OPTIONS (= p 3))) ('.' (ELEMENT_OPTIONS " +
             "(= tokenIndex 43))) (ID (ELEMENT_OPTIONS (= tokenIndex 45)))))))))))";
         expect(g.ast.toStringTree()).toBe(expectedTree);
 

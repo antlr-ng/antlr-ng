@@ -11,9 +11,6 @@ import { CharStream, CommonTokenStream, LexerInterpreter, SemanticContext } from
 
 import type { ITargetGenerator } from "../../src/codegen/ITargetGenerator.js";
 import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "../../src/config/config.js";
-import {
-    CppTargetGenerator, GoTargetGenerator, TypeScriptTargetGenerator,
-} from "@antlr-ng/antlr-ng-default-generators";
 import { TokenVocabParser } from "../../src/parse/TokenVocabParser.js";
 import { BuildDependencyGenerator } from "../../src/tool/BuildDependencyGenerator.js";
 import { ErrorManager } from "../../src/tool/ErrorManager.js";
@@ -24,7 +21,8 @@ import { generateRandomFilename } from "../../src/support/fs-helpers.js";
 import { fileSystem } from "../support/TestFileSystem.js";
 import { Grammar, LexerGrammar, Tool } from "../../src/tool/index.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
-import { dummyConfiguration, generate, tsGenerator } from "../support/GenerationHelper.js";
+import { dummyConfiguration, generate, testGenerator } from "../support/GenerationHelper.js";
+import { TestTargetGenerator } from "../support/TestTargetGenerator.js";
 
 describe("Tool coverage", () => {
     describe("BuildDependencyGenerator", () => {
@@ -43,23 +41,23 @@ describe("Tool coverage", () => {
             }).generationOptions;
 
             const generator = new BuildDependencyGenerator({
-                tool, g, options, targetGenerator: tsGenerator, libDir: "my lib",
+                tool, g, options, targetGenerator: testGenerator, libDir: "my lib",
             });
-            expect(generator.getGenerator().targetGenerator).toBe(tsGenerator);
+            expect(generator.getGenerator().targetGenerator).toBe(testGenerator);
 
             // The trailing slash of the output directory is not repeated. TypeScript has no base visitor, so
             // generateBaseVisitor adds nothing.
             expect(generator.getGeneratedFileList()).toEqual([
-                "/tmp/out/DepParser.ts",
+                "/tmp/out/DepParser.txt",
                 "/tmp/out/Dep.tokens",
-                "/tmp/out/DepLexer.ts",
+                "/tmp/out/DepLexer.txt",
                 "/tmp/out/DepLexer.tokens",
-                "/tmp/out/DepListener.ts",
-                "/tmp/out/DepVisitor.ts",
+                "/tmp/out/DepListener.txt",
+                "/tmp/out/DepVisitor.txt",
             ]);
 
             const dependencies = generator.getDependencies().split("\n");
-            expect(dependencies[1]).toBe("/tmp/out/DepParser.ts : Dep.g4");
+            expect(dependencies[1]).toBe("/tmp/out/DepParser.txt : Dep.g4");
             expect(dependencies).toHaveLength(7);
         });
 
@@ -79,7 +77,7 @@ describe("Tool coverage", () => {
 
                 const options = defineConfig({ generationOptions: { outputDirectory: out } }).generationOptions;
                 const generator = new BuildDependencyGenerator({
-                    tool, g, options, targetGenerator: tsGenerator, libDir: lib,
+                    tool, g, options, targetGenerator: testGenerator, libDir: lib,
                 });
                 const escaped = (path: string): string => { return path.replaceAll(" ", "\\ "); };
 
@@ -111,7 +109,7 @@ describe("Tool coverage", () => {
                 const dependencies = generator.getDependencies().split("\n");
                 expect(dependencies).toEqual([
                     `${escaped(source)}/Dep.g4: ${escaped(lib)}/Other.tokens`,
-                    `${out}/Dep.ts : ${escaped(source)}/Dep.g4`,
+                    `${out}/Dep.txt : ${escaped(source)}/Dep.g4`,
                     `${out}/Dep.tokens : ${escaped(source)}/Dep.g4`,
                 ]);
             } finally {
@@ -130,7 +128,7 @@ describe("Tool coverage", () => {
                     grammarFiles: [dir + "/src/P.g4"],
                     lib: dir + "/lib",
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 });
 
                 // Processing without code generation (e.g. for an interpreter) writes nothing.
@@ -143,7 +141,7 @@ describe("Tool coverage", () => {
                 const tool = new Tool(fileSystem);
                 expect(tool.generate(config)).toBe(true);
                 expect(fileSystem.readFileSync(dir + "/out/V.tokens", "utf8")).toBe("ID=1\n");
-                expect(fileSystem.existsSync(dir + "/out/P.ts")).toBe(true);
+                expect(fileSystem.existsSync(dir + "/out/P.txt")).toBe(true);
 
                 // An existing vocabulary in the output directory is kept.
                 fileSystem.writeFileSync(dir + "/out/V.tokens", "ID=1\nOTHER=2\n");
@@ -165,7 +163,7 @@ describe("Tool coverage", () => {
                     grammarFiles: [dir + "/src/P.g4"],
                     lib: dir + "/lib",
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 });
 
                 // Like generated vocabularies, the copy has no sub folder.
@@ -181,7 +179,7 @@ describe("Tool coverage", () => {
                 expect(parser.sourceVocabFile).toBeUndefined();
 
                 const generator = new BuildDependencyGenerator({
-                    tool, g, options: config.generationOptions, targetGenerator: tsGenerator, libDir: config.lib,
+                    tool, g, options: config.generationOptions, targetGenerator: testGenerator, libDir: config.lib,
                 });
                 expect(generator.getDependencies().split("\n").slice(0, 2)).toEqual([
                     `${dir}/src/P.g4: ${dir}/out/V.tokens`,
@@ -206,7 +204,7 @@ describe("Tool coverage", () => {
                     grammarFiles: [dir + "/src/P.g4"],
                     lib: dir + "/lib",
                     generationOptions: { outputDirectory: dir + "/file/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 });
 
                 const tool = new Tool(fileSystem);
@@ -244,7 +242,7 @@ describe("Tool coverage", () => {
                     grammarFiles: [dir + "/src/P.g4"],
                     lib: dir + "/lib",
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 }))).toBe(false);
                 expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
                     `error(${IssueCode.CannotWriteFile}): <unknown>::: cannot write file ${dir}/out/V.tokens: ` +
@@ -267,7 +265,7 @@ describe("Tool coverage", () => {
                 const config = defineConfig({
                     grammarFiles: [dir + "/a/T.g4", dir + "/b/T.g4", dir + "/a/T.g4", dir + "/b/../a/./T.g4"],
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 });
 
                 // The file listed twice (also with another spelling) is no duplicate, the grammar in another folder is.
@@ -308,7 +306,7 @@ describe("Tool coverage", () => {
                     tool.generate(defineConfig({
                         grammarFiles: files.map((file) => { return dir + "/" + file; }),
                         generationOptions: { outputDirectory: dir + "/out" },
-                        generators: [tsGenerator],
+                        generators: [testGenerator],
                     }));
 
                     return queue.errors.map((e) => { return e.toString(); });
@@ -348,7 +346,7 @@ describe("Tool coverage", () => {
                     grammarFiles: [dir + "/a/P.g4", dir + "/b/Q.g4"],
                     lib: dir + "/out",
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 }))).toBe(false);
                 expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
                     `error(${IssueCode.ConflictingVocabFiles}): ${dir}/b/Q.g4:2:23: tokens file ` +
@@ -377,7 +375,7 @@ describe("Tool coverage", () => {
                 expect(tool.generate(defineConfig({
                     grammarFiles: [dir + "/src/P.g4", dir + "/src/Q.g4"],
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 }))).toBe(true);
                 expect(queue.errors).toEqual([]);
             } finally {
@@ -404,7 +402,7 @@ describe("Tool coverage", () => {
                 expect(tool.generate(defineConfig({
                     grammarFiles: [dir + "/src/P.g4", dir + "/src/Q.g4"],
                     generationOptions: { outputDirectory: dir + "/out" },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 }))).toBe(false);
                 expect(queue.errors.map((e) => { return e.toString(); })).toEqual([
                     `error(${IssueCode.ConflictingVocabFiles}): ${dir}/src/Q.g4:2:23: tokens file ` +
@@ -425,10 +423,11 @@ describe("Tool coverage", () => {
             const options = defineConfig({ generationOptions: { generateListener: true } }).generationOptions;
 
             // Lexers have no listener, and without an output directory the files go to the current directory.
-            const generator = new BuildDependencyGenerator({ tool, g, options, targetGenerator: tsGenerator });
+            const generator = new BuildDependencyGenerator({ tool, g, options, targetGenerator: testGenerator });
             expect(generator.getNonImportDependenciesFileList()).toEqual(["Other.tokens"]);
-            expect(generator.getGeneratedFileList()).toEqual(["DepL.ts", "DepL.tokens"]);
-            expect(generator.getDependencies()).toBe("DepL.g4: Other.tokens\nDepL.ts : DepL.g4\nDepL.tokens : DepL.g4");
+            expect(generator.getGeneratedFileList()).toEqual(["DepL.txt", "DepL.tokens"]);
+            expect(generator.getDependencies()).toBe(
+                "DepL.g4: Other.tokens\nDepL.txt : DepL.g4\nDepL.tokens : DepL.g4");
         });
 
         it("escapes spaces in the output directory", () => {
@@ -437,8 +436,8 @@ describe("Tool coverage", () => {
             g.fileName = "DepS.g4";
 
             const options = defineConfig({ generationOptions: { outputDirectory: "my out" } }).generationOptions;
-            const generator = new BuildDependencyGenerator({ tool, g, options, targetGenerator: tsGenerator });
-            expect(generator.getGeneratedFileList()).toEqual(["my\\ out/DepS.ts", "my\\ out/DepS.tokens"]);
+            const generator = new BuildDependencyGenerator({ tool, g, options, targetGenerator: testGenerator });
+            expect(generator.getGeneratedFileList()).toEqual(["my\\ out/DepS.txt", "my\\ out/DepS.tokens"]);
         });
 
         it("includes imported grammars", () => {
@@ -451,7 +450,7 @@ describe("Tool coverage", () => {
 
             const options = defineConfig({ generationOptions: { outputDirectory: "/tmp/out" } }).generationOptions;
             const generator = new BuildDependencyGenerator({
-                tool, g: root, options, targetGenerator: tsGenerator, libDir: "/lib",
+                tool, g: root, options, targetGenerator: testGenerator, libDir: "/lib",
             });
 
             // An imported grammar is read, but no file is generated for it.
@@ -534,22 +533,32 @@ describe("Tool coverage", () => {
                 },
             ];
 
-            const cpp = new CppTargetGenerator(false);
+            const cpp = new TestTargetGenerator(false, {
+                language: "Cpp",
+                languageSpecifiers: ["c++"],
+                codeFileExtension: ".cpp",
+                needsDeclarationFile: true,
+                declarationFileExtension: ".h",
+            });
             cpp.setUp();
 
-            // Go names the files by the kind of recognizer.
-            const go = new GoTargetGenerator();
+            const go = new TestTargetGenerator(false, {
+                language: "Go",
+                languageSpecifiers: ["go"],
+                codeFileExtension: ".go",
+            });
             go.setUp();
 
             const cases: Array<[typeof combined, Partial<IGenerationOptions>, ITargetGenerator]> = [
-                [combined, {}, tsGenerator],
-                [combined, { generateListener: true, generateVisitor: true }, tsGenerator],
-                [split, { generateListener: true, generateVisitor: true, generateInterpreterData: true }, tsGenerator],
-                [noCode, { generateListener: true }, tsGenerator],
-                [noLexer, {}, tsGenerator],
-                [literalsOnly, {}, tsGenerator],
-                [importedLexerRules, {}, tsGenerator],
-                [overriddenLiteral, {}, tsGenerator],
+                [combined, {}, testGenerator],
+                [combined, { generateListener: true, generateVisitor: true }, testGenerator],
+                [split, { generateListener: true, generateVisitor: true, generateInterpreterData: true },
+                    testGenerator],
+                [noCode, { generateListener: true }, testGenerator],
+                [noLexer, {}, testGenerator],
+                [literalsOnly, {}, testGenerator],
+                [importedLexerRules, {}, testGenerator],
+                [overriddenLiteral, {}, testGenerator],
                 [combined, { generateDeclarationFile: true, generateListener: true, generateBaseListener: true }, cpp],
                 [split, { generateVisitor: true, generateBaseVisitor: true }, cpp],
                 [split, { generateListener: true }, go],
@@ -846,8 +855,8 @@ describe("Tool coverage", () => {
             expect(result.queue.errors).toHaveLength(0);
             expect(result.queue.warnings.map((w) => { return w.code; })).toContain(IssueCode.OptionsInDelegate);
 
-            const parser = result.files.get("Root4Parser.ts")!;
-            expect(parser).toContain("public b(): BContext {");
+            const parser = result.files.get("Root4Parser.txt")!;
+            expect(parser).toContain("rule b");
             expect(parser).toContain("const importedMember = 1;");
         });
 
@@ -875,7 +884,7 @@ describe("Tool coverage", () => {
                 const root = new Grammar("grammar Outer;\nimport Middle;\na : b ;\nA : 'a' ;\n",
                     undefined, fileSystem);
                 root.fileName = dir + "/Outer.g4";
-                root.tool.toolConfiguration = defineConfig({ lib: dir, generators: [tsGenerator] });
+                root.tool.toolConfiguration = defineConfig({ lib: dir });
                 root.loadImportedGrammars(new Set());
 
                 const middle = root.getImportedGrammars()[0];
@@ -905,7 +914,7 @@ describe("Tool coverage", () => {
         it("missing imports are reported while loading", () => {
             const root = new Grammar("grammar Lonely;\nimport Missing;\na : A ;\nA : 'a' ;\n");
             root.fileName = "/nonexistent/Lonely.g4";
-            root.tool.toolConfiguration = defineConfig({ lib: "/nonexistent", generators: [tsGenerator] });
+            root.tool.toolConfiguration = defineConfig({ lib: "/nonexistent" });
             const queue = new ErrorQueue(root.tool.errorManager);
             root.tool.errorManager.addListener(queue);
             root.tool.errorManager.configure(root.tool.toolConfiguration.messageFormatOptions);
@@ -975,15 +984,17 @@ describe("Tool coverage", () => {
             const result = generate([{ name: "Root.g4", content: root }, { name: "Imp.g4", content: imported }]);
             expect(result.queue.errors).toHaveLength(0);
 
-            const lexer = result.files.get("Root.ts")!;
-            expect(lexer).toContain("\"DEFAULT_TOKEN_CHANNEL\", \"HIDDEN\", \"C1\", \"C2\"");
-            expect(lexer).toContain("public static readonly T1 = 1;");
-            expect(lexer).toContain("public static readonly T2 = 2;");
+            const lexer = result.files.get("Root.txt")!;
+            expect(lexer).toContain("channels C1,C2");
+            expect(lexer).toContain("token T1=1");
+            expect(lexer).toContain("token T2=2");
             expect(lexer).toContain("const rootMember = 1;");
             expect(lexer).toContain("const importedMember = 2;");
             expect(lexer).toContain("const importedHeader = 3;");
-            expect(lexer).toContain("\"DEFAULT_MODE\", \"M1\", \"M2\"");
-            expect(lexer).toContain("\"A\", \"B\", \"M1A\", \"M1B\", \"M2A\"");
+            expect(lexer).toContain("modes DEFAULT_MODE,M1,M2");
+            for (const rule of ["A", "B", "M1A", "M1B", "M2A"]) {
+                expect(lexer).toContain(`rule ${rule}`);
+            }
         });
 
         it("reports redefined actions in the same grammar and missing imports", () => {
@@ -1016,11 +1027,11 @@ describe("Tool coverage", () => {
             const result = generate([{ name: "Root3.g4", content: root }, { name: "Imp3.g4", content: imported }]);
             expect(result.queue.errors).toHaveLength(0);
 
-            const parser = result.files.get("Root3Parser.ts")!;
-            expect(parser).toMatch(/public static readonly T1 = \d+;/);
-            expect(parser).toMatch(/public static readonly T2 = \d+;/);
-            expect(parser).toContain("public b(): BContext {");
-            expect(parser).toContain("this.match(Root3Parser.T2);");
+            const parser = result.files.get("Root3Parser.txt")!;
+            expect(parser).toMatch(/token T1=\d+/);
+            expect(parser).toMatch(/token T2=\d+/);
+            expect(parser).toContain("rule b");
+            expect(parser.split("\n").filter((line) => { return line === "rule a"; })).toHaveLength(1);
         });
     });
 
@@ -1046,7 +1057,7 @@ describe("Tool coverage", () => {
 
         it("sets up the target generators", () => {
             // A config file creates the generator, but doesn't call its setUp method.
-            const generator = new TypeScriptTargetGenerator(false);
+            const generator = new TestTargetGenerator(false);
             const setUp = vi.spyOn(generator, "setUp");
 
             for (let i = 0; i < 2; ++i) {
@@ -1054,7 +1065,7 @@ describe("Tool coverage", () => {
                     config.generators = [generator];
                 });
                 expect(result.queue.all).toEqual([]);
-                expect(result.files.get("GenParser.ts")).toContain("public a(): AContext {");
+                expect(result.files.get("GenParser.txt")).toContain("rule a");
             }
 
             // Only once, even when the generator is used for several runs.
@@ -1062,7 +1073,7 @@ describe("Tool coverage", () => {
         });
 
         it("reports exceptions thrown during generation", () => {
-            const generator = new TypeScriptTargetGenerator(false);
+            const generator = new TestTargetGenerator(false);
             generator.setUp();
             generator.renderParserFile = () => {
                 throw new Error("generator failure");

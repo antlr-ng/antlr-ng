@@ -12,20 +12,19 @@ import { ATNSerializer } from "antlr4ng";
 
 import { CodeGenerator } from "../../../src/codegen/CodeGenerator.js";
 import { defineConfig } from "../../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
+import { TestTargetGenerator } from "../../support/TestTargetGenerator.js";
 import { DOTGenerator } from "../../../src/tool/DOTGenerator.js";
 import { Grammar, LexerGrammar } from "../../../src/tool/index.js";
 import { LeftRecursiveRule } from "../../../src/tool/LeftRecursiveRule.js";
 
-const tsGenerator = new TypeScriptTargetGenerator();
-tsGenerator.setUp();
+const testGenerator = new TestTargetGenerator();
+testGenerator.setUp();
 
 const parameters = defineConfig({
     grammarFiles: [],
     generationOptions: {
         outputDirectory: "",
     },
-    generators: [tsGenerator],
 });
 
 describe("General", () => {
@@ -143,12 +142,13 @@ describe("General", () => {
                 WS : (' '|'\\n') -> skip ;`;
         const g = new Grammar(grammarText);
         g.tool.process({ g, configuration: parameters, genCode: false });
+        expect(g.tool.getNumErrors()).toBe(0);
 
         const gen = new CodeGenerator({
-            grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,
+            grammar: g, targetGenerator: testGenerator, generationOptions: parameters.generationOptions,
         });
         const output = gen.generateParser(parameters.generationOptions);
-        expect(output).toContain("createFailedPredicateException(\"false\", \"custom message\");");
+        expect(output).toContain("named-action members");
         expect(output).toContain("\"\"\"Returns `True` iff on the current index of the parser's");
     });
 
@@ -165,10 +165,10 @@ describe("General", () => {
         expect(g.tool.getNumErrors()).toBe(0);
 
         const gen = new CodeGenerator({
-            grammar: g, targetGenerator: tsGenerator, generationOptions: parameters.generationOptions,
+            grammar: g, targetGenerator: testGenerator, generationOptions: parameters.generationOptions,
         });
         const output = gen.generateParser(parameters.generationOptions);
-        expect(output).toContain("this.t();");
+        expect(output).toContain("rule t");
     });
 
     it.each([

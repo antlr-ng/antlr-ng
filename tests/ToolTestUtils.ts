@@ -7,28 +7,19 @@
 
 import { expect } from "vitest";
 
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { existsSync, symlinkSync, writeFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
-import { homedir } from "node:os";
-
 import {
-    ATN, ATNDeserializer, ATNSerializer, CharStream, CommonTokenStream, escapeWhitespace, Lexer, LexerATNSimulator,
-    ParseTree, PredictionMode, Token, type Parser
+    ATN, ATNDeserializer, ATNSerializer, CharStream, escapeWhitespace, Lexer, LexerATNSimulator, ParseTree, Token,
+    type Parser,
 } from "antlr4ng";
 
 import { Constants } from "../src/Constants.js";
 import { LexerATNFactory } from "../src/automata/LexerATNFactory.js";
 import { ParserATNFactory } from "../src/automata/ParserATNFactory.js";
 import { defineConfig, type IGenerationOptions, type IToolConfiguration } from "../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { SemanticPipeline } from "../src/semantics/SemanticPipeline.js";
-import { copyFolderFromMemFs } from "../cli/node-fs-helpers.js";
 import { generateRandomFilename } from "../src/support/fs-helpers.js";
-import type { Constructor } from "../src/support/helpers.js";
 import { fileSystem } from "./support/TestFileSystem.js";
+import { TestTargetGenerator } from "./support/TestTargetGenerator.js";
 import { ToolListener } from "../src/tool/ToolListener.js";
 import { Tool, type Grammar, type LexerGrammar } from "../src/tool/index.js";
 import { ErrorQueue } from "./support/ErrorQueue.js";
@@ -38,31 +29,6 @@ export type MethodKeys<T extends Parser> = {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     [K in keyof T]: T[K] extends Function ? K : never
 }[keyof T];
-
-export interface IRunOptions {
-    grammarFileName: string;
-    grammarStr: string;
-    parserName?: string;
-    lexerName: string;
-    grammarName: string;
-    useListener: boolean;
-    useVisitor: boolean;
-    startRuleName?: string;
-    input: string;
-    profile: boolean;
-    showDiagnosticErrors: boolean;
-    traceATN: boolean;
-    showDFA: boolean;
-    superClass?: string;
-    predictionMode: PredictionMode;
-    buildParseTree: boolean;
-    forceAtn: boolean;
-}
-
-export interface ICapturedOutput {
-    output: string;
-    error: string;
-}
 
 export const xpathTestGrammar =
     "grammar Expr;\n" +
@@ -96,79 +62,11 @@ export const xpathTestGrammar =
     "WS  :   [ \\t]+ -> skip ; // toss out whitespace\n"
     ;
 
-const tsGenerator = new TypeScriptTargetGenerator(false);
-tsGenerator.setUp();
+const testGenerator = new TestTargetGenerator(false);
+testGenerator.setUp();
 
-/**
- * This class generates test parsers/lexers in the virtual filesystem, but executes them on the physical file system,
- * as we need to let tsx compile sources.
- * The class takes care to keep physical and virtual file systems in sync.
- */
+/** Helper methods for running the tool and inspecting grammars in tests. */
 export class ToolTestUtils {
-    public static expandTilde(filepath: string): string {
-        const home = homedir();
-
-        if (filepath.charCodeAt(0) === 126 /* ~ */) {
-            if (filepath.charCodeAt(1) === 43 /* + */) {
-                return join(process.cwd(), filepath.slice(2));
-            }
-
-            return home ? join(home, filepath.slice(1)) : filepath;
-        }
-
-        return filepath;
-    };
-
-    public static async execLexer(grammarFileName: string, grammarStr: string, lexerName: string, input: string,
-        workingDir: string): Promise<ErrorQueue> {
-        const runOptions = this.createOptionsForToolTests(grammarFileName, grammarStr, undefined, lexerName, false,
-            false, undefined, input, false, false);
-
-        return await ToolTestUtils.execRecognizer(runOptions, workingDir);
-    }
-
-    public static async execParser(grammarFileName: string, grammarStr: string, parserName: string, lexerName: string,
-        startRuleName: string, input: string, profile: boolean, showDiagnosticErrors: boolean,
-        workingDir: string): Promise<ErrorQueue> {
-        const runOptions = this.createOptionsForToolTests(grammarFileName, grammarStr, parserName, lexerName,
-            false, false, startRuleName, input, profile, showDiagnosticErrors);
-
-        return await ToolTestUtils.execRecognizer(runOptions, workingDir);
-    }
-
-    public static createOptionsForToolTests(grammarFileName: string, grammarStr: string, parserName: string | undefined,
-        lexerName: string, useListener: boolean, useVisitor: boolean, startRuleName: string | undefined,
-        input: string, profile: boolean, showDiagnosticErrors: boolean): IRunOptions {
-        const isCombinedGrammar = parserName != null;
-        let grammarName;
-        if (isCombinedGrammar) {
-            grammarName = lexerName.endsWith("Lexer")
-                ? lexerName.substring(0, lexerName.length - "Lexer".length)
-                : lexerName;
-        } else {
-            grammarName = lexerName!;
-        }
-
-        return {
-            grammarFileName,
-            grammarStr,
-            parserName,
-            lexerName,
-            grammarName,
-            useListener,
-            useVisitor,
-            startRuleName,
-            input,
-            profile,
-            showDiagnosticErrors,
-            traceATN: false,
-            showDFA: false,
-            predictionMode: PredictionMode.LL,
-            buildParseTree: true,
-            forceAtn: false,
-        };
-    }
-
     public static testErrors(pairs: string[], ignoreWarnings = false): void {
         for (let i = 0; i < pairs.length; i += 2) {
             const grammarStr = pairs[i];
@@ -185,7 +83,7 @@ export class ToolTestUtils {
                     generationOptions: {
                         outputDirectory: tempTestDir,
                     },
-                    generators: [tsGenerator],
+                    generators: [testGenerator],
                 });
 
                 const queue = this.antlrOnString(parameters, grammarStr, false);
@@ -213,53 +111,6 @@ export class ToolTestUtils {
         }
     }
 
-    public static async setupRecognizers(runOptions: IRunOptions, workDir: string): Promise<[Lexer, Parser]> {
-        await this.setupRuntime(workDir);
-
-        // Assuming a combined grammar here. Write the grammar file and run the code generation.
-        // Prepare the virtual filesystem to do the generation.
-        fileSystem.mkdirSync(workDir, { recursive: true });
-        fileSystem.writeFileSync(join(workDir, runOptions.grammarFileName), runOptions.grammarStr);
-
-        try {
-            const parameters = defineConfig({
-                forceAtn: runOptions.forceAtn,
-                grammarFiles: [workDir + "/" + runOptions.grammarFileName],
-                generationOptions: {
-                    outputDirectory: workDir,
-                    generateListener: runOptions.useListener,
-                    generateVisitor: runOptions.useVisitor,
-                },
-                generators: [tsGenerator],
-            });
-            const queue = this.antlrOnString(parameters, runOptions.grammarStr, false);
-            expect(queue.errors.length).toBe(0);
-
-            // Copy generated files from the virtual filesystem to the physical filesystem.
-            const generatedFiles = fileSystem.readdirSync(workDir, "utf-8");
-            for (const file of generatedFiles) {
-                if (file.endsWith(".ts")) {
-                    writeFileSync(join(workDir, file), fileSystem.readFileSync(join(workDir, file), "utf8"));
-                }
-            }
-
-            const lexerConstructor = await this.importClass<Lexer>(join(workDir, runOptions.lexerName + ".js"),
-                runOptions.lexerName);
-            const parserConstructor = await this.importClass<Parser>(join(workDir, runOptions.parserName + ".js"),
-                runOptions.parserName!);
-
-            const lexer = new lexerConstructor(CharStream.fromString(runOptions.input));
-            const tokens = new CommonTokenStream(lexer);
-            const parser = new parserConstructor(tokens);
-            parser.removeErrorListeners();
-
-            return [lexer, parser];
-        } finally {
-            fileSystem.rmSync(workDir, { recursive: true });
-        }
-
-    }
-
     public static getFilenameFromFirstLineOfGrammar(line: string): string {
         let fileName = "A" + Constants.GrammarExtension;
         const grIndex = line.lastIndexOf("grammar");
@@ -284,7 +135,7 @@ export class ToolTestUtils {
         ToolTestUtils.semanticProcess(g, options);
         expect(g.tool.getNumErrors()).toBe(0);
 
-        const f = g.isLexer() ? new LexerATNFactory(g as LexerGrammar, tsGenerator) : new ParserATNFactory(g);
+        const f = g.isLexer() ? new LexerATNFactory(g as LexerGrammar) : new ParserATNFactory(g);
 
         g.atn = f.createATN();
         expect(g.tool.getNumErrors()).toBe(0);
@@ -328,7 +179,7 @@ export class ToolTestUtils {
         if (!g.ast.hasErrors) {
             const tool = new Tool(fileSystem);
             const sem = new SemanticPipeline(g);
-            sem.process(tsGenerator, options);
+            sem.process(undefined, options);
             for (const imp of g.getImportedGrammars()) {
                 tool.processNonCombinedGrammar({ g: imp, genCode: false });
             }
@@ -349,52 +200,12 @@ export class ToolTestUtils {
     }
 
     /**
-     * Runs the given callback in a context where console.log and process.stdout.write is captured
-     * and returns the output.
+     * Renders a parse tree as a string.
      *
-     * @param func The callback to execute.
+     * @param t The parse tree to render.
+     * @param nodeTextProvider Provides the text for tree nodes.
      *
-     * @returns The output of console.log, while running the callback.
-     */
-    public static async captureTerminalOutput(func: () => Promise<void>): Promise<ICapturedOutput> {
-        const log = console.log;
-        const error = console.error;
-        const write = process.stdout.write; // eslint-disable-line @typescript-eslint/unbound-method
-
-        const result: ICapturedOutput = {
-            output: "",
-            error: ""
-        };
-
-        console.log = (message: string): void => {
-            result.output += message + "\n";
-        };
-
-        console.error = (message: string): void => {
-            result.error += message + "\n";
-        };
-
-        process.stdout.write = (chunk): boolean => {
-            result.output += chunk.toString();
-
-            return true;
-        };
-
-        try {
-            await func();
-        } finally {
-            console.log = log;
-            console.error = error;
-
-            process.stdout.write = write;
-        }
-
-        return result;
-    }
-
-    /**
-     * Print out a whole tree in LISP form. Arg nodeTextProvider is used on the
-     * node payloads to get the text for the nodes.
+     * @returns The string representation of the parse tree.
      */
     public static toStringTree(t: ParseTree | null, nodeTextProvider: InterpreterTreeTextProvider): string {
         if (t === null) {
@@ -429,86 +240,4 @@ export class ToolTestUtils {
             throw new Error(`Method ${methodName} is not a function`);
         }
     };
-
-    /**
-     * Executes the recognizer for the given run options and returns the error queue. This must happen on the
-     * physical file system, to allow tsx to transpile the sources.
-     *
-     * @param runOptions Everything needed to run the recognizer.
-     * @param workDir The physical working directory to use.
-     *
-     * @returns The error queue.
-     */
-    private static async execRecognizer(runOptions: IRunOptions, workDir: string): Promise<ErrorQueue> {
-        await this.setupRuntime(workDir);
-
-        // Prepare the virtual filesystem to do the generation.
-        fileSystem.mkdirSync(workDir, { recursive: true });
-        fileSystem.writeFileSync(join(workDir, runOptions.grammarFileName), runOptions.grammarStr);
-
-        const parameters = defineConfig({
-            grammarFiles: [join(workDir, runOptions.grammarFileName)],
-            generationOptions: {
-                outputDirectory: workDir,
-                generateListener: runOptions.useListener,
-                generateVisitor: runOptions.useVisitor,
-            },
-            generators: [tsGenerator],
-        });
-        const queue = this.antlrOnFile(parameters, false);
-        this.writeTestFile(workDir, runOptions);
-        writeFileSync(join(workDir, "input"), runOptions.input);
-
-        // Copy generated files from the virtual filesystem to the physical filesystem.
-        copyFolderFromMemFs(fileSystem, workDir, workDir, false, /\.ts/);
-
-        const testName = join(workDir, "Test.js");
-
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const { main } = await import(testName);
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-        main(runOptions.input);
-
-        return queue;
-    }
-
-    /** Generates the TypeScript test file to run the generated parser + lexer files. */
-    private static writeTestFile(workDir: string, runOptions: IRunOptions): void {
-        const mode = runOptions.predictionMode === PredictionMode.LL ? "LL" :
-            runOptions.predictionMode === PredictionMode.SLL ? "SLL" : "LL_EXACT_AMBIG_DETECTION";
-
-        const testContent = tsGenerator.renderTestFile(
-            runOptions.grammarName,
-            runOptions.lexerName,
-            runOptions.parserName ?? undefined,
-            runOptions.startRuleName,
-            runOptions.showDiagnosticErrors,
-            runOptions.traceATN,
-            runOptions.profile,
-            runOptions.showDFA,
-            runOptions.useListener,
-            runOptions.useVisitor,
-            mode,
-            runOptions.buildParseTree
-        );
-
-        writeFileSync(join(workDir, "Test.ts"), testContent);
-    }
-
-    private static async importClass<T>(fileName: string, className: string): Promise<Constructor<T>> {
-        const module = await import(fileName) as Record<string, Constructor<T>>;
-
-        return module[className];
-    }
-
-    private static async setupRuntime(workDir: string): Promise<void> {
-        // Symbolic link to antlr4ts in the node_modules directory.
-        const antlr4ngTarget = join(workDir, "node_modules/antlr4ng");
-
-        if (!existsSync(antlr4ngTarget)) {
-            const antlr4tsSource = fileURLToPath(new URL("../node_modules/antlr4ng/", import.meta.url));
-            await mkdir(join(workDir, "node_modules"), { recursive: true });
-            symlinkSync(antlr4tsSource, antlr4ngTarget, "dir");
-        }
-    }
 }

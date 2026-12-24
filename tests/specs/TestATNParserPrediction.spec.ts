@@ -12,20 +12,17 @@ import { describe, expect, it } from "vitest";
 import { DFA, Lexer, LexerATNSimulator, ParserRuleContext, PredictionContextCache } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { LeftRecursiveRule } from "../../src/tool/LeftRecursiveRule.js";
 import { MockIntTokenStream } from "../support/MockIntTokenStream.js";
 import { ParserInterpreterForTesting } from "../support/ParserInterpreterForTesting.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 
-const tsGenerator = new TypeScriptTargetGenerator();
 const testParameters = defineConfig({
     grammarFiles: [],
     generationOptions: {
         outputDirectory: "",
     },
-    generators: [tsGenerator]
 });
 
 describe("TestATNParserPrediction", () => {

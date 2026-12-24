@@ -266,12 +266,21 @@ export class OutputModelController {
             const altInfo = altInfos[i];
 
             if (altInfo.altLabel !== undefined) {
-                code = targetGenerator.renderRecRuleLabeledAltStartAction(
-                    parser.name, r.name, altInfo.altLabel, altInfo.leftRecursiveRuleRefLabel, altInfo.isListLabel,
-                );
+                code = targetGenerator.renderRecRuleLabeledAltStartAction({
+                    parserName: parser.name,
+                    ruleName: r.name,
+                    currentAltLabel: altInfo.altLabel,
+                    label: altInfo.leftRecursiveRuleRefLabel,
+                    isListLabel: altInfo.isListLabel,
+                });
             } else {
-                code = targetGenerator.renderRecRuleAltStartAction(parser.name, r.name, r.name,
-                    altInfo.leftRecursiveRuleRefLabel, altInfo.isListLabel);
+                code = targetGenerator.renderRecRuleAltStartAction({
+                    parserName: parser.name,
+                    ruleName: r.name,
+                    ctxName: r.name,
+                    label: altInfo.leftRecursiveRuleRefLabel,
+                    isListLabel: altInfo.isListLabel,
+                });
             }
 
             const decl = ruleFunction.altLabelCtxs!.get(altInfo.altLabel!)!;

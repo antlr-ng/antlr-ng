@@ -82,7 +82,7 @@ export class CodeGenerator {
 
         const model = this.createController(options.atn).buildLexerOutputModel(declaration);
 
-        return this.targetGenerator.renderLexerFile(model, declaration, options);
+        return this.targetGenerator.renderLexerFile({ file: model, declaration, options });
     }
 
     public generateParser(options: IGenerationOptions, declaration?: boolean): string {
@@ -92,7 +92,7 @@ export class CodeGenerator {
         const model = this.createController(this.g.tool.toolConfiguration.forceAtn)
             .buildParserOutputModel(declaration, options);
 
-        return this.targetGenerator.renderParserFile(model, declaration, options);
+        return this.targetGenerator.renderParserFile({ file: model, declaration, options });
     }
 
     public generateListener(options: IGenerationOptions, declaration?: boolean): string {
@@ -101,7 +101,7 @@ export class CodeGenerator {
 
         const model = this.createController().buildListenerOutputModel(declaration);
 
-        return this.targetGenerator.renderListenerFile(model, declaration, options);
+        return this.targetGenerator.renderListenerFile({ file: model, declaration, options });
     }
 
     public generateBaseListener(options: IGenerationOptions, declaration?: boolean): string {
@@ -110,7 +110,7 @@ export class CodeGenerator {
 
         const model = this.createController().buildBaseListenerOutputModel(declaration);
 
-        return this.targetGenerator.renderBaseListenerFile(model, declaration, options);
+        return this.targetGenerator.renderBaseListenerFile({ file: model, declaration, options });
     }
 
     public generateVisitor(options: IGenerationOptions, declaration?: boolean): string {
@@ -119,7 +119,7 @@ export class CodeGenerator {
 
         const model = this.createController().buildVisitorOutputModel(declaration);
 
-        return this.targetGenerator.renderVisitorFile(model, declaration, options);
+        return this.targetGenerator.renderVisitorFile({ file: model, declaration, options });
     }
 
     public generateBaseVisitor(options: IGenerationOptions, declaration?: boolean): string {
@@ -128,7 +128,7 @@ export class CodeGenerator {
 
         const model = this.createController().buildBaseVisitorOutputModel(declaration);
 
-        return this.targetGenerator.renderBaseVisitorFile(model, declaration, options);
+        return this.targetGenerator.renderBaseVisitorFile({ file: model, declaration, options });
     }
 
     public generateInterpreterData(g: Grammar): void {
@@ -301,8 +301,11 @@ export class CodeGenerator {
     }
 
     public getRecognizerFileName(declarationFile?: boolean): string {
-        return this.targetGenerator.getRecognizerFileName(declarationFile ?? false, this.g.getRecognizerName(),
-            this.g.isLexer());
+        return this.targetGenerator.getRecognizerFileName({
+            forDeclarationFile: declarationFile ?? false,
+            recognizerName: this.g.getRecognizerName(),
+            isLexer: this.g.isLexer(),
+        });
     }
 
     public getListenerFileName(declarationFile?: boolean): string {

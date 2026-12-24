@@ -12,7 +12,7 @@ import { ErrorManager } from "../../src/tool/ErrorManager.js";
 import type { Issue } from "../../src/tool/Issue.js";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
-import { tsGenerator } from "../support/GenerationHelper.js";
+import { testGenerator } from "../support/GenerationHelper.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 
 /**
@@ -30,7 +30,7 @@ const process = (fileName: string, grammar: string): Issue[] => {
         const parameters = defineConfig({
             grammarFiles: [dir + "/" + fileName],
             generationOptions: { outputDirectory: dir },
-            generators: [tsGenerator],
+            generators: [testGenerator],
         });
 
         return ToolTestUtils.antlrOnString(parameters, grammar, false).all;

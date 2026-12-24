@@ -5,9 +5,11 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
     resolve: {
         alias: {
-            // Use the tool sources for generators during development, so they share the tool's model classes instead
-            // of loading a second copy from the built package.
             "@antlr-ng/antlr-ng": fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+            // The legacy command line loads the default generators dynamically. Tests use lightweight local
+            // generators instead of the separate default generators package.
+            "@antlr-ng/antlr-ng-default-generators": fileURLToPath(
+                new URL("./tests/support/DefaultTestGenerators.ts", import.meta.url)),
         },
     },
     test: {

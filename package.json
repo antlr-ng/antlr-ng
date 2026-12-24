@@ -52,7 +52,6 @@
         "@unicode/unicode-16.0.0": "2.1.1",
         "@vitest/coverage-v8": "5.1.2",
         "antlr-ng": "1.0.10",
-        "@antlr-ng/antlr-ng-default-generators": "file:../antlr-ng-default-generators",
         "esbuild": "0.28.2",
         "eslint": "10.16.0",
         "eslint-plugin-jsdoc": "65.7.5",

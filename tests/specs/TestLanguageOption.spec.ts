@@ -6,11 +6,14 @@
 import { describe, expect, it } from "vitest";
 
 import { supportsLanguage } from "../../src/codegen/TargetLanguage.js";
-import {
-    CppTargetGenerator, JavaTargetGenerator, TypeScriptTargetGenerator,
-} from "@antlr-ng/antlr-ng-default-generators";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { generate, type IGenerationResult } from "../support/GenerationHelper.js";
+import { TestTargetGenerator } from "../support/TestTargetGenerator.js";
+
+const makeGenerator = (language: string, languageSpecifiers: string[], codeFileExtension: string):
+    TestTargetGenerator => {
+    return new TestTargetGenerator(false, { language, languageSpecifiers, codeFileExtension });
+};
 
 /**
  * Generates a combined grammar with the TypeScript and the C++ generator.
@@ -23,7 +26,10 @@ const generateWithTsAndCpp = (language?: string): IGenerationResult => {
     const options = language === undefined ? "" : `options { language = ${language}; }\n`;
 
     return generate(`grammar T;\n${options}s : ID ;\nID : [a-z]+ ;\n`, {}, (config) => {
-        config.generators = [new TypeScriptTargetGenerator(), new CppTargetGenerator()];
+        config.generators = [
+            makeGenerator("TypeScript", ["ts"], ".ts"),
+            makeGenerator("Cpp", ["c++"], ".cpp"),
+        ];
     });
 };
 
@@ -90,7 +96,10 @@ describe("The language option", () => {
             { name: "A.g4", content: "grammar A;\noptions { language = Java; }\na : 'a' ;\n" },
             { name: "B.g4", content: "grammar B;\nb : 'b' ;\n" },
         ], {}, (config) => {
-            config.generators = [new TypeScriptTargetGenerator(), new JavaTargetGenerator()];
+            config.generators = [
+                makeGenerator("TypeScript", ["ts"], ".ts"),
+                makeGenerator("Java", ["java"], ".java"),
+            ];
         });
         expect(errors(result)).toEqual([]);
         expect(generatedFiles(result).filter((name) => { return !name.endsWith(".tokens"); })).toEqual([

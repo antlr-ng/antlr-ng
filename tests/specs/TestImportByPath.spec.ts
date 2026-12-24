@@ -19,7 +19,7 @@ import { Tool } from "../../src/Tool.js";
 import { Grammar } from "../../src/tool/Grammar.js";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
-import { tsGenerator } from "../support/GenerationHelper.js";
+import { testGenerator } from "../support/GenerationHelper.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 
 describe("Imports by path", () => {
@@ -57,7 +57,7 @@ describe("Imports by path", () => {
      */
     const run = (fileName: string, lib?: string): ErrorQueue => {
         return ToolTestUtils.antlrOnFile(defineConfig({
-            generators: [tsGenerator],
+            generators: [testGenerator],
             generationOptions: { outputDirectory: `${dir}/out` },
             grammarFiles: [`${dir}/${fileName}`],
             lib: lib === undefined ? undefined : `${dir}/${lib}`,
@@ -81,7 +81,7 @@ describe("Imports by path", () => {
 
         const queue = run("main/M.g4");
         expect(queue.all).toEqual([]);
-        expect(generated("MLexer.ts")).toContain("LETTER");
+        expect(generated("MLexer.txt")).toContain("LETTER");
     });
 
     it("mixes name and path imports", () => {
@@ -94,9 +94,9 @@ describe("Imports by path", () => {
         const queue = run("M.g4");
         expect(queue.all).toEqual([]);
 
-        const parser = generated("MParser.ts");
-        expect(parser).toContain("public a()");
-        expect(parser).toContain("public b()");
+        const parser = generated("MParser.txt");
+        expect(parser).toContain("rule a");
+        expect(parser).toContain("rule b");
     });
 
     it("loads a grammar imported twice only once", () => {
@@ -110,7 +110,7 @@ describe("Imports by path", () => {
 
         const queue = run("M.g4");
         expect(queue.all).toEqual([]);
-        expect(generated("MParser.ts")).toContain("public c()");
+        expect(generated("MParser.txt")).toContain("rule c");
     });
 
     it("keeps grammars with the same name in different files apart", () => {
@@ -123,9 +123,9 @@ describe("Imports by path", () => {
         const queue = run("M.g4");
         expect(queue.all).toEqual([]);
 
-        const parser = generated("MParser.ts");
-        expect(parser).toContain("public a()");
-        expect(parser).toContain("public b()");
+        const parser = generated("MParser.txt");
+        expect(parser).toContain("rule a");
+        expect(parser).toContain("rule b");
     });
 
     it("ignores circular imports", () => {
@@ -175,7 +175,7 @@ describe("Imports by path", () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => { /**/ });
         try {
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: { outputDirectory: `file://${dir}/out/`, generateDependencies: true },
                 grammarFiles: [`${dir}/main/M.g4`],
             }), false);
@@ -205,7 +205,7 @@ describe("Imports by path", () => {
 
         const queue = run("M.g4", "lib/");
         expect(queue.all).toEqual([]);
-        expect(generated("MParser.ts").split("/* S members */")).toHaveLength(2);
+        expect(generated("MParser.txt").split("/* S members */")).toHaveLength(2);
     });
 
     it("does not confuse a path import with a name import of the same grammar name", () => {
@@ -220,10 +220,10 @@ describe("Imports by path", () => {
         const queue = run("M.g4");
         expect(queue.all).toEqual([]);
 
-        const parser = generated("MParser.ts");
-        expect(parser).toContain("public a()");
-        expect(parser).toContain("public b()");
-        expect(parser).toContain("public c()");
+        const parser = generated("MParser.txt");
+        expect(parser).toContain("rule a");
+        expect(parser).toContain("rule b");
+        expect(parser).toContain("rule c");
     });
 
     it("loads the imports of a shared grammar again for each root grammar", () => {
@@ -236,12 +236,12 @@ describe("Imports by path", () => {
         });
 
         const queue = ToolTestUtils.antlrOnFile(defineConfig({
-            generators: [tsGenerator],
+            generators: [testGenerator],
             generationOptions: { outputDirectory: `${dir}/out` },
             grammarFiles: [`${dir}/X.g4`, `${dir}/Y.g4`],
         }), false);
         expect(queue.all).toEqual([]);
-        expect(generated("YParser.ts")).toContain("public a()");
+        expect(generated("YParser.txt")).toContain("rule a");
     });
 
     it("makes the current root grammar the root of a shared grammar", () => {
@@ -265,7 +265,7 @@ describe("Imports by path", () => {
 
         try {
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: { outputDirectory: `${dir}/out` },
                 grammarFiles: [`${dir}/X.g4`, `${dir}/Y.g4`],
             }), false);
@@ -276,7 +276,7 @@ describe("Imports by path", () => {
 
         expect(roots.get("X:S")).toBe("X");
         expect(roots.get("Y:S")).toBe("Y");
-        expect(generated("YParser.ts")).toContain("YParser.NEW");
+        expect(generated("YParser.txt")).toContain("token NEW");
     });
 
     it("identifies a file found by name relative to the file system root", () => {
@@ -290,13 +290,13 @@ describe("Imports by path", () => {
                 "grammar S;\n@members {/* S members */}\na : X ;\nX : 'x' ;\n");
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: { outputDirectory: `${dir}/out` },
                 grammarFiles: [`${absoluteDir}/M.g4`],
                 lib: `${relativeDir}/lib`,
             }), false);
             expect(queue.all).toEqual([]);
-            expect(generated("MParser.ts").split("/* S members */")).toHaveLength(2);
+            expect(generated("MParser.txt").split("/* S members */")).toHaveLength(2);
         } finally {
             fileSystem.rmSync(absoluteDir, { recursive: true, force: true });
         }
@@ -337,7 +337,7 @@ describe("Imports by path", () => {
         try {
             const queue = run("M.g4");
             expect(queue.all).toEqual([]);
-            expect(generated("MParser.ts")).toContain(`public r${layers - 1}b()`);
+            expect(generated("MParser.txt")).toContain(`rule r${layers - 1}b`);
 
             // Called a few times for the root grammar, not once per import path.
             expect(getAll.mock.calls.length).toBeLessThan(layers);
@@ -489,12 +489,12 @@ describe("copyImportedGrammarsToMemFs", () => {
             const queue = new ErrorQueue(tool.errorManager);
             tool.errorManager.addListener(queue);
             expect(tool.generate(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: { outputDirectory: `${dir}/out` },
                 grammarFiles: [`${dir}/M.g4`],
             }))).toBe(true);
             expect(queue.all).toEqual([]);
-            const parser = readFileSync(`${dir}/out/MParser.ts`, "utf-8");
+            const parser = readFileSync(`${dir}/out/MParser.txt`, "utf-8");
             expect(parser.split("/* S members */")).toHaveLength(2);
         } finally {
             rmSync(dir, { recursive: true, force: true });

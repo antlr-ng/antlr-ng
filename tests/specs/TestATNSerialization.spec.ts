@@ -10,16 +10,13 @@ import { describe, expect, it } from "vitest";
 import { ATNDeserializer, ATNSerializer } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { ATNDescriber } from "../support/ATNDescriber.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 
-const tsGenerator = new TypeScriptTargetGenerator();
 const testParameters = defineConfig({
     grammarFiles: [],
     outputDirectory: "",
-    generators: [tsGenerator]
 });
 
 describe("TestATNSerialization", () => {

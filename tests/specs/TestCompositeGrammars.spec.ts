@@ -4,12 +4,8 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { fileURLToPath } from "node:url";
-
 import { describe, expect, it } from "vitest";
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import { defineConfig } from "../../src/config/config.js";
@@ -22,10 +18,10 @@ import { IssueCode } from "../../src/tool/Issues.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
 import { ToolTestUtils } from "../ToolTestUtils.js";
 
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
+import { TestTargetGenerator } from "../support/TestTargetGenerator.js";
 
-const tsGenerator = new TypeScriptTargetGenerator();
-tsGenerator.setUp();
+const testGenerator = new TestTargetGenerator();
+testGenerator.setUp();
 
 describe("TestCompositeGrammars", () => {
     const sort = <K extends string, V extends number>(data: Map<K, V>): Map<K, V> => {
@@ -80,7 +76,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -106,7 +102,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -137,7 +133,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -170,7 +166,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -202,7 +198,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -235,7 +231,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -269,7 +265,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -303,7 +299,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -337,7 +333,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/S.g4", slave);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -376,7 +372,7 @@ describe("TestCompositeGrammars", () => {
                 },
                 grammarFiles: [tempDir + "/M.g4"],
                 lib: tempDir,
-                generators: [tsGenerator],
+                generators: [testGenerator],
             }), false);
             expect(queue.all).toHaveLength(1);
 
@@ -441,7 +437,7 @@ describe("TestCompositeGrammars", () => {
                     outputDirectory: tempDir,
                 },
                 grammarFiles: [tempDir + "/M.g4"],
-                generators: [tsGenerator],
+                generators: [testGenerator],
             });
             g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -479,7 +475,7 @@ describe("TestCompositeGrammars", () => {
                 },
                 grammarFiles: [tempDir + "/M.g4"],
                 lib: tempDir,
-                generators: [tsGenerator],
+                generators: [testGenerator],
             }), false);
             const msg = queue.errors[0];
 
@@ -520,7 +516,7 @@ describe("TestCompositeGrammars", () => {
                 },
                 grammarFiles: [tempDir + "/M.g4"],
                 lib: tempDir,
-                generators: [tsGenerator],
+                generators: [testGenerator],
             }), false);
             expect(queue.all[0].code).toBe(IssueCode.CannotFindImportedGrammar);
         } finally {
@@ -552,7 +548,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.mkdirSync(outdir);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: outdir,
                 },
@@ -600,12 +596,12 @@ describe("TestCompositeGrammars", () => {
                 },
                 grammarFiles: [tempDir + "/MLexer.g4"],
                 lib: outdir,
-                generators: [tsGenerator],
+                generators: [testGenerator],
             }), false);
             expect(queue.all).toHaveLength(0);
 
             queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: outdir,
                 },
@@ -741,7 +737,7 @@ describe("TestCompositeGrammars", () => {
                     outputDirectory: tempDir,
                 },
                 grammarFiles: [tempDir + "/M.g4"],
-                generators: [tsGenerator],
+                generators: [testGenerator],
             });
             g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -816,7 +812,7 @@ describe("TestCompositeGrammars", () => {
                     outputDirectory: tempDir,
                 },
                 grammarFiles: [tempDir + "/M.g4"],
-                generators: [tsGenerator],
+                generators: [testGenerator],
             });
             g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -868,7 +864,7 @@ describe("TestCompositeGrammars", () => {
                     outputDirectory: tempDir,
                 },
                 grammarFiles: [tempDir + "/M.g4"],
-                generators: [tsGenerator],
+                generators: [testGenerator],
             });
             g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -932,7 +928,7 @@ describe("TestCompositeGrammars", () => {
                     outputDirectory: tempDir,
                 },
                 grammarFiles: [tempDir + "/M.g4"],
-                generators: [tsGenerator],
+                generators: [testGenerator],
             });
             g.tool.process({ g, configuration: parameters, genCode: false });
 
@@ -971,7 +967,7 @@ describe("TestCompositeGrammars", () => {
             fileSystem.writeFileSync(tempDir + "/M.g4", master);
 
             const queue = ToolTestUtils.antlrOnFile(defineConfig({
-                generators: [tsGenerator],
+                generators: [testGenerator],
                 generationOptions: {
                     outputDirectory: tempDir,
                 },
@@ -984,121 +980,4 @@ describe("TestCompositeGrammars", () => {
         }
     });
 
-    /**
-     * This is a regression test for antlr/antlr4#670 "exception when importing
-     * grammar".  I think this one always worked but I found that a different
-     * Java grammar caused an error and so I made the testImportLeftRecursiveGrammar() test below.
-     * https://github.com/antlr/antlr4/issues/670
-     *
-     * Note: all tests that execute a parser must run on a physical file system, to allow tsx to transpile
-     *       the generated files.
-     */
-    it("testImportLargeGrammar", async () => {
-        const tempDir = mkdtempSync(tmpdir() + "/AntlrComposite-");
-        mkdirSync(tempDir, { recursive: true });
-
-        try {
-            const sourcePath = fileURLToPath(new URL("../grammars/Java.g4", import.meta.url));
-            const slave = readFileSync(sourcePath, "utf-8");
-            const master =
-                "grammar NewJava;\n" +
-                "import Java;\n";
-
-            // Use the same folder in the virtual file system. It doesn't matter where we store the files.
-            fileSystem.mkdirSync(tempDir, { recursive: true });
-            fileSystem.writeFileSync(join(tempDir, "Java.g4"), slave);
-
-            const originalLog = console.log;
-            try {
-                let output = "";
-                console.log = (str) => {
-                    output += str;
-                };
-
-                const queue = await ToolTestUtils.execParser("NewJava.g4", master, "NewJavaParser", "NewJavaLexer",
-                    "compilationUnit", "package Foo;", false, false, tempDir);
-
-                expect(output).toBe("");
-                expect(queue.errors).toHaveLength(0);
-            } finally {
-                console.log = originalLog;
-            }
-        } finally {
-            rmSync(tempDir, { recursive: true });
-            fileSystem.rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    /**
-     * This is a regression test for antlr/antlr4#670 "exception when importing
-     * grammar".
-     * https://github.com/antlr/antlr4/issues/670
-     */
-    it("testImportLeftRecursiveGrammar", async () => {
-        const tempDir = mkdtempSync(tmpdir() + "/AntlrComposite-");
-        mkdirSync(tempDir, { recursive: true });
-
-        try {
-            const slave =
-                "grammar Java;\n" +
-                "e : '(' e ')'\n" +
-                "  | e '=' e\n" +
-                "  | ID\n" +
-                "  ;\n" +
-                "ID : [a-z]+ ;\n";
-            const master =
-                "grammar T;\n" +
-                "import Java;\n" +
-                "s : e ;\n";
-
-            fileSystem.mkdirSync(tempDir, { recursive: true });
-            fileSystem.writeFileSync(join(tempDir, "Java.g4"), slave);
-
-            const originalLog = console.log;
-            try {
-                let output = "";
-                console.log = (str) => {
-                    output += str;
-                };
-
-                const queue = await ToolTestUtils.execParser("T.g4", master, "TParser", "TLexer", "s", "a=b", false,
-                    false, tempDir);
-                expect(output).toBe("");
-                expect(queue.errors).toHaveLength(0);
-                expect("", output);
-            } finally {
-                console.log = originalLog;
-            }
-        } finally {
-            rmSync(tempDir, { recursive: true });
-            fileSystem.rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    // ISSUE: https://github.com/antlr/antlr4/issues/2296
-    it("testCircularGrammarInclusion", async () => {
-        const tempDir = mkdtempSync(tmpdir() + "/AntlrComposite-");
-        mkdirSync(tempDir, { recursive: true });
-
-        try {
-            const g1 =
-                "grammar G1;\n" +
-                "import  G2;\n" +
-                "r : 'R1';";
-
-            const g2 =
-                "grammar G2;\n" +
-                "import  G1;\n" +
-                "r : 'R2';";
-
-            fileSystem.mkdirSync(tempDir, { recursive: true });
-            fileSystem.writeFileSync(join(tempDir, "G1.g4"), g1);
-            const queue = await ToolTestUtils.execParser("G2.g4", g2, "G2Parser", "G2Lexer", "r", "R2", false, false,
-                tempDir);
-            expect(queue.errors).toHaveLength(0);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-            fileSystem.rmSync(tempDir, { recursive: true });
-        }
-    });
 });

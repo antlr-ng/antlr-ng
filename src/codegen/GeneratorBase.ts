@@ -3,7 +3,6 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import type { IGenerationOptions } from "../config/config.js";
 import type { LexerCallCommandName, LexerCommandName } from "../Constants.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 import { CharSupport } from "../misc/CharSupport.js";
@@ -11,7 +10,11 @@ import { Character } from "../support/Character.js";
 import type { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { Grammar } from "../tool/Grammar.js";
 import type { Rule } from "../tool/Rule.js";
-import type { CodePoint, ISharedInvariants, ITargetGenerator, Lines } from "./ITargetGenerator.js";
+import type {
+    CodePoint, IGetRecognizerFileNameParameters, IGetTargetStringLiteralFromANTLRStringLiteralParameters,
+    IRenderFileParameters, IRenderRecRuleAltStartActionParameters, IRenderRecRuleLabeledAltStartActionParameters,
+    IRenderTestFileParameters, ISharedInvariants, ITargetGenerator, Lines,
+} from "./ITargetGenerator.js";
 
 import { Action } from "./model/Action.js";
 import { AddToLabelList } from "./model/AddToLabelList.js";
@@ -96,8 +99,6 @@ import { ThrowNoViableAlt } from "./model/ThrowNoViableAlt.js";
 import { VisitorDispatchMethod } from "./model/VisitorDispatchMethod.js";
 import type { VisitorFile } from "./model/VisitorFile.js";
 import { Wildcard } from "./model/Wildcard.js";
-
-import { UnicodeEscapes } from "./UnicodeEscapes.js";
 
 export type NamedActions = Map<string, Action>;
 
@@ -204,7 +205,7 @@ type RendererRegistry<TModels extends { [K in keyof TModels]: OutputModelObject 
  * The cast is the only place where the per-class renderer type is erased: a map has a single value type for all keys,
  * so `(model: ActionText) => Lines` cannot be expressed for one key and `(model: ArgRef) => Lines` for another. The
  * dispatch looks an entry up by the instance's exact class, so a renderer is only called with the class it was
- * registered for.
+ * registered for. Renderers are invoked as plain functions, hence they must be bound to their generator instance.
  *
  * @param registry The model classes with their render methods.
  *
@@ -251,9 +252,6 @@ export interface IRenderTemplatedObjectListParameters {
      */
     keys: string[];
 }
-
-/** The positional parameters of {@link GeneratorBase.renderTemplatedObjectList}: list, indent, template and keys. */
-type TemplatedObjectListArgs = [Iterable<object>, number, string, ...string[]];
 
 /** The parameters of {@link GeneratorBase.addEscapedChar}. */
 export interface IAddEscapedCharParameters {
@@ -321,45 +319,6 @@ export abstract class GeneratorBase implements ITargetGenerator {
 
     public abstract readonly codeFileExtension: string;
 
-    public abstract renderParserFile: (file: ParserFile, declaration: boolean,
-        options: IGenerationOptions) => string;
-
-    public abstract renderLexerFile: (file: LexerFile, declaration: boolean,
-        options: IGenerationOptions) => string;
-
-    public abstract renderListenerFile: (file: ListenerFile, declaration: boolean,
-        options: IGenerationOptions) => string;
-
-    public abstract renderBaseListenerFile: (file: ListenerFile, declaration: boolean,
-        options: IGenerationOptions) => string;
-
-    public abstract renderVisitorFile: (file: VisitorFile, declaration: boolean,
-        options: IGenerationOptions) => string;
-
-    public abstract renderBaseVisitorFile: (file: VisitorFile, declaration: boolean,
-        options: IGenerationOptions) => string;
-
-    public abstract renderTestFile: (grammarName: string, lexerName: string, parserName: string | undefined,
-        parserStartRuleName: string | undefined, showDiagnosticErrors: boolean, traceATN: boolean, profile: boolean,
-        showDFA: boolean, useListener: boolean, useVisitor: boolean, predictionMode: string, buildParseTree: boolean,
-    ) => string;
-
-    public abstract renderRecRuleReplaceContext: (ctxName: string) => Lines;
-
-    public abstract renderRecRuleAltPredicate: (ruleName: string, opPrec: number) => Lines;
-
-    public abstract renderRecRuleSetReturnAction: (src: string, name: string) => Lines;
-
-    public abstract renderRecRuleSetStopToken: () => Lines;
-
-    public abstract renderRecRuleSetPrevCtx: () => Lines;
-
-    public abstract renderRecRuleLabeledAltStartAction: (parserName: string, ruleName: string,
-        currentAltLabel: string, label: string | undefined, isListLabel: boolean) => Lines;
-
-    public abstract renderRecRuleAltStartAction: (parserName: string, ruleName: string, ctxName: string,
-        label: string | undefined, isListLabel: boolean) => Lines;
-
     public readonly lexerRuleContext: string = "RuleContext";
 
     public readonly ruleContextNameSuffix: string = "Context";
@@ -397,182 +356,6 @@ export abstract class GeneratorBase implements ITargetGenerator {
     ]);
 
     protected abstract readonly reservedWords: Set<string>;
-
-    /** Only casts localContext to the type when the cast isn't redundant (i.e. to a sub-context for a labeled alt) */
-    protected abstract renderTypedContext: (ctx: StructDecl) => string;
-
-    protected abstract renderCodeBlockForOuterMostAlt: (t: CodeBlockForOuterMostAlt) => Lines;
-
-    protected abstract renderContextRuleGetterDecl: (t: ContextRuleGetterDecl) => Lines;
-
-    protected abstract renderContextRuleListGetterDecl: (t: ContextRuleListGetterDecl) => Lines;
-
-    protected abstract renderContextTokenGetterDecl: (t: ContextTokenGetterDecl) => Lines;
-
-    protected abstract renderContextTokenListGetterDecl: (t: ContextTokenListGetterDecl) => Lines;
-
-    protected abstract renderContextTokenListIndexedGetterDecl: (
-        t: ContextTokenListIndexedGetterDecl) => Lines;
-
-    protected abstract renderExceptionClause: (t: ExceptionClause) => Lines;
-
-    protected abstract renderLL1AltBlock: (t: LL1AltBlock) => Lines;
-
-    protected abstract renderLL1OptionalBlock: (t: LL1OptionalBlock) => Lines;
-
-    protected abstract renderLL1OptionalBlockSingleAlt: (t: LL1OptionalBlockSingleAlt) => Lines;
-
-    protected abstract renderLL1StarBlockSingleAlt: (t: LL1StarBlockSingleAlt) => Lines;
-
-    protected abstract renderLL1PlusBlockSingleAlt: (t: LL1PlusBlockSingleAlt) => Lines;
-
-    protected abstract renderMatchToken: (t: MatchToken) => Lines;
-
-    protected abstract renderMatchSet: (t: MatchSet) => Lines;
-
-    protected abstract renderMatchNotSet: (t: MatchNotSet) => Lines;
-
-    protected abstract renderRuleContextDecl: (t: RuleContextDecl) => Lines;
-
-    protected abstract renderRuleContextListDecl: (t: RuleContextListDecl) => Lines;
-
-    protected abstract renderStructDecl: (t: StructDecl) => Lines;
-
-    protected abstract renderTestSetInline: (t: TestSetInline) => Lines;
-
-    protected abstract renderTokenDecl: (t: TokenDecl) => Lines;
-
-    protected abstract renderTokenTypeDecl: (t: TokenTypeDecl) => Lines;
-
-    protected abstract renderTokenListDecl: (t: TokenListDecl) => Lines;
-
-    protected abstract renderThrowNoViableAlt: (t: ThrowNoViableAlt) => Lines;
-
-    protected abstract renderWildcard: (t: Wildcard) => Lines;
-
-    protected abstract renderContextRuleListIndexedGetterDecl: (
-        t: ContextRuleListIndexedGetterDecl) => Lines;
-
-    protected abstract renderStarBlock: (t: StarBlock) => Lines;
-
-    protected abstract renderPlusBlock: (t: PlusBlock) => Lines;
-
-    protected abstract renderOptionalBlock: (t: OptionalBlock) => Lines;
-
-    /** Renders the statement that captures the lookahead token before testing a prediction guard. */
-    protected abstract renderPredictionGuardCapture: (guard: PredictionGuard) => Lines;
-
-    /**
-     * Renders the condition that indicates whether adaptive prediction must still run. It is true when a
-     * syntax error was already reported or when the lookahead token can start the consuming alternative.
-     */
-    protected abstract renderPredictionGuardTest: (guard: PredictionGuard) => string;
-
-    protected abstract renderAltBlock: (t: AltBlock) => Lines;
-
-    protected abstract renderInvokeRule: (t: InvokeRule) => Lines;
-
-    protected abstract renderSemPred: (t: SemPred) => Lines;
-
-    protected abstract renderAction: (t: Action) => Lines;
-
-    protected abstract renderLabelRef: (t: LabelRef) => Lines;
-
-    protected abstract renderLexerSkipCommand: () => Lines;
-
-    protected abstract renderLexerMoreCommand: () => Lines;
-
-    protected abstract renderLexerPopModeCommand: () => Lines;
-
-    protected abstract renderLexerTypeCommand: (t: string) => Lines;
-
-    protected abstract renderLexerChannelCommand: (t: string) => Lines;
-
-    protected abstract renderLexerModeCommand: (t: string) => Lines;
-
-    protected abstract renderLexerPushModeCommand: (t: string) => Lines;
-
-    protected abstract renderActionText: (t: ActionText) => Lines;
-
-    protected abstract renderArgRef: (t: ArgRef) => Lines;
-
-    protected abstract renderListLabelRef: (t: ListLabelRef) => Lines;
-
-    protected abstract renderLocalRef: (t: LocalRef) => Lines;
-
-    protected abstract renderNonLocalAttrRef: (t: NonLocalAttrRef) => Lines;
-
-    protected abstract renderQRetValueRef: (t: QRetValueRef) => Lines;
-
-    protected abstract renderRetValueRef: (t: RetValueRef) => Lines;
-
-    protected abstract renderRulePropertyRef: (t: RulePropertyRef) => Lines;
-
-    protected abstract renderRulePropertyRefCtx: (t: RulePropertyRefCtx) => Lines;
-
-    protected abstract renderRulePropertyRefParser: (t: RulePropertyRefParser) => Lines;
-
-    protected abstract renderRulePropertyRefStart: (t: RulePropertyRefStart) => Lines;
-
-    protected abstract renderRulePropertyRefStop: (t: RulePropertyRefStop) => Lines;
-
-    protected abstract renderRulePropertyRefText: (t: RulePropertyRefText) => Lines;
-
-    protected abstract renderSetAttr: (t: SetAttr) => Lines;
-
-    protected abstract renderSetNonLocalAttr: (t: SetNonLocalAttr) => Lines;
-
-    protected abstract renderThisRulePropertyRefCtx: (t: ThisRulePropertyRefCtx) => Lines;
-
-    protected abstract renderThisRulePropertyRefParser: (t: ThisRulePropertyRefParser) => Lines;
-
-    protected abstract renderThisRulePropertyRefStart: (t: ThisRulePropertyRefStart) => Lines;
-
-    protected abstract renderThisRulePropertyRefStop: (t: ThisRulePropertyRefStop) => Lines;
-
-    protected abstract renderThisRulePropertyRefText: (t: ThisRulePropertyRefText) => Lines;
-
-    protected abstract renderTokenPropertyRefChannel: (t: TokenPropertyRefChannel) => Lines;
-
-    protected abstract renderTokenPropertyRefIndex: (t: TokenPropertyRefIndex) => Lines;
-
-    protected abstract renderTokenPropertyRefInt: (t: TokenPropertyRefInt) => Lines;
-
-    protected abstract renderTokenPropertyRefLine: (t: TokenPropertyRefLine) => Lines;
-
-    protected abstract renderTokenPropertyRefPos: (t: TokenPropertyRefPos) => Lines;
-
-    protected abstract renderTokenPropertyRefText: (t: TokenPropertyRefText) => Lines;
-
-    protected abstract renderTokenPropertyRefType: (t: TokenPropertyRefType) => Lines;
-
-    protected abstract renderTokenRef: (t: TokenRef) => Lines;
-
-    protected abstract renderAddToLabelList: (a: AddToLabelList) => Lines;
-
-    protected abstract renderAttributeDecl: (d: AttributeDecl) => Lines;
-
-    protected abstract renderCaptureNextToken: (d: CaptureNextToken) => Lines;
-
-    protected abstract renderCaptureNextTokenType: (d: CaptureNextTokenType) => Lines;
-
-    protected abstract renderVisitorDispatchMethod: (struct: StructDecl) => Lines;
-
-    protected abstract renderListenerDispatchMethod: (struct: StructDecl,
-        method: ListenerDispatchMethod) => Lines;
-
-    protected abstract renderAltLabelStructDecl: (currentRule: RuleFunction,
-        struct: AltLabelStructDecl) => Lines;
-
-    protected abstract renderRuleFunction: (namedActions: NamedActions,
-        currentRule: RuleFunction) => Lines;
-
-    protected abstract renderLeftRecursiveRuleFunction: (namedActions: NamedActions,
-        currentRule: LeftRecursiveRuleFunction) => Lines;
-
-    protected abstract renderSerializedATN: (model: SerializedATN) => Lines;
-
-    protected abstract renderRuleSempredFunction: (r: RuleSempredFunction) => Lines;
 
     /**
      * Values that don't change during generation. That usually includes values for frequently used names
@@ -613,6 +396,35 @@ export abstract class GeneratorBase implements ITargetGenerator {
      * @param logRendering For debugging: when set to true includes start and end markers for many parts.
      */
     public constructor(protected logRendering = false) { }
+
+    public abstract renderParserFile(parameters: IRenderFileParameters<ParserFile>): string;
+
+    public abstract renderLexerFile(parameters: IRenderFileParameters<LexerFile>): string;
+
+    public abstract renderListenerFile(parameters: IRenderFileParameters<ListenerFile>): string;
+
+    public abstract renderBaseListenerFile(parameters: IRenderFileParameters<ListenerFile>): string;
+
+    public abstract renderVisitorFile(parameters: IRenderFileParameters<VisitorFile>): string;
+
+    public abstract renderBaseVisitorFile(parameters: IRenderFileParameters<VisitorFile>): string;
+
+    public abstract renderTestFile(parameters: IRenderTestFileParameters): string;
+
+    public abstract renderRecRuleReplaceContext(ctxName: string): Lines;
+
+    public abstract renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines;
+
+    public abstract renderRecRuleSetReturnAction(src: string, name: string): Lines;
+
+    public abstract renderRecRuleSetStopToken(): Lines;
+
+    public abstract renderRecRuleSetPrevCtx(): Lines;
+
+    public abstract renderRecRuleLabeledAltStartAction(
+        parameters: IRenderRecRuleLabeledAltStartActionParameters): Lines;
+
+    public abstract renderRecRuleAltStartAction(parameters: IRenderRecRuleAltStartActionParameters): Lines;
 
     public setUp(): void {
         this.actionMap = this.fillActionMap();
@@ -707,9 +519,9 @@ export abstract class GeneratorBase implements ITargetGenerator {
         return labels;
     }
 
-    public getTargetStringLiteralFromANTLRStringLiteral(literal: string, addQuotes: boolean,
-        escapeSpecial?: boolean): string {
-        escapeSpecial ??= false;
+    public getTargetStringLiteralFromANTLRStringLiteral(
+        parameters: IGetTargetStringLiteralFromANTLRStringLiteralParameters): string {
+        const { literal, addQuotes, escapeSpecial = false } = parameters;
 
         let result = "";
         if (addQuotes) {
@@ -926,25 +738,8 @@ export abstract class GeneratorBase implements ITargetGenerator {
      *
      * @returns An array of strings, each representing a rendered key/value pair.
      */
-    public renderMap(parameters: IRenderMapParameters): string[];
-
-    /**
-     * Renders key/value pairs from a map into a string array using the provided template.
-     *
-     * @param map The map containing key/value pairs to render.
-     * @param indent The number of spaces to use for indentation.
-     * @param template The template string to use for rendering each key/value pair.
-     *                 The template should contain two placeholders: `${0}` for the key and `${1}` for the value.
-     *
-     * @returns An array of strings, each representing a rendered key/value pair.
-     *
-     * @deprecated Use the overload taking a single parameter object instead.
-     */
-    public renderMap(map: Map<string, unknown>, indent: number, template: string): string[];
-    public renderMap(...args: [IRenderMapParameters] | [Map<string, unknown>, number, string]): string[] {
-        const { map, indent, template } = args.length === 1
-            ? args[0]
-            : { map: args[0], indent: args[1], template: args[2] };
+    public renderMap(parameters: IRenderMapParameters): string[] {
+        const { map, indent, template } = parameters;
         if (map.size === 0) {
             return [];
         }
@@ -966,35 +761,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
      *
      * @returns An array of strings, each representing a rendered object.
      */
-    public renderTemplatedObjectList(parameters: IRenderTemplatedObjectListParameters): Lines;
-
-    /**
-     * Renders a list of objects into a string array using the provided template.
-     *
-     * @param list The list of objects to render.
-     * @param indent The number of spaces to use for indentation.
-     * @param template The template string to use for rendering each object.
-     *                 The template should contain as many placeholders as there are key..
-     * @param keys The names of properties of each object to be used in the template.
-     *             The indexed values are coerced to strings.
-     *
-     * @returns An array of strings, each representing a rendered object.
-     *
-     * @deprecated Use the overload taking a single parameter object instead.
-     */
-    public renderTemplatedObjectList(list: Iterable<object>, indent: number, template: string,
-        ...keys: string[]): Lines;
-    public renderTemplatedObjectList(...args: [IRenderTemplatedObjectListParameters]
-        | TemplatedObjectListArgs): Lines {
-        // The length does not narrow a tuple with a rest element, so the forms are told apart explicitly.
-        let parameters: IRenderTemplatedObjectListParameters;
-        if (args.length === 1) {
-            parameters = args[0] as IRenderTemplatedObjectListParameters;
-        } else {
-            const [list, indent, template, ...keys] = args as TemplatedObjectListArgs;
-            parameters = { list, indent, template, keys };
-        }
-
+    public renderTemplatedObjectList(parameters: IRenderTemplatedObjectListParameters): Lines {
         const { list, indent, template, keys } = parameters;
         const result: Lines = [];
         const indentStr = " ".repeat(indent);
@@ -1022,7 +789,8 @@ export abstract class GeneratorBase implements ITargetGenerator {
         return "cnt" + ast.token!.tokenIndex;
     }
 
-    public getRecognizerFileName(forDeclarationFile: boolean, recognizerName: string): string {
+    public getRecognizerFileName(parameters: IGetRecognizerFileNameParameters): string {
+        const { forDeclarationFile, recognizerName } = parameters;
         const extension = (forDeclarationFile && this.declarationFileExtension)
             ? this.declarationFileExtension
             : this.codeFileExtension;
@@ -1129,31 +897,762 @@ export abstract class GeneratorBase implements ITargetGenerator {
      *
      * @param parameters The map, the code point and its representation after the backslash.
      */
-    protected static addEscapedChar(parameters: IAddEscapedCharParameters): void;
-
-    /**
-     * Adds an escape sequence for a code point to a map of escapes.
-     *
-     * @param map The map to add the escape to.
-     * @param key The code point to escape.
-     * @param representation The code point to put after the backslash. Default: the key.
-     *
-     * @deprecated Use the overload taking a single parameter object instead.
-     */
-    protected static addEscapedChar(map: Map<Character, string>, key: number, representation?: number): void;
-    protected static addEscapedChar(...args: [IAddEscapedCharParameters]
-        | [Map<Character, string>, number, number?]): void {
-        const { map, key, representation = key } = args.length === 1
-            ? args[0]
-            : { map: args[0], key: args[1], representation: args[2] };
+    protected static addEscapedChar(parameters: IAddEscapedCharParameters): void {
+        const { map, key, representation = key } = parameters;
         map.set(key, "\\" + representation);
-    };
+    }
 
     /**
-     * Escape the Unicode code point appropriately for this language and append the escaped value to `sb`.
-     * It exists for flexibility and backward compatibility with external targets, The static method
-     * {@link UnicodeEscapes.appendEscapedCodePoint(StringBuilder, int, String)} can be used as well
-     * if default escaping method (Java) is used or language is officially supported
+     * Renders an expression which accesses the current rule context as the typed context class, casting it if
+     * necessary.
+     *
+     * @param ctx The context declaration to access.
+     *
+     * @returns The typed context expression.
+     */
+    protected abstract renderTypedContext(ctx: StructDecl): string;
+
+    /**
+     * Renders the code block of the outermost alternative of a rule, which sets up the rule context and contains the
+     * actions of the alternative.
+     *
+     * @param t The code block to render.
+     *
+     * @returns The rendered code lines.
+     */
+    protected abstract renderCodeBlockForOuterMostAlt(t: CodeBlockForOuterMostAlt): Lines;
+
+    /**
+     * Renders the getter declaration in a rule context class for a referenced rule.
+     *
+     * @param t The getter declaration.
+     *
+     * @returns The rendered getter code.
+     */
+    protected abstract renderContextRuleGetterDecl(t: ContextRuleGetterDecl): Lines;
+
+    /**
+     * Renders the getter declaration in a rule context class for the list of contexts of a repeatedly referenced
+     * rule.
+     *
+     * @param t The getter declaration.
+     *
+     * @returns The rendered getter code.
+     */
+    protected abstract renderContextRuleListGetterDecl(t: ContextRuleListGetterDecl): Lines;
+
+    /**
+     * Renders the getter declaration in a rule context class for a referenced token.
+     *
+     * @param t The getter declaration.
+     *
+     * @returns The rendered getter code.
+     */
+    protected abstract renderContextTokenGetterDecl(t: ContextTokenGetterDecl): Lines;
+
+    /**
+     * Renders the getter declaration in a rule context class for the list of tokens of a repeatedly referenced
+     * token.
+     *
+     * @param t The getter declaration.
+     *
+     * @returns The rendered getter code.
+     */
+    protected abstract renderContextTokenListGetterDecl(t: ContextTokenListGetterDecl): Lines;
+
+    /**
+     * Renders the getter declaration in a rule context class for an element of a token list, selected by index.
+     *
+     * @param t The getter declaration.
+     *
+     * @returns The rendered getter code.
+     */
+    protected abstract renderContextTokenListIndexedGetterDecl(
+        t: ContextTokenListIndexedGetterDecl): Lines;
+
+    /**
+     * Renders the catch clause which handles recognition exceptions in a rule function.
+     *
+     * @param t The exception clause to render.
+     *
+     * @returns The rendered exception clause.
+     */
+    protected abstract renderExceptionClause(t: ExceptionClause): Lines;
+
+    /**
+     * Renders an alternative block which can be predicted with LL(1) analysis.
+     *
+     * @param t The alternative block to render.
+     *
+     * @returns The rendered block.
+     */
+    protected abstract renderLL1AltBlock(t: LL1AltBlock): Lines;
+
+    /**
+     * Renders an optional block which can be predicted with LL(1) analysis.
+     *
+     * @param t The optional block to render.
+     *
+     * @returns The rendered block.
+     */
+    protected abstract renderLL1OptionalBlock(t: LL1OptionalBlock): Lines;
+
+    /**
+     * Renders an optional block with a single alternative which can be predicted with LL(1) analysis.
+     *
+     * @param t The optional block to render.
+     *
+     * @returns The rendered block.
+     */
+    protected abstract renderLL1OptionalBlockSingleAlt(t: LL1OptionalBlockSingleAlt): Lines;
+
+    /**
+     * Renders a star loop (`*`) with a single alternative which can be predicted with LL(1) analysis.
+     *
+     * @param t The loop to render.
+     *
+     * @returns The rendered loop.
+     */
+    protected abstract renderLL1StarBlockSingleAlt(t: LL1StarBlockSingleAlt): Lines;
+
+    /**
+     * Renders a plus loop (`+`) with a single alternative which can be predicted with LL(1) analysis.
+     *
+     * @param t The loop to render.
+     *
+     * @returns The rendered loop.
+     */
+    protected abstract renderLL1PlusBlockSingleAlt(t: LL1PlusBlockSingleAlt): Lines;
+
+    /**
+     * Renders the match of a single token.
+     *
+     * @param t The token match to render.
+     *
+     * @returns The rendered match statement.
+     */
+    protected abstract renderMatchToken(t: MatchToken): Lines;
+
+    /**
+     * Renders the match of a token set.
+     *
+     * @param t The set match to render.
+     *
+     * @returns The rendered match statement.
+     */
+    protected abstract renderMatchSet(t: MatchSet): Lines;
+
+    /**
+     * Renders the match of a negated token set (`~`).
+     *
+     * @param t The negated match to render.
+     *
+     * @returns The rendered match statement.
+     */
+    protected abstract renderMatchNotSet(t: MatchNotSet): Lines;
+
+    /**
+     * Renders the declaration of a rule context variable in a rule function.
+     *
+     * @param t The declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderRuleContextDecl(t: RuleContextDecl): Lines;
+
+    /**
+     * Renders the declaration of a list of rule contexts in a rule function.
+     *
+     * @param t The declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderRuleContextListDecl(t: RuleContextListDecl): Lines;
+
+    /**
+     * Renders the declaration of a struct or class of the output model, such as a rule context class.
+     *
+     * @param t The struct declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderStructDecl(t: StructDecl): Lines;
+
+    /**
+     * Renders an inline test whether the lookahead token is contained in a token set.
+     *
+     * @param t The set test to render.
+     *
+     * @returns The rendered test expression.
+     */
+    protected abstract renderTestSetInline(t: TestSetInline): Lines;
+
+    /**
+     * Renders the declaration of a token variable in a rule function.
+     *
+     * @param t The declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderTokenDecl(t: TokenDecl): Lines;
+
+    /**
+     * Renders the declaration of a token type variable.
+     *
+     * @param t The declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderTokenTypeDecl(t: TokenTypeDecl): Lines;
+
+    /**
+     * Renders the declaration of a list of tokens in a rule function.
+     *
+     * @param t The declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderTokenListDecl(t: TokenListDecl): Lines;
+
+    /**
+     * Renders the statement which throws a no viable alternative exception.
+     *
+     * @param t The throw statement to render.
+     *
+     * @returns The rendered throw statement.
+     */
+    protected abstract renderThrowNoViableAlt(t: ThrowNoViableAlt): Lines;
+
+    /**
+     * Renders a wildcard match (`.`) which consumes any token.
+     *
+     * @param t The wildcard match to render.
+     *
+     * @returns The rendered match statement.
+     */
+    protected abstract renderWildcard(t: Wildcard): Lines;
+
+    /**
+     * Renders the getter declaration in a rule context class for an element of a rule context list, selected by
+     * index.
+     *
+     * @param t The getter declaration.
+     *
+     * @returns The rendered getter code.
+     */
+    protected abstract renderContextRuleListIndexedGetterDecl(
+        t: ContextRuleListIndexedGetterDecl): Lines;
+
+    /**
+     * Renders a star loop (`*`) which is not a single-alternative LL(1) loop.
+     *
+     * @param t The loop to render.
+     *
+     * @returns The rendered loop.
+     */
+    protected abstract renderStarBlock(t: StarBlock): Lines;
+
+    /**
+     * Renders a plus loop (`+`) which is not a single-alternative LL(1) loop.
+     *
+     * @param t The loop to render.
+     *
+     * @returns The rendered loop.
+     */
+    protected abstract renderPlusBlock(t: PlusBlock): Lines;
+
+    /**
+     * Renders an optional block (`?`) which is not an LL(1) optional block.
+     *
+     * @param t The optional block to render.
+     *
+     * @returns The rendered block.
+     */
+    protected abstract renderOptionalBlock(t: OptionalBlock): Lines;
+
+    /**
+     * Renders the statement which captures the lookahead token before testing a prediction guard.
+     *
+     * @param guard The prediction guard.
+     *
+     * @returns The capture code.
+     */
+    protected abstract renderPredictionGuardCapture(guard: PredictionGuard): Lines;
+
+    /**
+     * Renders the condition which indicates whether adaptive prediction must still run. It is true when a syntax
+     * error was already reported or when the lookahead token can start the consuming alternative.
+     *
+     * @param guard The prediction guard.
+     *
+     * @returns The guard condition as code.
+     */
+    protected abstract renderPredictionGuardTest(guard: PredictionGuard): string;
+
+    /**
+     * Renders a block of alternatives which requires adaptive prediction.
+     *
+     * @param t The alternative block to render.
+     *
+     * @returns The rendered block.
+     */
+    protected abstract renderAltBlock(t: AltBlock): Lines;
+
+    /**
+     * Renders the invocation of a rule.
+     *
+     * @param t The rule invocation to render.
+     *
+     * @returns The rendered invocation.
+     */
+    protected abstract renderInvokeRule(t: InvokeRule): Lines;
+
+    /**
+     * Renders a semantic predicate.
+     *
+     * @param t The predicate to render.
+     *
+     * @returns The rendered predicate.
+     */
+    protected abstract renderSemPred(t: SemPred): Lines;
+
+    /**
+     * Renders an action block.
+     *
+     * @param t The action to render.
+     *
+     * @returns The rendered action.
+     */
+    protected abstract renderAction(t: Action): Lines;
+
+    /**
+     * Renders a reference to a labeled element (e.g. `$label`).
+     *
+     * @param t The label reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderLabelRef(t: LabelRef): Lines;
+
+    /**
+     * Renders the `skip` lexer command.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerSkipCommand(): Lines;
+
+    /**
+     * Renders the `more` lexer command.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerMoreCommand(): Lines;
+
+    /**
+     * Renders the `popMode` lexer command.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerPopModeCommand(): Lines;
+
+    /**
+     * Renders the `type` lexer command with its token type argument.
+     *
+     * @param t The token type argument.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerTypeCommand(t: string): Lines;
+
+    /**
+     * Renders the `channel` lexer command with its channel argument.
+     *
+     * @param t The channel argument.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerChannelCommand(t: string): Lines;
+
+    /**
+     * Renders the `mode` lexer command with its mode argument.
+     *
+     * @param t The mode argument.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerModeCommand(t: string): Lines;
+
+    /**
+     * Renders the `pushMode` lexer command with its mode argument.
+     *
+     * @param t The mode argument.
+     *
+     * @returns The rendered command.
+     */
+    protected abstract renderLexerPushModeCommand(t: string): Lines;
+
+    /**
+     * Renders literal text inside an action.
+     *
+     * @param t The action text to render.
+     *
+     * @returns The rendered text.
+     */
+    protected abstract renderActionText(t: ActionText): Lines;
+
+    /**
+     * Renders a reference to a rule argument.
+     *
+     * @param t The argument reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderArgRef(t: ArgRef): Lines;
+
+    /**
+     * Renders a reference to a list label.
+     *
+     * @param t The list label reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderListLabelRef(t: ListLabelRef): Lines;
+
+    /**
+     * Renders a reference to a local variable.
+     *
+     * @param t The local reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderLocalRef(t: LocalRef): Lines;
+
+    /**
+     * Renders a reference to a non-local attribute of another rule (`$rule::attribute`).
+     *
+     * @param t The attribute reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderNonLocalAttrRef(t: NonLocalAttrRef): Lines;
+
+    /**
+     * Renders a reference to a return value of a rule invocation, qualified by its label.
+     *
+     * @param t The return value reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderQRetValueRef(t: QRetValueRef): Lines;
+
+    /**
+     * Renders a reference to a return value of the current rule.
+     *
+     * @param t The return value reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRetValueRef(t: RetValueRef): Lines;
+
+    /**
+     * Renders a reference to a property of a rule invocation (e.g. `$rule.text`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRulePropertyRef(t: RulePropertyRef): Lines;
+
+    /**
+     * Renders a reference to the context property of a rule invocation (`$rule.ctx`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRulePropertyRefCtx(t: RulePropertyRefCtx): Lines;
+
+    /**
+     * Renders a reference to the parser property of a rule invocation (`$rule.parser`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRulePropertyRefParser(t: RulePropertyRefParser): Lines;
+
+    /**
+     * Renders a reference to the start token property of a rule invocation (`$rule.start`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRulePropertyRefStart(t: RulePropertyRefStart): Lines;
+
+    /**
+     * Renders a reference to the stop token property of a rule invocation (`$rule.stop`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRulePropertyRefStop(t: RulePropertyRefStop): Lines;
+
+    /**
+     * Renders a reference to the text property of a rule invocation (`$rule.text`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderRulePropertyRefText(t: RulePropertyRefText): Lines;
+
+    /**
+     * Renders an assignment to a rule attribute.
+     *
+     * @param t The attribute assignment to render.
+     *
+     * @returns The rendered assignment.
+     */
+    protected abstract renderSetAttr(t: SetAttr): Lines;
+
+    /**
+     * Renders an assignment to a non-local attribute of another rule (`$rule::attribute = value`).
+     *
+     * @param t The attribute assignment to render.
+     *
+     * @returns The rendered assignment.
+     */
+    protected abstract renderSetNonLocalAttr(t: SetNonLocalAttr): Lines;
+
+    /**
+     * Renders a reference to the context property of the current rule (`$ctx`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderThisRulePropertyRefCtx(t: ThisRulePropertyRefCtx): Lines;
+
+    /**
+     * Renders a reference to the parser property of the current rule (`$parser`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderThisRulePropertyRefParser(t: ThisRulePropertyRefParser): Lines;
+
+    /**
+     * Renders a reference to the start token property of the current rule (`$start`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderThisRulePropertyRefStart(t: ThisRulePropertyRefStart): Lines;
+
+    /**
+     * Renders a reference to the stop token property of the current rule (`$stop`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderThisRulePropertyRefStop(t: ThisRulePropertyRefStop): Lines;
+
+    /**
+     * Renders a reference to the text property of the current rule (`$text`).
+     *
+     * @param t The rule property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderThisRulePropertyRefText(t: ThisRulePropertyRefText): Lines;
+
+    /**
+     * Renders a reference to the channel property of a token (`$token.channel`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefChannel(t: TokenPropertyRefChannel): Lines;
+
+    /**
+     * Renders a reference to the index property of a token (`$token.index`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefIndex(t: TokenPropertyRefIndex): Lines;
+
+    /**
+     * Renders a reference to the integer property of a token (`$token.int`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefInt(t: TokenPropertyRefInt): Lines;
+
+    /**
+     * Renders a reference to the line property of a token (`$token.line`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefLine(t: TokenPropertyRefLine): Lines;
+
+    /**
+     * Renders a reference to the position property of a token (`$token.pos`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefPos(t: TokenPropertyRefPos): Lines;
+
+    /**
+     * Renders a reference to the text property of a token (`$token.text`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefText(t: TokenPropertyRefText): Lines;
+
+    /**
+     * Renders a reference to the type property of a token (`$token.type`).
+     *
+     * @param t The token property reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenPropertyRefType(t: TokenPropertyRefType): Lines;
+
+    /**
+     * Renders a reference to a token.
+     *
+     * @param t The token reference to render.
+     *
+     * @returns The rendered reference.
+     */
+    protected abstract renderTokenRef(t: TokenRef): Lines;
+
+    /**
+     * Renders the addition of an element to a list label (`label+=element`).
+     *
+     * @param a The label list addition to render.
+     *
+     * @returns The rendered statement.
+     */
+    protected abstract renderAddToLabelList(a: AddToLabelList): Lines;
+
+    /**
+     * Renders the declaration of a rule attribute, such as an argument, return value or local variable.
+     *
+     * @param d The attribute declaration to render.
+     *
+     * @returns The rendered declaration.
+     */
+    protected abstract renderAttributeDecl(d: AttributeDecl): Lines;
+
+    /**
+     * Renders the statement which captures the next token in the input stream.
+     *
+     * @param d The token capture to render.
+     *
+     * @returns The rendered capture statement.
+     */
+    protected abstract renderCaptureNextToken(d: CaptureNextToken): Lines;
+
+    /**
+     * Renders the statement which captures the token type of the next token in the input stream.
+     *
+     * @param d The token type capture to render.
+     *
+     * @returns The rendered capture statement.
+     */
+    protected abstract renderCaptureNextTokenType(d: CaptureNextTokenType): Lines;
+
+    /**
+     * Renders the dispatch method in a rule context class which calls the visitor method for the current alternative.
+     *
+     * @param struct The struct declaration.
+     *
+     * @returns The rendered dispatch method.
+     */
+    protected abstract renderVisitorDispatchMethod(struct: StructDecl): Lines;
+
+    /**
+     * Renders the dispatch method in a rule context class which calls the listener methods for entering and exiting
+     * the rule or alternative.
+     *
+     * @param struct The struct declaration.
+     * @param method The listener dispatch method to render.
+     *
+     * @returns The rendered dispatch method.
+     */
+    protected abstract renderListenerDispatchMethod(struct: StructDecl,
+        method: ListenerDispatchMethod): Lines;
+
+    /**
+     * Renders the context class for a labeled alternative of a rule.
+     *
+     * @param currentRule The rule function containing the alternative.
+     * @param struct The struct declaration of the labeled alternative.
+     *
+     * @returns The rendered context class.
+     */
+    protected abstract renderAltLabelStructDecl(currentRule: RuleFunction,
+        struct: AltLabelStructDecl): Lines;
+
+    /**
+     * Renders the function or method which implements a parser rule.
+     *
+     * @param namedActions The named actions of the grammar, such as header and members.
+     * @param currentRule The rule function to render.
+     *
+     * @returns The rendered rule function.
+     */
+    protected abstract renderRuleFunction(namedActions: NamedActions,
+        currentRule: RuleFunction): Lines;
+
+    /**
+     * Renders the function or method which implements a left-recursive parser rule.
+     *
+     * @param namedActions The named actions of the grammar, such as header and members.
+     * @param currentRule The left-recursive rule function to render.
+     *
+     * @returns The rendered rule function.
+     */
+    protected abstract renderLeftRecursiveRuleFunction(namedActions: NamedActions,
+        currentRule: LeftRecursiveRuleFunction): Lines;
+
+    /**
+     * Renders the serialized ATN data for the recognizer.
+     *
+     * @param model The serialized ATN model.
+     *
+     * @returns The rendered serialized ATN.
+     */
+    protected abstract renderSerializedATN(model: SerializedATN): Lines;
+
+    /**
+     * Renders the helper function which evaluates the semantic predicates of a rule.
+     *
+     * @param r The sempred function model.
+     *
+     * @returns The rendered sempred function.
+     */
+    protected abstract renderRuleSempredFunction(r: RuleSempredFunction): Lines;
+
+    /**
+     * Escapes a Unicode code point according to the syntax of the target language.
      *
      * @param codePoint The Unicode code point to escape.
      * @param escape If true, the code point is escaped with a leading backslash.
@@ -1161,7 +1660,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
      * @returns The escaped code point as a string.
      */
     protected createUnicodeEscapedCodePoint(codePoint: number, escape?: boolean): string {
-        let result = UnicodeEscapes.escapeCodePoint(codePoint, this.language);
+        let result = this.escapeCodePoint(codePoint);
 
         if (escape) {
             result = "\\" + result;
@@ -1222,12 +1721,48 @@ export abstract class GeneratorBase implements ITargetGenerator {
     }
 
     protected escapeCodePoint(codePoint: number): string {
-        if (Character.isSupplementaryCodePoint(codePoint)) {
-            return "\\u" + Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0") +
-                "\\u" + Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0");
-        } else {
-            return "\\u" + codePoint.toString(16).padStart(4, "0");
+        let introducer = "\\u";
+        let text: string;
+
+        switch (this.language) {
+            case "PHP": {
+                // PHP only supports the \u{...} form (any number of hex digits).
+                return `\\u{${codePoint.toString(16).toUpperCase()}}`;
+            }
+
+            case "CSharp":
+            case "Python3":
+            case "Cpp":
+            case "Go": {
+                if (Character.isSupplementaryCodePoint(codePoint)) {
+                    introducer = "\\U";
+                    text = codePoint.toString(16).padStart(8, "0");
+                } else {
+                    text = codePoint.toString(16).padStart(4, "0");
+                }
+
+                break;
+            }
+
+            case "Swift": {
+                text = `{${codePoint.toString(16).padStart(4, "0")}}`;
+
+                break;
+            }
+
+            default: {
+                if (Character.isSupplementaryCodePoint(codePoint)) {
+                    return introducer +
+                        Character.highSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0") +
+                        introducer +
+                        Character.lowSurrogate(codePoint).toString(16).toUpperCase().padStart(4, "0");
+                } else {
+                    text = codePoint.toString(16).padStart(4, "0");
+                }
+            }
         }
+
+        return introducer + text.toUpperCase();
     }
 
     protected startRendering(section: string): Lines {
@@ -1282,7 +1817,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
         return this.endRendering("SourceOps", result);
     }
 
-    protected renderCodeBlockForAlt = (currentAltCodeBlock: CodeBlockForAlt): Lines => {
+    protected renderCodeBlockForAlt(currentAltCodeBlock: CodeBlockForAlt): Lines {
         const result: Lines = this.startRendering("CodeBlockForAlt");
 
         result.push(...this.renderDecls(currentAltCodeBlock.locals));
@@ -1290,7 +1825,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
         result.push(...this.renderSourceOps(currentAltCodeBlock.ops));
 
         return this.endRendering("CodeBlockForAlt", result);
-    };
+    }
 
     protected renderDecls(decls: Iterable<Decl>): Lines {
         const result: Lines = this.startRendering("Decls");
@@ -1349,107 +1884,125 @@ export abstract class GeneratorBase implements ITargetGenerator {
     private fillActionMap(): Map<OutputModelObjectConstructor, Renderer> {
         // The types record makes sure that every action chunk class has a renderer.
         return buildRendererMap<ActionChunkTypes>({
-            ActionText: { ctor: ActionText, render: this.renderActionText },
-            ArgRef: { ctor: ArgRef, render: this.renderArgRef },
-            ListLabelRef: { ctor: ListLabelRef, render: this.renderListLabelRef },
-            LocalRef: { ctor: LocalRef, render: this.renderLocalRef },
-            NonLocalAttrRef: { ctor: NonLocalAttrRef, render: this.renderNonLocalAttrRef },
-            QRetValueRef: { ctor: QRetValueRef, render: this.renderQRetValueRef },
-            RetValueRef: { ctor: RetValueRef, render: this.renderRetValueRef },
-            RulePropertyRef: { ctor: RulePropertyRef, render: this.renderRulePropertyRef },
-            RulePropertyRefCtx: { ctor: RulePropertyRefCtx, render: this.renderRulePropertyRefCtx },
-            RulePropertyRefParser: { ctor: RulePropertyRefParser, render: this.renderRulePropertyRefParser },
-            RulePropertyRefStart: { ctor: RulePropertyRefStart, render: this.renderRulePropertyRefStart },
-            RulePropertyRefStop: { ctor: RulePropertyRefStop, render: this.renderRulePropertyRefStop },
-            RulePropertyRefText: { ctor: RulePropertyRefText, render: this.renderRulePropertyRefText },
-            SetAttr: { ctor: SetAttr, render: this.renderSetAttr },
-            SetNonLocalAttr: { ctor: SetNonLocalAttr, render: this.renderSetNonLocalAttr },
-            ThisRulePropertyRefCtx: { ctor: ThisRulePropertyRefCtx, render: this.renderThisRulePropertyRefCtx },
+            ActionText: { ctor: ActionText, render: this.renderActionText.bind(this) },
+            ArgRef: { ctor: ArgRef, render: this.renderArgRef.bind(this) },
+            ListLabelRef: { ctor: ListLabelRef, render: this.renderListLabelRef.bind(this) },
+            LocalRef: { ctor: LocalRef, render: this.renderLocalRef.bind(this) },
+            NonLocalAttrRef: { ctor: NonLocalAttrRef, render: this.renderNonLocalAttrRef.bind(this) },
+            QRetValueRef: { ctor: QRetValueRef, render: this.renderQRetValueRef.bind(this) },
+            RetValueRef: { ctor: RetValueRef, render: this.renderRetValueRef.bind(this) },
+            RulePropertyRef: { ctor: RulePropertyRef, render: this.renderRulePropertyRef.bind(this) },
+            RulePropertyRefCtx: { ctor: RulePropertyRefCtx, render: this.renderRulePropertyRefCtx.bind(this) },
+            RulePropertyRefParser: { ctor: RulePropertyRefParser, render: this.renderRulePropertyRefParser.bind(this) },
+            RulePropertyRefStart: { ctor: RulePropertyRefStart, render: this.renderRulePropertyRefStart.bind(this) },
+            RulePropertyRefStop: { ctor: RulePropertyRefStop, render: this.renderRulePropertyRefStop.bind(this) },
+            RulePropertyRefText: { ctor: RulePropertyRefText, render: this.renderRulePropertyRefText.bind(this) },
+            SetAttr: { ctor: SetAttr, render: this.renderSetAttr.bind(this) },
+            SetNonLocalAttr: { ctor: SetNonLocalAttr, render: this.renderSetNonLocalAttr.bind(this) },
+            ThisRulePropertyRefCtx: {
+                ctor: ThisRulePropertyRefCtx,
+                render: this.renderThisRulePropertyRefCtx.bind(this),
+            },
             ThisRulePropertyRefParser: {
                 ctor: ThisRulePropertyRefParser,
-                render: this.renderThisRulePropertyRefParser,
+                render: this.renderThisRulePropertyRefParser.bind(this),
             },
-            ThisRulePropertyRefStart: { ctor: ThisRulePropertyRefStart, render: this.renderThisRulePropertyRefStart },
-            ThisRulePropertyRefStop: { ctor: ThisRulePropertyRefStop, render: this.renderThisRulePropertyRefStop },
-            ThisRulePropertyRefText: { ctor: ThisRulePropertyRefText, render: this.renderThisRulePropertyRefText },
-            TokenPropertyRefChannel: { ctor: TokenPropertyRefChannel, render: this.renderTokenPropertyRefChannel },
-            TokenPropertyRefIndex: { ctor: TokenPropertyRefIndex, render: this.renderTokenPropertyRefIndex },
-            TokenPropertyRefInt: { ctor: TokenPropertyRefInt, render: this.renderTokenPropertyRefInt },
-            TokenPropertyRefLine: { ctor: TokenPropertyRefLine, render: this.renderTokenPropertyRefLine },
-            TokenPropertyRefPos: { ctor: TokenPropertyRefPos, render: this.renderTokenPropertyRefPos },
-            TokenPropertyRefText: { ctor: TokenPropertyRefText, render: this.renderTokenPropertyRefText },
-            TokenPropertyRefType: { ctor: TokenPropertyRefType, render: this.renderTokenPropertyRefType },
-            TokenRef: { ctor: TokenRef, render: this.renderTokenRef },
+            ThisRulePropertyRefStart: {
+                ctor: ThisRulePropertyRefStart,
+                render: this.renderThisRulePropertyRefStart.bind(this),
+            },
+            ThisRulePropertyRefStop: {
+                ctor: ThisRulePropertyRefStop,
+                render: this.renderThisRulePropertyRefStop.bind(this),
+            },
+            ThisRulePropertyRefText: {
+                ctor: ThisRulePropertyRefText,
+                render: this.renderThisRulePropertyRefText.bind(this),
+            },
+            TokenPropertyRefChannel: {
+                ctor: TokenPropertyRefChannel,
+                render: this.renderTokenPropertyRefChannel.bind(this),
+            },
+            TokenPropertyRefIndex: { ctor: TokenPropertyRefIndex, render: this.renderTokenPropertyRefIndex.bind(this) },
+            TokenPropertyRefInt: { ctor: TokenPropertyRefInt, render: this.renderTokenPropertyRefInt.bind(this) },
+            TokenPropertyRefLine: { ctor: TokenPropertyRefLine, render: this.renderTokenPropertyRefLine.bind(this) },
+            TokenPropertyRefPos: { ctor: TokenPropertyRefPos, render: this.renderTokenPropertyRefPos.bind(this) },
+            TokenPropertyRefText: { ctor: TokenPropertyRefText, render: this.renderTokenPropertyRefText.bind(this) },
+            TokenPropertyRefType: { ctor: TokenPropertyRefType, render: this.renderTokenPropertyRefType.bind(this) },
+            TokenRef: { ctor: TokenRef, render: this.renderTokenRef.bind(this) },
         });
     }
 
     private fillSrcOpMap(): Map<OutputModelObjectConstructor, Renderer> {
         // The types record makes sure that every source op class has a renderer.
         return buildRendererMap<SourceOpTypes>({
-            AddToLabelList: { ctor: AddToLabelList, render: this.renderAddToLabelList },
-            AttributeDecl: { ctor: AttributeDecl, render: this.renderAttributeDecl },
-            CaptureNextToken: { ctor: CaptureNextToken, render: this.renderCaptureNextToken },
-            CaptureNextTokenType: { ctor: CaptureNextTokenType, render: this.renderCaptureNextTokenType },
-            CodeBlockForAlt: { ctor: CodeBlockForAlt, render: this.renderCodeBlockForAlt },
+            AddToLabelList: { ctor: AddToLabelList, render: this.renderAddToLabelList.bind(this) },
+            AttributeDecl: { ctor: AttributeDecl, render: this.renderAttributeDecl.bind(this) },
+            CaptureNextToken: { ctor: CaptureNextToken, render: this.renderCaptureNextToken.bind(this) },
+            CaptureNextTokenType: { ctor: CaptureNextTokenType, render: this.renderCaptureNextTokenType.bind(this) },
+            CodeBlockForAlt: { ctor: CodeBlockForAlt, render: this.renderCodeBlockForAlt.bind(this) },
             CodeBlockForOuterMostAlt: {
                 ctor: CodeBlockForOuterMostAlt,
-                render: this.renderCodeBlockForOuterMostAlt,
+                render: this.renderCodeBlockForOuterMostAlt.bind(this),
             },
-            ContextRuleGetterDecl: { ctor: ContextRuleGetterDecl, render: this.renderContextRuleGetterDecl },
+            ContextRuleGetterDecl: { ctor: ContextRuleGetterDecl, render: this.renderContextRuleGetterDecl.bind(this) },
             ContextRuleListGetterDecl: {
                 ctor: ContextRuleListGetterDecl,
-                render: this.renderContextRuleListGetterDecl,
+                render: this.renderContextRuleListGetterDecl.bind(this),
             },
             ContextRuleListIndexedGetterDecl: {
                 ctor: ContextRuleListIndexedGetterDecl,
-                render: this.renderContextRuleListIndexedGetterDecl,
+                render: this.renderContextRuleListIndexedGetterDecl.bind(this),
             },
-            ContextTokenGetterDecl: { ctor: ContextTokenGetterDecl, render: this.renderContextTokenGetterDecl },
+            ContextTokenGetterDecl: {
+                ctor: ContextTokenGetterDecl,
+                render: this.renderContextTokenGetterDecl.bind(this),
+            },
             ContextTokenListGetterDecl: {
                 ctor: ContextTokenListGetterDecl,
-                render: this.renderContextTokenListGetterDecl,
+                render: this.renderContextTokenListGetterDecl.bind(this),
             },
             ContextTokenListIndexedGetterDecl: {
                 ctor: ContextTokenListIndexedGetterDecl,
-                render: this.renderContextTokenListIndexedGetterDecl,
+                render: this.renderContextTokenListIndexedGetterDecl.bind(this),
             },
-            ExceptionClause: { ctor: ExceptionClause, render: this.renderExceptionClause },
-            LL1AltBlock: { ctor: LL1AltBlock, render: this.renderLL1AltBlock },
-            LL1OptionalBlock: { ctor: LL1OptionalBlock, render: this.renderLL1OptionalBlock },
+            ExceptionClause: { ctor: ExceptionClause, render: this.renderExceptionClause.bind(this) },
+            LL1AltBlock: { ctor: LL1AltBlock, render: this.renderLL1AltBlock.bind(this) },
+            LL1OptionalBlock: { ctor: LL1OptionalBlock, render: this.renderLL1OptionalBlock.bind(this) },
             LL1OptionalBlockSingleAlt: {
                 ctor: LL1OptionalBlockSingleAlt,
-                render: this.renderLL1OptionalBlockSingleAlt,
+                render: this.renderLL1OptionalBlockSingleAlt.bind(this),
             },
-            LL1StarBlockSingleAlt: { ctor: LL1StarBlockSingleAlt, render: this.renderLL1StarBlockSingleAlt },
-            LL1PlusBlockSingleAlt: { ctor: LL1PlusBlockSingleAlt, render: this.renderLL1PlusBlockSingleAlt },
-            MatchToken: { ctor: MatchToken, render: this.renderMatchToken },
-            MatchSet: { ctor: MatchSet, render: this.renderMatchSet },
-            MatchNotSet: { ctor: MatchNotSet, render: this.renderMatchNotSet },
-            RuleContextDecl: { ctor: RuleContextDecl, render: this.renderRuleContextDecl },
-            RuleContextListDecl: { ctor: RuleContextListDecl, render: this.renderRuleContextListDecl },
-            StructDecl: { ctor: StructDecl, render: this.renderStructDecl },
-            TestSetInline: { ctor: TestSetInline, render: this.renderTestSetInline },
-            TokenDecl: { ctor: TokenDecl, render: this.renderTokenDecl },
-            TokenTypeDecl: { ctor: TokenTypeDecl, render: this.renderTokenTypeDecl },
-            TokenListDecl: { ctor: TokenListDecl, render: this.renderTokenListDecl },
-            ThrowNoViableAlt: { ctor: ThrowNoViableAlt, render: this.renderThrowNoViableAlt },
-            Wildcard: { ctor: Wildcard, render: this.renderWildcard },
-            StarBlock: { ctor: StarBlock, render: this.renderStarBlock },
-            PlusBlock: { ctor: PlusBlock, render: this.renderPlusBlock },
-            OptionalBlock: { ctor: OptionalBlock, render: this.renderOptionalBlock },
-            AltBlock: { ctor: AltBlock, render: this.renderAltBlock },
-            InvokeRule: { ctor: InvokeRule, render: this.renderInvokeRule },
-            SemPred: { ctor: SemPred, render: this.renderSemPred },
-            Action: { ctor: Action, render: this.renderAction },
+            LL1StarBlockSingleAlt: { ctor: LL1StarBlockSingleAlt, render: this.renderLL1StarBlockSingleAlt.bind(this) },
+            LL1PlusBlockSingleAlt: { ctor: LL1PlusBlockSingleAlt, render: this.renderLL1PlusBlockSingleAlt.bind(this) },
+            MatchToken: { ctor: MatchToken, render: this.renderMatchToken.bind(this) },
+            MatchSet: { ctor: MatchSet, render: this.renderMatchSet.bind(this) },
+            MatchNotSet: { ctor: MatchNotSet, render: this.renderMatchNotSet.bind(this) },
+            RuleContextDecl: { ctor: RuleContextDecl, render: this.renderRuleContextDecl.bind(this) },
+            RuleContextListDecl: { ctor: RuleContextListDecl, render: this.renderRuleContextListDecl.bind(this) },
+            StructDecl: { ctor: StructDecl, render: this.renderStructDecl.bind(this) },
+            TestSetInline: { ctor: TestSetInline, render: this.renderTestSetInline.bind(this) },
+            TokenDecl: { ctor: TokenDecl, render: this.renderTokenDecl.bind(this) },
+            TokenTypeDecl: { ctor: TokenTypeDecl, render: this.renderTokenTypeDecl.bind(this) },
+            TokenListDecl: { ctor: TokenListDecl, render: this.renderTokenListDecl.bind(this) },
+            ThrowNoViableAlt: { ctor: ThrowNoViableAlt, render: this.renderThrowNoViableAlt.bind(this) },
+            Wildcard: { ctor: Wildcard, render: this.renderWildcard.bind(this) },
+            StarBlock: { ctor: StarBlock, render: this.renderStarBlock.bind(this) },
+            PlusBlock: { ctor: PlusBlock, render: this.renderPlusBlock.bind(this) },
+            OptionalBlock: { ctor: OptionalBlock, render: this.renderOptionalBlock.bind(this) },
+            AltBlock: { ctor: AltBlock, render: this.renderAltBlock.bind(this) },
+            InvokeRule: { ctor: InvokeRule, render: this.renderInvokeRule.bind(this) },
+            SemPred: { ctor: SemPred, render: this.renderSemPred.bind(this) },
+            Action: { ctor: Action, render: this.renderAction.bind(this) },
         });
     }
 
     private fillLexerCommandMap(): Map<string, () => Lines> {
         // The record type makes sure that each command in `Constants.LexerCommands` has a renderer.
         const renderers: Record<LexerCommandName, () => Lines> = {
-            skip: this.renderLexerSkipCommand,
-            more: this.renderLexerMoreCommand,
-            popMode: this.renderLexerPopModeCommand,
+            skip: this.renderLexerSkipCommand.bind(this),
+            more: this.renderLexerMoreCommand.bind(this),
+            popMode: this.renderLexerPopModeCommand.bind(this),
         };
 
         return new Map(Object.entries(renderers));
@@ -1457,10 +2010,10 @@ export abstract class GeneratorBase implements ITargetGenerator {
 
     private fillLexerCallCommandMap(): Map<string, (arg: string) => Lines> {
         const renderers: Record<LexerCallCommandName, (arg: string) => Lines> = {
-            type: this.renderLexerTypeCommand,
-            channel: this.renderLexerChannelCommand,
-            mode: this.renderLexerModeCommand,
-            pushMode: this.renderLexerPushModeCommand,
+            type: this.renderLexerTypeCommand.bind(this),
+            channel: this.renderLexerChannelCommand.bind(this),
+            mode: this.renderLexerModeCommand.bind(this),
+            pushMode: this.renderLexerPushModeCommand.bind(this),
         };
 
         return new Map(Object.entries(renderers));

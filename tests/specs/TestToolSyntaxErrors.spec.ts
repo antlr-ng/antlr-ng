@@ -785,7 +785,7 @@ describe("TestToolSyntaxErrors", () => {
             "Something : 'something' -> channel(CUSTOM);";
         const expected =
             "error(" + IssueCode.CannotCreateTargetGenerator + "): T.g4:2:19: no configured target generator " +
-            "supports the language Foo (configured: TypeScript)\n";
+            "supports the language Foo (configured: Test)\n";
         const pair = [
             grammar,
             expected
@@ -806,7 +806,7 @@ describe("TestToolSyntaxErrors", () => {
             "start : 'T' EOF;\n";
         const expected =
             "error(" + IssueCode.CannotCreateTargetGenerator + "): T.g4:2:19: no configured target generator " +
-            "supports the language Foo (configured: TypeScript)\n";
+            "supports the language Foo (configured: Test)\n";
 
         const pair = [
             grammar,

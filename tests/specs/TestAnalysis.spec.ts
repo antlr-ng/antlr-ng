@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { ATN, ATNDeserializer, CharStream, CommonTokenStream } from "antlr4ng";
 
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
+import { TestTargetGenerator } from "../support/TestTargetGenerator.js";
 import { defineConfig, type DeepPartial, type IToolConfiguration } from "../../src/config/config.js";
 import { grammarSyntax } from "../../src/grammar-syntax.js";
 import { MemoryFileSystem } from "../../src/support/MemoryFileSystem.js";
@@ -57,7 +57,7 @@ describe("Tool.analyze", () => {
                 "INT : [0-9]+ ;\n" +
                 "WS : [ \\t\\r\\n]+ -> skip ;\n",
         }, undefined, {
-            generators: [new TypeScriptTargetGenerator()],
+            generators: [new TestTargetGenerator()],
             generationOptions: {
                 outputDirectory: "/project/out",
                 atn: true,

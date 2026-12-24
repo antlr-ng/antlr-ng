@@ -10,14 +10,11 @@ import { describe, expect, it } from "vitest";
 import { BufferedTokenStream, CharStream, Token, type TokenSource, type TokenStream } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { LexerGrammar } from "../../src/tool/index.js";
 
-const tsGenerator = new TypeScriptTargetGenerator();
 const testParameters = defineConfig({
     grammarFiles: [],
     outputDirectory: "",
-    generators: [tsGenerator]
 });
 
 describe("TestBufferedTokenStream", () => {

@@ -12,12 +12,10 @@ import {
 import { defineConfig } from "../../src/config/config.js";
 import { GrammarParserInterpreter } from "../../src/tool/GrammarParserInterpreter.js";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 const dummyParameters = defineConfig({
     grammarFiles: [],
     outputDirectory: "",
-    generators: [new TypeScriptTargetGenerator()]
 });
 
 describe("TestAmbigParseTrees", () => {

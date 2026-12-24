@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { ScopeParser } from "../../src/parse/ScopeParser.js";
 import { IAttribute } from "../../src/tool/IAttribute.js";
 import { Grammar } from "../../src/tool/index.js";
@@ -16,11 +15,9 @@ interface IParameter {
     output: string;
 }
 
-const tsGenerator = new TypeScriptTargetGenerator();
 const testParameters = defineConfig({
     grammarFiles: [],
     outputDirectory: "",
-    generators: [tsGenerator]
 });
 
 describe("TestScopeParsing", () => {

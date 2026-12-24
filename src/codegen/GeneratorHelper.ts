@@ -312,10 +312,7 @@ export class GeneratorHelper {
     }
 
     /**
-     * Escapes the Unicode code point appropriately for this language and append the escaped value to `sb`.
-     * It exists for flexibility and backward compatibility with external targets, The static method
-     * {@link UnicodeEscapes.appendEscapedCodePoint(StringBuilder, int, String)} can be used as well
-     * if default escaping method (Java) is used or language is officially supported
+     * Escapes the Unicode code point appropriately for this language.
      *
      * @param codePoint The code point to escape.
      * @param escape If true, the code point is escaped.

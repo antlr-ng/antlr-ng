@@ -15,6 +15,9 @@ import type { VisitorFile } from "./model/VisitorFile.js";
 /** Represents a single code point in Unicode. */
 export type CodePoint = number;
 
+/**
+ * A list of lines of generated code. `undefined` entries are rendered as empty lines.
+ */
 export type Lines = Array<string | undefined>;
 
 /**
@@ -37,7 +40,125 @@ export interface ISharedInvariants {
     /** If true, we are generating a declaration file (e.g. a header file). */
     declaration: boolean;
 
+    /** Additional target-specific invariants. */
     [stringKey: string]: string | boolean | undefined;
+}
+
+/** The parameters of the file render methods of a target generator. */
+export interface IRenderFileParameters<TFile> {
+    /** The model object for details. */
+    file: TFile;
+
+    /** If true, render the declaration file for the file (e.g. a C++ header or a TypeScript definition file). */
+    declaration: boolean;
+
+    /** Details for code generation. */
+    options: IGenerationOptions;
+}
+
+/** The parameters of {@link ITargetGeneratorCallables.renderTestFile}. */
+export interface IRenderTestFileParameters {
+    /** The name of the grammar to be tested. */
+    grammarName: string;
+
+    /** The name of the lexer to be used in the test. */
+    lexerName: string;
+
+    /** The name of the parser to be used in the test. */
+    parserName: string | undefined;
+
+    /** The start rule of the parser to be used in the test. */
+    parserStartRuleName: string | undefined;
+
+    /** If true, the test will show diagnostic errors in the output. */
+    showDiagnosticErrors: boolean;
+
+    /** If true, the test will print ATN tracing information. */
+    traceATN: boolean;
+
+    /** If true, the test will profile the parsing process. */
+    profile: boolean;
+
+    /** If true, the test will show the DFA state information from the lexer. */
+    showDFA: boolean;
+
+    /** If true, the test will use a listener to print processing information. */
+    useListener: boolean;
+
+    /** If true, the test will use a visitor. This is used mostly to test importing the generated visitor class. */
+    useVisitor: boolean;
+
+    /**
+     * The prediction mode to be used in the test. This can be one of the following: "LL", "SLL",
+     * "LL_EXACT_AMBIG_DETECTION". If undefined, the default prediction mode of the parser will be used.
+     */
+    predictionMode: string;
+
+    /** If true, the test will build a parse tree from the input string and print it. */
+    buildParseTree: boolean;
+}
+
+/** The parameters of {@link ITargetGenerator.renderRecRuleLabeledAltStartAction}. */
+export interface IRenderRecRuleLabeledAltStartActionParameters {
+    /** The name of the parser. */
+    parserName: string;
+
+    /** The name of the rule. */
+    ruleName: string;
+
+    /** The label of the alternative. */
+    currentAltLabel: string;
+
+    /** The label of the left recursive rule reference, if any. */
+    label: string | undefined;
+
+    /** If true, the label is a list label. */
+    isListLabel: boolean;
+}
+
+/** The parameters of {@link ITargetGenerator.renderRecRuleAltStartAction}. */
+export interface IRenderRecRuleAltStartActionParameters {
+    /** The name of the parser. */
+    parserName: string;
+
+    /** The name of the rule. */
+    ruleName: string;
+
+    /** The name of the rule context. */
+    ctxName: string;
+
+    /** The label of the left recursive rule reference, if any. */
+    label: string | undefined;
+
+    /** If true, the label is a list label. */
+    isListLabel: boolean;
+}
+
+/** The parameters of {@link ITargetGenerator.getRecognizerFileName}. */
+export interface IGetRecognizerFileNameParameters {
+    /** If true, the file name is for a declaration file (e.g. TParser.h), otherwise for a code file. */
+    forDeclarationFile: boolean;
+
+    /** The name of the recognizer, such as TParser or TLexer. */
+    recognizerName: string;
+
+    /**
+     * True if the recognizer is a lexer, false if it is a parser. Needed for targets that name files after the
+     * grammar and the kind of recognizer instead of using the recognizer name. Undefined if not known.
+     */
+    isLexer?: boolean;
+}
+
+/** The parameters of {@link ITargetGenerator.getTargetStringLiteralFromANTLRStringLiteral}. */
+export interface IGetTargetStringLiteralFromANTLRStringLiteralParameters {
+    /** The string literal to convert. */
+    literal: string;
+
+    /** If true, the string is quoted. If false, it is not. */
+    addQuotes: boolean;
+
+    /** If true, escape special characters. Default: false. */
+    escapeSpecial?: boolean;
 }
 
 /**
@@ -48,35 +169,29 @@ export interface ITargetGeneratorCallables {
     /**
      * Renders a `ParserFile` output model.
      *
-     * @param file The model object for details.
-     * @param declaration If true, render the declaration file for the parser file.
-     * @param options Details for code generation.
+     * @param parameters The model object, the declaration flag and the generation options.
      *
      * @returns The generated code as a string.
      */
-    renderParserFile(file: ParserFile, declaration: boolean, options: IGenerationOptions): string;
+    renderParserFile(parameters: IRenderFileParameters<ParserFile>): string;
 
     /**
      * Renders a `LexerFile` output model.
      *
-     * @param file The model object for details.
-     * @param declaration If true, render the declaration file for the lexer file.
-     * @param options Details for code generation.
+     * @param parameters The model object, the declaration flag and the generation options.
      *
      * @returns The generated code as a string.
      */
-    renderLexerFile(file: LexerFile, declaration: boolean, options: IGenerationOptions): string;
+    renderLexerFile(parameters: IRenderFileParameters<LexerFile>): string;
 
     /**
      * Renders a `ListenerFile` output model.
      *
-     * @param file The model object for details.
-     * @param declaration If true, render the declaration file for the listener file.
-     * @param options Details for code generation.
+     * @param parameters The model object, the declaration flag and the generation options.
      *
      * @returns The generated code as a string.
      */
-    renderListenerFile(file: ListenerFile, declaration: boolean, options: IGenerationOptions): string;
+    renderListenerFile(parameters: IRenderFileParameters<ListenerFile>): string;
 
     /**
      * Renders a base version of a `ListenerFile` output model. This base class implements all methods of the listener
@@ -87,24 +202,20 @@ export interface ITargetGeneratorCallables {
      * simply implement the interface and override only the methods of interest. The code generator has to insert
      * code to test if the method is implemented or not.
      *
-     * @param file The model object for details.
-     * @param declaration If true, render the declaration file for the base listener file.
-     * @param options Details for code generation.
+     * @param parameters The model object, the declaration flag and the generation options.
      *
      * @returns The generated code as a string.
      */
-    renderBaseListenerFile(file: ListenerFile, declaration: boolean, options: IGenerationOptions): string;
+    renderBaseListenerFile(parameters: IRenderFileParameters<ListenerFile>): string;
 
     /**
      * Renders a `VisitorFile` output model.
      *
-     * @param file The model object for details.
-     * @param declaration If true, render the declaration file for the visitor file.
-     * @param options Details for code generation.
+     * @param parameters The model object, the declaration flag and the generation options.
      *
      * @returns The generated code as a string.
      */
-    renderVisitorFile(file: VisitorFile, declaration: boolean, options: IGenerationOptions): string;
+    renderVisitorFile(parameters: IRenderFileParameters<VisitorFile>): string;
 
     /**
      * Renders a base version of a `VisitorFile` output model. This base class implements all methods of the visitor
@@ -115,23 +226,58 @@ export interface ITargetGeneratorCallables {
      * simply implement the interface and override only the methods of interest. The code generator has to insert
      * code to test if the method is implemented or not.
      *
-     * @param file The model object for details.
-     * @param declaration If true, render the declaration file for the base visitor file.
-     * @param options Details for code generation.
+     * @param parameters The model object, the declaration flag and the generation options.
      *
      * @returns The generated code as a string.
      */
-    renderBaseVisitorFile(file: VisitorFile, declaration: boolean, options: IGenerationOptions): string;
+    renderBaseVisitorFile(parameters: IRenderFileParameters<VisitorFile>): string;
 
     /**
-     * Should be same for all refs to same token like ctx.ID within single rule function for literals like 'while',
-     * we gen _s<ttype>
+     * Returns the label name for an implicitly labeled token reference, which is needed when an action refers to a
+     * token by its name without an explicit label.
+     *
+     * @param tokenName The name of the token reference.
+     *
+     * @returns The implicit label name.
      */
     renderImplicitTokenLabel(tokenName: string): string;
+
+    /**
+     * Returns the label name for an implicitly labeled rule reference, which is needed when an action refers to a
+     * rule by its name without an explicit label.
+     *
+     * @param ruleName The name of the referenced rule.
+     *
+     * @returns The implicit label name.
+     */
     renderImplicitRuleLabel(ruleName: string): string;
+
+    /**
+     * Returns the label name for an implicitly labeled set or wildcard, which needs a label when an action refers to
+     * it.
+     *
+     * @param id The unique identifier of the set or wildcard, usually the token index of the set.
+     *
+     * @returns The implicit label name.
+     */
     renderImplicitSetLabel(id: string): string;
+
+    /**
+     * Returns the name of the list which holds the elements of a list label (`x+=`).
+     *
+     * @param label The label as written in the grammar.
+     *
+     * @returns The name of the list.
+     */
     renderListLabelName(label: string): string;
 
+    /**
+     * Escapes an identifier if it is a reserved word in the target language.
+     *
+     * @param identifier The identifier to escape.
+     *
+     * @returns The escaped identifier, or the unchanged identifier if no escaping is needed.
+     */
     escapeIfNeeded(identifier: string): string;
 
     /**
@@ -139,28 +285,11 @@ export interface ITargetGeneratorCallables {
      * unit test for a grammar. It contains the necessary imports, the test function and the code to parse
      * a given input string with the specified parser and lexer.
      *
-     * @param grammarName The name of the grammar to be tested.
-     * @param lexerName The name of the lexer to be used in the test.
-     * @param parserName The name of the parser to be used in the test.
-     * @param parserStartRuleName The start rule of the parser to be used in the test.
-     * @param showDiagnosticErrors If true, the test will show diagnostic errors in the output.
-     * @param traceATN If true, the test will print ATN tracing information.
-     * @param profile If true, the test will profile the parsing process.
-     * @param showDFA If true, the test will show the DFA state information from the lexer.
-     * @param useListener If true, the test will use a listener to print processing information.
-     * @param useVisitor If true, the test will use a visitor. This is used mostly to test importing the generated
-     *                   visitor class.
-     * @param predictionMode The prediction mode to be used in the test. This can be one of the
-     *                       following: "LL", "SLL", "LL_EXACT_AMBIG_DETECTION".
-     *                       If undefined, the default prediction mode of the parser will be used.
-     * @param buildParseTree If true, the test will build a parse tree from the input string and print it.
+     * @param parameters The names, options and flags for the test file.
      *
      * @returns The rendered test file as a string.
      */
-    renderTestFile(grammarName: string, lexerName: string, parserName: string | undefined,
-        parserStartRuleName: string | undefined, showDiagnosticErrors: boolean, traceATN: boolean, profile: boolean,
-        showDFA: boolean, useListener: boolean, useVisitor: boolean, predictionMode: string, buildParseTree: boolean,
-    ): string;
+    renderTestFile(parameters: IRenderTestFileParameters): string;
 }
 
 /** Defines the structure for a target generator. */
@@ -227,27 +356,90 @@ export interface ITargetGenerator extends ITargetGeneratorCallables {
      */
     setUp(): void;
 
-    /** Part of the left-recursive-rule pre-rendering. */
+    /**
+     * Renders the code which replaces the current rule context with a new context for the given context name and
+     * updates the previous context variable.
+     *
+     * @param ctxName The name of the context to instantiate.
+     *
+     * @returns The context replacement code.
+     */
     renderRecRuleReplaceContext(ctxName: string): Lines;
 
+    /**
+     * Renders the precedence predicate which guards an alternative of a left-recursive rule.
+     *
+     * @param ruleName The name of the left-recursive rule.
+     * @param opPrec The precedence of the alternative.
+     *
+     * @returns The predicate code.
+     */
     renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines;
+
+    /**
+     * Renders the assignment which copies a rule return value from the context named `src` into the current rule
+     * return value named `name`.
+     *
+     * @param src The name of the source context.
+     * @param name The name of the return value to copy.
+     *
+     * @returns The assignment code.
+     */
     renderRecRuleSetReturnAction(src: string, name: string): Lines;
+
+    /**
+     * Renders the code which sets the stop token of the current rule context to the token before the current
+     * lookahead.
+     *
+     * @returns The stop token assignment code.
+     */
     renderRecRuleSetStopToken(): Lines;
 
+    /**
+     * Renders the code which stores the current rule context in the previous context variable before entering the
+     * loop over the alternatives of a left-recursive rule (including notifying parse listeners where needed).
+     *
+     * @returns The code that saves the current context.
+     */
     renderRecRuleSetPrevCtx(): Lines;
 
-    renderRecRuleLabeledAltStartAction(parserName: string, ruleName: string, currentAltLabel: string,
-        label: string | undefined, isListLabel: boolean): Lines;
+    /**
+     * Renders the start action of a labeled alternative of a left-recursive rule, which creates the labeled rule
+     * context and links it to its parent.
+     *
+     * @param parameters The details of the labeled alternative.
+     *
+     * @returns The start action code.
+     */
+    renderRecRuleLabeledAltStartAction(parameters: IRenderRecRuleLabeledAltStartActionParameters): Lines;
 
-    renderRecRuleAltStartAction(parserName: string, ruleName: string, ctxName: string, label: string | undefined,
-        isListLabel: boolean): Lines;
+    /**
+     * Renders the start action of an alternative of a left-recursive rule, which creates the rule context and links
+     * it to its parent.
+     *
+     * @param parameters The details of the alternative.
+     *
+     * @returns The start action code.
+     */
+    renderRecRuleAltStartAction(parameters: IRenderRecRuleAltStartActionParameters): Lines;
 
-    /** @returns the render method for the given command and argument combination. */
+    /**
+     * Returns the renderer for the given lexer command, selected by whether the command has an argument.
+     *
+     * @param commandName The name of the lexer command.
+     * @param arg The argument of the command, if any.
+     *
+     * @returns The renderer, or undefined if no renderer is registered for the command.
+     */
     getLexerCommandRenderer(commandName: string, arg?: string): ((arg: string) => Lines) | (() => Lines) | undefined;
 
     /**
-     * @returns the name of the runtime class used in the rule struct definition (default: `RuleContext` for a lexer
-     * and `<name><ruleContextNameSuffix>` for a parser, where `<name>` is written in title case).
+     * Returns the name of the runtime class used in the struct definition of the given rule's function.
+     *
+     * @param r The rule to get the context struct name for.
+     *
+     * @returns The context class name (default: `RuleContext` for a lexer and `<name><ruleContextNameSuffix>` for a
+     *          parser, where `<name>` is written in title case).
      */
     getRuleFunctionContextStructName(r: Rule): string;
 
@@ -262,21 +454,23 @@ export interface ITargetGenerator extends ITargetGeneratorCallables {
      */
     getTargetStringLiteralFromString(s: string, quoted?: boolean): string;
 
+    /**
+     * Returns the label for a loop, derived from the token index of the loop's occurrence in the grammar.
+     *
+     * @param ast The loop node in the grammar AST.
+     *
+     * @returns The loop label.
+     */
     getLoopLabel(ast: GrammarAST): string;
 
     /**
      * Generate TParser.java and TLexer.java from T.g4 if combined, else just use T.java as output regardless of type.
      *
-     * @param forDeclarationFile If true, the file name will be for a declaration file (e.g. TParser.h), otherwise
-     *        it will be for a code file (e.g. TParser.java).
-     * @param recognizerName The name of the recognizer, such as TParser or TLexer.
-     * @param isLexer True if the recognizer is a lexer, false if it is a parser. For targets which name the files
-     *        by the kind of recognizer, because the recognizer name of a lexer or parser grammar has no suffix.
-     *        Undefined if not known.
+     * @param parameters The declaration flag, the recognizer name and whether it is a lexer.
      *
      * @returns The file name for the recognizer, such as TParser.java or TLexer.cpp.
      */
-    getRecognizerFileName(forDeclarationFile: boolean, recognizerName: string, isLexer?: boolean): string;
+    getRecognizerFileName(parameters: IGetRecognizerFileNameParameters): string;
 
     /**
      * A given grammar T, return the listener name such as TListener.java, if we're using the Java target.
@@ -372,14 +566,13 @@ export interface ITargetGenerator extends ITargetGeneratorCallables {
      * Note that we have decided to allow people to use '\"' without penalty, so we must build the target string in
      * a loop as {@link String.replaceAll} cannot handle both `\"` and `"` without a lot of messing around.
      *
-     * @param literal The string literal to convert.
-     * @param addQuotes If true, the string is quoted. If false, it is not.
-     * @param escapeSpecial If true, escape special characters.
+     * @param parameters The literal, the quote flag and the escape flag.
      *
      * @returns The converted string.
      */
-    getTargetStringLiteralFromANTLRStringLiteral(literal: string, addQuotes: boolean,
-        escapeSpecial?: boolean): string;
+    getTargetStringLiteralFromANTLRStringLiteral(
+        parameters: IGetTargetStringLiteralFromANTLRStringLiteralParameters,
+    ): string;
 
     /** Allows to transform a token identifier to a different string (e.g. to avoid keyword collisions). */
     tokenNameTransformer?: (name: string) => string;

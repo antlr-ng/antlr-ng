@@ -52,7 +52,11 @@ export class SemPred extends Action {
                 factory, rf, tokenWithinAction: failActionNode.token!, node: failActionNode,
             });
         } else {
-            this.msg = gen.targetGenerator.getTargetStringLiteralFromANTLRStringLiteral(failNode.getText(), true, true);
+            this.msg = gen.targetGenerator.getTargetStringLiteralFromANTLRStringLiteral({
+                literal: failNode.getText(),
+                addQuotes: true,
+                escapeSpecial: true,
+            });
         }
     }
 

@@ -10,7 +10,6 @@ import { ATNState } from "antlr4ng";
 import { ATNPrinter } from "../../src/automata/ATNPrinter.js";
 import { LexerATNFactory } from "../../src/automata/LexerATNFactory.js";
 import { defineConfig } from "../../src/config/config.js";
-import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { ANTLRv4Parser } from "../../src/generated/ANTLRv4Parser.js";
 import { convertMapToString } from "../../src/support/helpers.js";
 import { LexerGrammar } from "../../src/tool/LexerGrammar.js";
@@ -21,11 +20,9 @@ import { Grammar, Tool } from "../../src/tool/index.js";
 import { lexerModeATN, parserRuleATN } from "../support/GenerationHelper.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
 
-const tsGenerator = new TypeScriptTargetGenerator();
 const dummyParameters = defineConfig({
     grammarFiles: [],
     outputDirectory: "",
-    generators: [tsGenerator]
 });
 
 describe("TestATNConstruction", () => {
@@ -53,7 +50,7 @@ describe("TestATNConstruction", () => {
             return;
         }
 
-        const f = new LexerATNFactory(g, tsGenerator);
+        const f = new LexerATNFactory(g);
         const nfa = f.createATN();
         const startState = nfa.modeNameToStartState.get(modeName);
         const serializer = new ATNPrinter(g, startState!);

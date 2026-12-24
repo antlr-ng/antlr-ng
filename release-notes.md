@@ -33,14 +33,24 @@
   a warning.
 - Removed the `Issue.fromIssue()` method. It only copied an issue with the same code and severity; a new `Issue` must
   be created for a different code.
-- Public and protected methods and constructors with more than two parameters can now also be called with a single
-  parameter object, for example `tool.process({ g, configuration, genCode: true })`,
+- Removed the deprecated `UnicodeEscapes` class. The language-specific escaping of Unicode code points is now
+  implemented in `GeneratorBase.escapeCodePoint()`.
+- Public and protected methods and constructors with more than two parameters now take a single parameter object, for
+  example `tool.process({ g, configuration, genCode: true })`,
   `Grammar.forFile({ grammarClass, fileName, grammarText })` and
-  `choice.getThrowNoViableAlt({ factory, ast, grammarFile })`. The object forms were added as overloads to `Tool`,
-  `Grammar`, `Rule`, `Issue`, `CommonTree.replaceChildren()`, the `GeneratorBase` helpers (`renderMap()`,
-  `renderTemplatedObjectList()`, `addEscapedChar()`) and the output model classes, and their parameter interfaces
-  are exported. The positional forms keep working, so existing target generators need no change, but they are
-  deprecated and will be removed in a future major version.
+  `choice.getThrowNoViableAlt({ factory, ast, grammarFile })`. The generator API (`ITargetGenerator` and
+  `GeneratorBase`) uses only the object form: the positional signatures of the file and test render methods, the left
+  recursion helpers, `getRecognizerFileName()`, `getTargetStringLiteralFromANTLRStringLiteral()`, `renderMap()`,
+  `renderTemplatedObjectList()` and `addEscapedChar()` were removed, and the default generators were updated. The
+  render methods in `GeneratorBase` and the default generators are regular methods instead of arrow function
+  properties now, so subclasses can override them with `override` and call them with `super`. For
+  `Tool`, `Grammar`, `Rule`, `Issue`, `CommonTree.replaceChildren()` and the output model classes the object form was
+  added as an overload, so the positional forms keep working, but they are deprecated and will be removed in a future
+  major version.
+- The test suite no longer depends on `@antlr-ng/antlr-ng-default-generators`. Tests which verify the code
+  generation pipeline use the local `TestTargetGenerator`, while target-specific output and execution tests moved
+  to the default generators package. Tests which only process grammars without generating code no longer configure
+  a target generator. This removes the development dependency and the CI coupling between the two packages.
 
 ## 2.0.0
 

@@ -23,18 +23,8 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      # The dev dependency points to a sibling checkout of the default generators.
-      - name: Check out the default generators
-        run: git clone --depth 1 --branch v1.0.0 https://github.com/antlr-ng/antlr-ng-default-generators.git ../antlr-ng-default-generators
-
       - run: npm ci
       - run: npm run build --if-present
-
-      - name: Build the default generators
-        working-directory: ../antlr-ng-default-generators
-        run: |
-          npm ci
-          npm run build
 
       - run: npm test
 
@@ -50,18 +40,8 @@ jobs:
         with:
           node-version: 22.x
 
-      # The dev dependency points to a sibling checkout of the default generators.
-      - name: Check out the default generators
-        run: git clone --depth 1 --branch v1.0.0 https://github.com/antlr-ng/antlr-ng-default-generators.git ../antlr-ng-default-generators
-
       - run: npm ci
       - run: npm run build --if-present
-
-      - name: Build the default generators
-        working-directory: ../antlr-ng-default-generators
-        run: |
-          npm ci
-          npm run build
 
       - run: npm run coverage
 

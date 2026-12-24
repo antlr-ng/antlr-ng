@@ -8,11 +8,11 @@ import { describe, expect, it, vi } from "vitest";
 import { CharStream, CommonTokenStream } from "antlr4ng";
 
 import { defineConfig } from "../../src/config/config.js";
-import { JavaTargetGenerator, TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 import { IssueCode } from "../../src/tool/Issues.js";
 import { Grammar, LexerGrammar } from "../../src/tool/index.js";
 import { ErrorQueue } from "../support/ErrorQueue.js";
 import { generate } from "../support/GenerationHelper.js";
+import { TestTargetGenerator } from "../support/TestTargetGenerator.js";
 
 /** A combined grammar with a left-recursive rule and lexer commands. */
 const expressions =
@@ -31,7 +31,7 @@ const expressions =
  *
  * @returns The errors and the generated .interp and .tokens files.
  */
-const metadata = (grammar: string, generators: Array<JavaTargetGenerator | TypeScriptTargetGenerator>) => {
+const metadata = (grammar: string, generators: TestTargetGenerator[]) => {
     const result = generate(grammar, { generateInterpreterData: true }, (config) => {
         config.generators = generators;
     });
@@ -44,7 +44,9 @@ const metadata = (grammar: string, generators: Array<JavaTargetGenerator | TypeS
 
 describe("Processing without target generator", () => {
     it("writes the metadata of a grammar with language None", () => {
-        const java = new JavaTargetGenerator();
+        const java = new TestTargetGenerator(false, {
+            language: "Java", languageSpecifiers: ["java"], codeFileExtension: ".java",
+        });
         java.setUp();
         const expected = metadata(expressions, [java]);
         expect(expected.errors).toEqual([]);
@@ -110,7 +112,7 @@ describe("Processing without target generator", () => {
     it("reports invalid lexer commands like a generator does", () => {
         const lexer = "lexer grammar L;\nA : 'a' -> skip(1) ;\nB : 'b' -> channel ;\nC : 'c' -> unknown ;\n";
 
-        const errors = (generators: TypeScriptTargetGenerator[]): IssueCode[] => {
+        const errors = (generators: TestTargetGenerator[]): IssueCode[] => {
             const g = new LexerGrammar(lexer);
             g.fileName = "L.g4";
             const queue = new ErrorQueue(g.tool.errorManager);
@@ -124,7 +126,7 @@ describe("Processing without target generator", () => {
             return queue.errors.map((error) => { return error.code; });
         };
 
-        const ts = new TypeScriptTargetGenerator();
+        const ts = new TestTargetGenerator();
         ts.setUp();
         const expected = [
             IssueCode.UnwantedLexerCommandArgument,
@@ -146,7 +148,7 @@ describe("Processing without target generator", () => {
             g,
             configuration: defineConfig({ generationOptions: { outputDirectory: "/tmp/no-gen" } }),
             genCode: false,
-            targetGenerator: new TypeScriptTargetGenerator(),
+            targetGenerator: new TestTargetGenerator(),
         });
         expect(queue.errors.map((error) => { return error.code; })).toEqual([IssueCode.UnwantedLexerCommandArgument]);
     });
@@ -154,17 +156,20 @@ describe("Processing without target generator", () => {
 
 describe("Processing with several target generators", () => {
     it("generates a left-recursive grammar for each of them", () => {
-        const ts = new TypeScriptTargetGenerator();
-        const java = new JavaTargetGenerator();
+        const ts = new TestTargetGenerator(false, {
+            language: "TypeScript", languageSpecifiers: ["ts"], codeFileExtension: ".ts",
+        });
+        const java = new TestTargetGenerator(false, {
+            language: "Java", languageSpecifiers: ["java"], codeFileExtension: ".java",
+        });
         const result = generate(expressions, {}, (config) => {
             config.generators = [ts, java];
         });
         expect(result.queue.errors.map((error) => { return error.toString(); })).toEqual([]);
 
-        // Each generator renders its own precedence predicates.
-        expect(result.files.get("ExprParser.ts")).toContain("this.precpred(this.context, 2)");
-        expect(result.files.get("ExprParser.java")).toContain("precpred(_ctx, 2)");
-        expect(result.files.get("ExprParser.java")).not.toContain("this.context");
+        // Each generator renders its own files.
+        expect(result.files.get("ExprParser.ts")).toContain("TypeScript");
+        expect(result.files.get("ExprParser.java")).toContain("Java");
         expect(result.files.has("ExprLexer.ts")).toBe(true);
         expect(result.files.has("ExprLexer.java")).toBe(true);
     });

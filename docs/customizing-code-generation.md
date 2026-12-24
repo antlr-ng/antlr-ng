@@ -46,15 +46,16 @@ export default defineConfig({
 });
 ```
 
-Most render methods for model objects (e.g. `renderMatchToken`) are declared as arrow function properties, not as methods. A subclass can replace them, but cannot call the original version with `super`:
+Most render methods for model objects (e.g. `renderMatchToken`) are regular methods. A subclass overrides them with the `override` keyword and, when extending a concrete generator, can call the original implementation with `super`:
 
 ```typescript
-protected override renderMatchToken = (t: OutputModelObjects.MatchToken): Lines => {
-    // Complete replacement of the original rendering.
-};
+protected override renderMatchToken(t: OutputModelObjects.MatchToken): Lines {
+    // Replace or extend the original rendering.
+    return super.renderMatchToken(t);
+}
 ```
 
-The generator reads the lookup table of render functions in `setUp()`, after the constructor ran, so replaced functions are used.
+The generator reads the lookup table of render methods in `setUp()`, after the constructor ran, so overridden methods are used.
 
 ## Writing a New Generator
 
@@ -62,7 +63,7 @@ A generator for a new language extends `GeneratorBase` from the `@antlr-ng/antlr
 
 - **Identity:** `id` (a unique ID like `"generator.mycompany.kotlin"`), `version`, `language` (a readable name), `languageSpecifiers` (names that identify the language, e.g. `["kotlin", "kt"]`) and `codeFileExtension` (e.g. `".kt"`).
 - **Reserved words:** `reservedWords`, the identifiers of the target language. Grammar symbols with these names are escaped (by default with a `_` suffix, see `escapeWord`).
-- **Files:** `renderParserFile`, `renderLexerFile`, `renderListenerFile`, `renderBaseListenerFile`, `renderVisitorFile` and `renderBaseVisitorFile`. They get the model object, a flag whether the declaration file (e.g. a C++ header) is requested, and the generation options from the configuration.
+- **Files:** `renderParserFile`, `renderLexerFile`, `renderListenerFile`, `renderBaseListenerFile`, `renderVisitorFile` and `renderBaseVisitorFile`. They take a parameter object with the model object, a flag whether the declaration file (e.g. a C++ header) is requested, and the generation options from the configuration.
 - **Model objects:** one render function per kind of model object, e.g. `renderInvokeRule`, `renderLL1AltBlock` or `renderTokenDecl`.
 - **Left recursion:** the `renderRecRule...` functions, which return the code that <span className="antlrng">antlr-ng</span> inserts when it rewrites left-recursive rules.
 - **Tests:** `renderTestFile`, which renders a small program that parses an input with the generated parser. The <span className="antlrng">antlr-ng</span> test suite uses it to run grammars with a target.
