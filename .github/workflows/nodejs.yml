@@ -2,9 +2,9 @@ name: Build & Test
 
 on:
   push:
-    branches: [main, 'features/**']
+    branches: [main, dev, 'features/**']
   pull_request:
-    branches: [main, 'features/**']
+    branches: [main, dev, 'features/**']
 
 jobs:
   build:
