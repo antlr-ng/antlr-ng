@@ -35,8 +35,8 @@ import type { Grammar } from "./tool/Grammar.js";
 import { GrammarTransformPipeline } from "./tool/GrammarTransformPipeline.js";
 import { Issue } from "./tool/Issue.js";
 import { IssueCode } from "./tool/Issues.js";
+import { IssueCollector } from "./tool/IssueCollector.js";
 import type { LexerGrammar } from "./tool/LexerGrammar.js";
-import { ToolListener } from "./tool/ToolListener.js";
 import { GrammarAST } from "./tool/ast/GrammarAST.js";
 import { GrammarRootAST } from "./tool/ast/GrammarRootAST.js";
 import type { RuleAST } from "./tool/ast/RuleAST.js";
@@ -69,7 +69,7 @@ export interface IProcessGrammarParameters {
     targetGenerator?: ITargetGenerator;
 }
 
-/** The parameters of {@link Tool.process}. */
+/** The parameters of {@link ITool.process}. */
 export interface IProcessParameters extends IProcessGrammarParameters {
     /** Details about the generation process (source + target files, options, etc.). */
     configuration: IToolConfiguration;
@@ -282,9 +282,10 @@ export class Tool implements ITool {
         | [Grammar, IToolConfiguration, boolean, (ITargetGenerator | undefined)?]): void {
         const {
             g, configuration, genCode, targetGenerator = Tool.findGenerator(configuration.generators, g),
-        } = args.length === 1
-            ? args[0]
-            : { g: args[0], configuration: args[1], genCode: args[2], targetGenerator: args[3] };
+        } =
+            args.length === 1
+                ? args[0]
+                : { g: args[0], configuration: args[1], genCode: args[2], targetGenerator: args[3] };
         this.toolConfiguration = configuration;
 
         // Reset and (re)configure the error manager.
@@ -921,24 +922,5 @@ export class Tool implements ITool {
         ClassFactory.createTool = (fileSystem?: IFileSystem) => {
             return new Tool(fileSystem);
         };
-    }
-}
-
-/** Collects all issues of an analysis run. */
-class IssueCollector extends ToolListener {
-    public readonly issues: Issue[] = [];
-    public errors = 0;
-
-    public override info(_msg: string): void {
-        // Analysis callers consume the returned issues and don't need informational messages.
-    }
-
-    public override error(issue: Issue): void {
-        this.errors++;
-        this.issues.push(issue);
-    }
-
-    public override warning(issue: Issue): void {
-        this.issues.push(issue);
     }
 }

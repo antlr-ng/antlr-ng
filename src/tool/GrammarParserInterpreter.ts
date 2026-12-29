@@ -4,14 +4,14 @@
  */
 
 import {
-    ATN, ATNState, BailErrorStrategy, BitSet, DecisionState, DefaultErrorStrategy, InputMismatchException,
-    InterpreterRuleContext, Parser, ParserInterpreter, ParserRuleContext, PredictionMode, RecognitionException,
-    StarLoopEntryState, Token, TokenStream, Trees, Vocabulary,
+    ATN, ATNState, BailErrorStrategy, BitSet, DecisionState, InterpreterRuleContext, Parser, ParserInterpreter,
+    ParserRuleContext, PredictionMode, StarLoopEntryState, TokenStream, Trees, Vocabulary,
 } from "antlr4ng";
 
 import { ClassFactory } from "../ClassFactory.js";
 
 import type { IGrammar, IGrammarParserInterpreter } from "../types.js";
+import { BailButConsumeErrorStrategy } from "./BailButConsumeErrorStrategy.js";
 import { GrammarInterpreterRuleContext } from "./GrammarInterpreterRuleContext.js";
 import { LeftRecursiveRule } from "./LeftRecursiveRule.js";
 
@@ -86,42 +86,6 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
     protected readonly g: IGrammar;
 
     protected decisionStatesThatSetOuterAltNumInContext!: BitSet;
-
-    /**
-     * We want to stop and track the first error but we cannot bail out like {@link BailErrorStrategy} as consume()
-     * constructs trees. We make sure to create an error node during recovery with this strategy. We consume() 1
-     * token during the "bail out of rule" mechanism in recover() and let it fall out of the rule to finish
-     * constructing trees. For recovery in line, we throw InputMismatchException to engage recover().
-     */
-    private static BailButConsumeErrorStrategy = class BailButConsumeErrorStrategy extends DefaultErrorStrategy {
-        public firstErrorTokenIndex = -1;
-
-        public override recover(recognizer: Parser, e: RecognitionException): void {
-            const errIndex = recognizer.inputStream.index;
-            if (this.firstErrorTokenIndex === -1) {
-                this.firstErrorTokenIndex = errIndex; // Latch.
-            }
-
-            const input = recognizer.inputStream;
-            if (input.index < input.size - 1) { // Don't consume EOF.
-                // Just kill this bad token and let it continue.
-                recognizer.consume();
-            }
-        }
-
-        public override recoverInline(recognizer: Parser): Token {
-            const errIndex = recognizer.inputStream.index;
-            if (this.firstErrorTokenIndex === -1) {
-                this.firstErrorTokenIndex = errIndex; // latch
-            }
-
-            throw new InputMismatchException(recognizer);
-        }
-
-        public override sync(recognizer: Parser): void {
-            // Don't consume anything - let it fail later.
-        }
-    };
 
     /**
      * Cache {@link LeftRecursiveRule.getPrimaryAlts()} and {@link LeftRecursiveRule.getRecursiveOpAlts()} for states
@@ -247,7 +211,7 @@ export class GrammarParserInterpreter extends ParserInterpreter implements IGram
         for (let alt = 1; alt <= decisionState.transitions.length; alt++) {
             // Re-parse entire input for all ambiguous alternatives (don't have to do first as it's been parsed, but
             // do again for simplicity using this temp parser).
-            const errorHandler = new GrammarParserInterpreter.BailButConsumeErrorStrategy();
+            const errorHandler = new BailButConsumeErrorStrategy();
             parser.errorHandler = errorHandler;
             parser.reset();
             parser.addDecisionOverride(decision, startIndex, alt);

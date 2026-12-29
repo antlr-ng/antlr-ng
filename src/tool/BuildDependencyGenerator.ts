@@ -12,9 +12,9 @@ import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 import { basename, dirname } from "../support/fs-helpers.js";
 import { GrammarType } from "../support/GrammarType.js";
 import { isTokenName } from "../support/helpers.js";
-import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
 import type { GrammarAST } from "./ast/GrammarAST.js";
 import { Grammar } from "./Grammar.js";
+import { StringLiteralCollector } from "./StringLiteralCollector.js";
 
 /** The parameters for creating a build dependency generator. */
 interface IBuildDependencyGeneratorParameters {
@@ -316,17 +316,10 @@ export class BuildDependencyGenerator {
         }
 
         // All remaining rules are parser rules. Look for string literals in them.
-        const collector = new class extends GrammarTreeVisitor {
-            public hasLiterals = false;
-
-            public override stringRef(): void {
-                this.hasLiterals = true;
-            }
-        }(this.g.tool.errorManager);
-
+        const collector = new StringLiteralCollector(this.g.tool.errorManager);
         for (const rule of rules.values()) {
             collector.visit(rule, ANTLRv4Parser.RULE_ruleSpec);
-            if (collector.hasLiterals) {
+            if (collector.literals.size > 0) {
                 return true;
             }
         }

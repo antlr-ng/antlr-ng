@@ -22,17 +22,14 @@ export class TreeRewriter extends TreeParser {
 
     public downUp(t: CommonTree): CommonTree {
         const v = new TreeVisitor();
-        const actions = new class implements TreeVisitorAction<CommonTree> {
-            public constructor(private $outer: TreeRewriter) { }
-
-            public pre(t: CommonTree): CommonTree {
-                return this.$outer.applyOnce(t, this.$outer.topdown);
-            }
-
-            public post(t: CommonTree): CommonTree {
-                return this.$outer.applyRepeatedly(t);
-            }
-        }(this);
+        const actions: TreeVisitorAction<CommonTree> = {
+            pre: (t: CommonTree): CommonTree => {
+                return this.applyOnce(t, this.topdown);
+            },
+            post: (t: CommonTree): CommonTree => {
+                return this.applyRepeatedly(t);
+            },
+        };
         t = v.visit(t, actions);
 
         return t;

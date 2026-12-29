@@ -14,13 +14,9 @@ import { ANTLRv4Parser } from "..//generated/ANTLRv4Parser.js";
 import { TreeVisitor } from "../tree/TreeVisitor.js";
 import { TreeWizard } from "../tree/TreeWizard.js";
 
-import { GrammarTreeVisitor } from "../tree/walkers/GrammarTreeVisitor.js";
-
 import { ClassFactory } from "../ClassFactory.js";
 
-import {
-    noTargetLanguage, type ToolLanguage
-} from "../codegen/TargetLanguage.js";
+import { noTargetLanguage, type ToolLanguage } from "../codegen/TargetLanguage.js";
 import { Constants } from "../Constants.js";
 
 import { CharSupport } from "../misc/CharSupport.js";
@@ -32,16 +28,14 @@ import type { IGrammar, ITool } from "../types.js";
 import type { IGenerationOptions } from "../config/config.js";
 import { Utils } from "../misc/Utils.js";
 import { basename } from "../support/fs-helpers.js";
-import type { IFileSystem } from "../support/MemoryFileSystem.js";
 import type { Constructor } from "../support/helpers.js";
+import type { IFileSystem } from "../support/MemoryFileSystem.js";
 import type { CommonTree } from "../tree/CommonTree.js";
-import type { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
 import type { ActionAST } from "./ast/ActionAST.js";
 import type { GrammarAST } from "./ast/GrammarAST.js";
 import type { GrammarASTWithOptions } from "./ast/GrammarASTWithOptions.js";
 import type { GrammarRootAST } from "./ast/GrammarRootAST.js";
 import type { PredAST } from "./ast/PredAST.js";
-import type { TerminalAST } from "./ast/TerminalAST.js";
 import type { AttributeDict } from "./AttributeDict.js";
 import type { GrammarParserInterpreter } from "./GrammarParserInterpreter.js";
 import type { IAttribute } from "./IAttribute.js";
@@ -50,6 +44,7 @@ import type { Issue } from "./Issue.js";
 import { IssueCode } from "./Issues.js";
 import type { LexerGrammar } from "./LexerGrammar.js";
 import type { Rule } from "./Rule.js";
+import { StringLiteralCollector } from "./StringLiteralCollector.js";
 import type { ToolListener } from "./ToolListener.js";
 
 /** Interpreter data created from a processed grammar, without writing or reading an `.interp` file. */
@@ -1310,15 +1305,10 @@ export class Grammar implements IGrammar, IAttributeResolver {
     }
 
     public getStringLiterals(): Set<string> {
-        const strings = new Set<string>();
-        const collector = new class extends GrammarTreeVisitor {
-            public override stringRef(ref: TerminalAST): void {
-                strings.add(ref.getText());
-            }
-        }(this.tool.errorManager, {} as CommonTreeNodeStream);
+        const collector = new StringLiteralCollector(this.tool.errorManager);
         collector.visitGrammar(this.ast);
 
-        return strings;
+        return collector.literals;
     }
 
     /**

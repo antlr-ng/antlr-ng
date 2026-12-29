@@ -8,7 +8,6 @@ import { CommonToken } from "antlr4ng";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 import { CommonTreeNodeStream } from "../tree/CommonTreeNodeStream.js";
 import { TreeVisitor } from "../tree/TreeVisitor.js";
-import type { TreeVisitorAction } from "../tree/TreeVisitorAction.js";
 import { BlockSetTransformer } from "../tree/walkers/BlockSetTransformer.js";
 
 import { Constants } from "../Constants.js";
@@ -40,17 +39,16 @@ export class GrammarTransformPipeline {
     public static setGrammarPtr(g: Grammar, tree: GrammarAST): void {
         // Ensure each node has pointer to surrounding grammar.
         const v = new TreeVisitor();
-        v.visit(tree, new class implements TreeVisitorAction<GrammarAST> {
-            public pre(t: GrammarAST): GrammarAST {
+        v.visit(tree, {
+            pre: (t: GrammarAST): GrammarAST => {
                 t.g = g;
 
                 return t;
-            }
-
-            public post(t: GrammarAST): GrammarAST {
+            },
+            post: (t: GrammarAST): GrammarAST => {
                 return t;
-            }
-        }());
+            },
+        });
     }
 
     public static augmentTokensWithOriginalPosition(g: Grammar, tree: GrammarAST): void {

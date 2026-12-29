@@ -3,7 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { CharStream, type Token } from "antlr4ng";
+import { CharStream } from "antlr4ng";
 
 import { ActionSplitter } from "../generated/ActionSplitter.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
@@ -32,41 +32,32 @@ export class UseDefAnalyzer {
 
     public static actionIsContextDependent(actionAST: ActionAST): boolean {
         const input = CharStream.fromString(actionAST.token!.text!);
-        const dependent = [false]; // can't be simple bool with anon class
-        const listener = new class implements IActionSplitterListener {
-            public nonLocalAttr(): void {
-                dependent[0] = true;
-            }
-
-            public qualifiedAttr(): void {
-                dependent[0] = true;
-            }
-
-            public setAttr(): void {
-                dependent[0] = true;
-            }
-
-            public setExprAttribute(expr: string): void {
-                dependent[0] = true;
-            }
-
-            public setNonLocalAttr(): void {
-                dependent[0] = true;
-            }
-
-            public attr(expr: string, x: Token): void {
-                dependent[0] = true;
-            }
-
-            public text(text: string): void { /**/ }
-        }();
+        let dependent = false;
+        const listener: IActionSplitterListener = {
+            nonLocalAttr: () => {
+                dependent = true;
+            },
+            qualifiedAttr: () => {
+                dependent = true;
+            },
+            setAttr: () => {
+                dependent = true;
+            },
+            setNonLocalAttr: () => {
+                dependent = true;
+            },
+            attr: () => {
+                dependent = true;
+            },
+            text: () => { /**/ },
+        };
 
         const splitter = new ActionSplitter(input);
 
         // forces eval, triggers listener methods
         splitter.getActionTokens(listener);
 
-        return dependent[0];
+        return dependent;
     }
 
     /** Find all rules reachable from r directly or indirectly for all r in g */

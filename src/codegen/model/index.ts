@@ -83,10 +83,10 @@ export { MatchSet } from "./MatchSet.js";
 export { MatchToken } from "./MatchToken.js";
 export { OptionalBlock, type IOptionalBlockParameters } from "./OptionalBlock.js";
 export { OutputFile } from "./OutputFile.js";
+export { PredictionGuard, type IPredictionGuardParameters } from "./PredictionGuard.js";
 export {
-    PredictionGuard, PredictionGuardTest, predictionGuardLookahead, type IPredictionGuardParameters,
-    type IPredictionGuardTestParameters,
-} from "./PredictionGuard.js";
+    PredictionGuardTest, predictionGuardLookahead, type IPredictionGuardTestParameters,
+} from "./PredictionGuardTest.js";
 export { Recognizer } from "./Recognizer.js";
 export { Parser } from "./Parser.js";
 export { ParserFile } from "./ParserFile.js";
@@ -98,7 +98,8 @@ export { SemPred } from "./SemPred.js";
 export { SerializedATN } from "./SerializedATN.js";
 export { SrcOp } from "./SrcOp.js";
 export { StarBlock } from "./StarBlock.js";
-export { Bitset, TestSetInline, type ITestSetInlineParameters } from "./TestSetInline.js";
+export { Bitset } from "./Bitset.js";
+export { TestSetInline, type ITestSetInlineParameters } from "./TestSetInline.js";
 export { ThrowNoViableAlt } from "./ThrowNoViableAlt.js";
 export type { IThrowRecognitionExceptionParameters } from "./ThrowRecognitionException.js";
 export { VisitorDispatchMethod } from "./VisitorDispatchMethod.js";

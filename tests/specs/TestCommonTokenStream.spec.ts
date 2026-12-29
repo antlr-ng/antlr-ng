@@ -5,82 +5,33 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-    CharStream, CommonToken, CommonTokenStream, IntStream, Lexer, Token, TokenFactory, TokenSource
-} from "antlr4ng";
+import { CommonToken, CommonTokenStream, IntStream, Lexer, Token } from "antlr4ng";
+
+import { TestTokenSource } from "../support/TestTokenSource.js";
 
 describe("TestCommonTokenStream", () => {
 
     it("testOffChannel", (): void => {
         // simulate input " x =34  ;\n"
-        const lexer = new class implements TokenSource {
-            public readonly line = 0;
+        const sourceTokens = [
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, "x"),
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, "="),
+            CommonToken.fromType(1, "34"),
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, ";"),
+            CommonToken.fromType(1, "\n"), // off channel
+            CommonToken.fromType(Token.EOF, "")
+        ];
+        sourceTokens[0].channel = Lexer.HIDDEN;
+        sourceTokens[2].channel = Lexer.HIDDEN;
+        sourceTokens[5].channel = Lexer.HIDDEN;
+        sourceTokens[6].channel = Lexer.HIDDEN;
+        sourceTokens[8].channel = Lexer.HIDDEN;
 
-            public readonly column = 0;
-            public readonly inputStream: CharStream | null = null;
-
-            public sourceName = "test";
-
-            private i = 0;
-
-            private tokens = [
-                CommonToken.fromType(1, " "), // off channel
-                CommonToken.fromType(1, "x"),
-                CommonToken.fromType(1, " "), // off channel
-                CommonToken.fromType(1, "="),
-                CommonToken.fromType(1, "34"),
-                CommonToken.fromType(1, " "), // off channel
-                CommonToken.fromType(1, " "), // off channel
-                CommonToken.fromType(1, ";"),
-                CommonToken.fromType(1, "\n"), // off channel
-                CommonToken.fromType(Token.EOF, "")
-            ];
-
-            public constructor() {
-                this.tokens[0].channel = Lexer.HIDDEN;
-                this.tokens[2].channel = Lexer.HIDDEN;
-                this.tokens[5].channel = Lexer.HIDDEN;
-                this.tokens[6].channel = Lexer.HIDDEN;
-                this.tokens[8].channel = Lexer.HIDDEN;
-            }
-
-            public set tokenFactory(factory: TokenFactory<Token>) {
-                throw new Error("Method not implemented.");
-            }
-
-            public get tokenFactory(): TokenFactory<Token> {
-                throw new Error("Method not implemented.");
-            }
-
-            public nextToken(): Token {
-                return this.tokens[this.i++];
-            }
-
-            public getSourceName(): string {
-                return "test";
-            }
-
-            public getCharPositionInLine(): number {
-                return 0;
-            }
-
-            public getLine(): number {
-                return 0;
-            }
-
-            public getInputStream(): CharStream | null {
-                return null;
-            }
-
-            public setTokenFactory(factory: TokenFactory<Token>): void {
-                // not used
-            }
-
-            public getTokenFactory(): TokenFactory<Token> | null {
-                return null;
-            }
-        }();
-
+        const lexer = new TestTokenSource(sourceTokens);
         const tokens = new CommonTokenStream(lexer);
 
         expect(tokens.LT(1)!.text).toBe("x"); // must skip first off channel token
@@ -106,77 +57,29 @@ describe("TestCommonTokenStream", () => {
     });
 
     it("testFetchOffChannel", (): void => {
-        const lexer = // simulate input " x =34  ; \n"
-            // token indexes   01234 56789
-            new class implements TokenSource {
-                public readonly line = 0;
+        // simulate input " x =34  ; \n"
+        // token indexes   01234 56789
+        const sourceTokens = [
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, "x"), // 1
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, "="), // 3
+            CommonToken.fromType(1, "34"), // 4
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, ";"), // 7
+            CommonToken.fromType(1, " "), // off channel
+            CommonToken.fromType(1, "\n"), // off channel
+            CommonToken.fromType(Token.EOF, "") // 10
+        ];
+        sourceTokens[0].channel = Lexer.HIDDEN;
+        sourceTokens[2].channel = Lexer.HIDDEN;
+        sourceTokens[5].channel = Lexer.HIDDEN;
+        sourceTokens[6].channel = Lexer.HIDDEN;
+        sourceTokens[8].channel = Lexer.HIDDEN;
+        sourceTokens[9].channel = Lexer.HIDDEN;
 
-                public readonly column = 0;
-                public readonly inputStream: CharStream | null = null;
-
-                public sourceName = "test";
-
-                public set tokenFactory(factory: TokenFactory<Token>) {
-                    throw new Error("Method not implemented.");
-                }
-                public get tokenFactory(): TokenFactory<Token> {
-                    throw new Error("Method not implemented.");
-                }
-
-                protected i = 0;
-
-                protected tokens = [
-                    CommonToken.fromType(1, " "), // off channel
-                    CommonToken.fromType(1, "x"), // 1
-                    CommonToken.fromType(1, " "), // off channel
-                    CommonToken.fromType(1, "="), // 3
-                    CommonToken.fromType(1, "34"), // 4
-                    CommonToken.fromType(1, " "), // off channel
-                    CommonToken.fromType(1, " "), // off channel
-                    CommonToken.fromType(1, ";"), // 7
-                    CommonToken.fromType(1, " "), // off channel
-                    CommonToken.fromType(1, "\n"), // off channel
-                    CommonToken.fromType(Token.EOF, "") // 10
-                ];
-
-                public constructor() {
-                    this.tokens[0].channel = Lexer.HIDDEN;
-                    this.tokens[2].channel = Lexer.HIDDEN;
-                    this.tokens[5].channel = Lexer.HIDDEN;
-                    this.tokens[6].channel = Lexer.HIDDEN;
-                    this.tokens[8].channel = Lexer.HIDDEN;
-                    this.tokens[9].channel = Lexer.HIDDEN;
-                }
-
-                public nextToken(): Token {
-                    return this.tokens[this.i++];
-                }
-
-                public getSourceName(): string {
-                    return "test";
-                }
-
-                public getCharPositionInLine(): number {
-                    return 0;
-                }
-
-                public getLine(): number {
-                    return 0;
-                }
-
-                public getInputStream(): CharStream | null {
-                    return null;
-                }
-
-                public setTokenFactory(factory: TokenFactory<Token>): void {
-                    // not used
-                }
-
-                public getTokenFactory(): TokenFactory<Token> | null {
-                    return null;
-                }
-            }();
-
+        const lexer = new TestTokenSource(sourceTokens);
         const tokens = new CommonTokenStream(lexer);
         tokens.fill();
         expect(tokens.getHiddenTokensToLeft(0, -1)).toBeUndefined();
@@ -214,50 +117,7 @@ describe("TestCommonTokenStream", () => {
     });
 
     it("testSingleEOF", (): void => {
-        const lexer = new class implements TokenSource {
-            public readonly line = 0;
-            public readonly column = 0;
-            public readonly inputStream: CharStream | null = null;
-
-            public sourceName = "test";
-
-            public set tokenFactory(factory: TokenFactory<Token>) {
-                throw new Error("Method not implemented.");
-            }
-
-            public get tokenFactory(): TokenFactory<Token> {
-                throw new Error("Method not implemented.");
-            }
-
-            public nextToken(): Token {
-                return CommonToken.fromType(Token.EOF);
-            }
-
-            public getLine(): number {
-                return 0;
-            }
-
-            public getCharPositionInLine(): number {
-                return 0;
-            }
-
-            public getInputStream(): CharStream | null {
-                return null;
-            }
-
-            public getSourceName(): string {
-                return IntStream.UNKNOWN_SOURCE_NAME;
-            }
-
-            public getTokenFactory(): TokenFactory<Token> | null {
-                return null;
-            }
-
-            public setTokenFactory(factory: TokenFactory<Token>): void {
-                // not used
-            }
-        }();
-
+        const lexer = new TestTokenSource([CommonToken.fromType(Token.EOF)], IntStream.UNKNOWN_SOURCE_NAME);
         const tokens = new CommonTokenStream(lexer);
         tokens.fill();
 
@@ -267,50 +127,7 @@ describe("TestCommonTokenStream", () => {
     });
 
     it("testCannotConsumeEOF", (): void => {
-        const lexer = new class implements TokenSource {
-            public readonly line = 0;
-            public readonly column = 0;
-            public readonly inputStream: CharStream | null = null;
-
-            public sourceName = "test";
-
-            public set tokenFactory(factory: TokenFactory<Token>) {
-                throw new Error("Method not implemented.");
-            }
-
-            public get tokenFactory(): TokenFactory<Token> {
-                throw new Error("Method not implemented.");
-            }
-
-            public nextToken(): Token {
-                return CommonToken.fromType(Token.EOF);
-            }
-
-            public getLine(): number {
-                return 0;
-            }
-
-            public getCharPositionInLine(): number {
-                return 0;
-            }
-
-            public getInputStream(): CharStream | null {
-                return null;
-            }
-
-            public getSourceName(): string {
-                return IntStream.UNKNOWN_SOURCE_NAME;
-            }
-
-            public getTokenFactory(): TokenFactory<Token> | null {
-                return null;
-            }
-
-            public setTokenFactory(factory: TokenFactory<Token>): void {
-                // not used
-            }
-        }();
-
+        const lexer = new TestTokenSource([CommonToken.fromType(Token.EOF)], IntStream.UNKNOWN_SOURCE_NAME);
         const tokens = new CommonTokenStream(lexer);
         tokens.fill();
 

@@ -7,32 +7,8 @@ import { IntervalSet } from "antlr4ng";
 
 import { GrammarAST } from "../../tool/ast/GrammarAST.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
-import { ITokenInfo } from "./ITokenInfo.js";
+import { Bitset } from "./Bitset.js";
 import { SrcOp } from "./SrcOp.js";
-
-export class Bitset {
-    public readonly shift: bigint;
-    public readonly tokens: ITokenInfo[] = [];
-
-    private bits = 0n;
-
-    public constructor(shift: number) {
-        this.shift = BigInt(shift);
-    }
-
-    public addToken(type: number, name: string): void {
-        this.tokens.push({ type, name });
-        this.bits |= 1n << (BigInt(type) - this.shift);
-    }
-
-    public getTokens(): ITokenInfo[] {
-        return this.tokens;
-    }
-
-    public get calculated(): string {
-        return BigInt.asIntN(64, this.bits).toString();
-    }
-};
 
 /** The parameters of the {@link TestSetInline} constructor. */
 export interface ITestSetInlineParameters {

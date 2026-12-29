@@ -3,13 +3,15 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
+import { GraphNode } from "./GraphNode.js";
+
 /** The parameters for a depth first search in the graph. */
 interface IDfsParameters {
     /** The node to start from. */
-    n: InstanceType<typeof Graph.Node>;
+    n: GraphNode;
 
     /** The nodes visited so far. */
-    visited: Set<InstanceType<typeof Graph.Node>>;
+    visited: Set<GraphNode>;
 
     /** The payloads of the visited nodes, in topological order. */
     sorted: string[];
@@ -20,28 +22,10 @@ interface IDfsParameters {
  * This is only used to topologically sort a list of file dependencies at the moment.
  */
 export class Graph {
-    public static Node = class Node {
-        public payload: string;
-
-        public edges: Node[] = []; // points at which nodes?
-
-        public constructor(payload: string) {
-            this.payload = payload;
-        }
-
-        public addEdge(n: Node): void {
-            if (!this.edges.includes(n)) {
-                this.edges.push(n);
-            }
-        }
-
-        public toString(): string {
-            return this.payload;
-        }
-    };
+    public static readonly Node = GraphNode;
 
     /** Map from node payload to node containing it */
-    protected nodes = new Map<string, InstanceType<typeof Graph.Node>>();
+    protected nodes = new Map<string, GraphNode>();
 
     public addEdge(a: string, b: string): void {
         const aNode = this.getNode(a);
@@ -49,17 +33,17 @@ export class Graph {
         aNode.addEdge(bNode);
     }
 
-    public getNode(a: string): InstanceType<typeof Graph.Node> {
+    public getNode(a: string): GraphNode {
         const existing = this.nodes.get(a);
         if (existing) {
             return existing;
         }
 
-        const n = new Graph.Node(a);
+        const n = new GraphNode(a);
         this.nodes.set(a, n);
 
         return n;
-    };
+    }
 
     /**
      * DFS-based topological sort. A valid sort is the reverse of the post-order DFA traversal. Amazingly simple
@@ -73,7 +57,7 @@ export class Graph {
      * @returns A list of node payloads in topological order.
      */
     public sort(): string[] {
-        const visited = new Set<InstanceType<typeof Graph.Node>>();
+        const visited = new Set<GraphNode>();
         const sorted = new Array<string>();
         while (visited.size < this.nodes.size) {
             // Pick any unvisited node, n.
