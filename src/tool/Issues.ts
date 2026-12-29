@@ -142,6 +142,8 @@ export enum IssueCode {
     CannotCreateTargetGenerator,
     DuplicateGrammarName,
     ConflictingVocabFiles,
+    PredicateExpressionSyntaxError,
+    PredicateOperatorSetMixed,
 }
 
 export interface IssueDetails {
@@ -622,6 +624,14 @@ export const issueTypes = new Map<IssueCode, IssueDetails>([
     [IssueCode.ConflictingVocabFiles, {
         message: "tokens file <arg> was copied from <arg2> in this build, but the grammar's folder contains " +
             "<arg3>; vocabularies copied to one output directory must have different names",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateExpressionSyntaxError, {
+        message: "invalid predicate expression: <arg>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateOperatorSetMixed, {
+        message: "predicate expression mixes ASCII and Unicode operators",
         severity: IssueSeverity.Error
     }],
 ]);

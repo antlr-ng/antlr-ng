@@ -67,7 +67,7 @@
     },
     "scripts": {
         "prepublishOnly": "npm run build && npm run test",
-        "build": "npm run generate-version-file && npm run generate-action-splitter && npm run generate-antlr-parser && npm run generate-test-parsers && npm run generate-unicode-data && npm run esbuild && tsc -p tsconfig.json",
+        "build": "npm run generate-version-file && npm run generate-action-splitter && npm run generate-antlr-parser && npm run generate-predicate-parser && npm run generate-test-parsers && npm run generate-unicode-data && npm run esbuild && tsc -p tsconfig.json",
         "esbuild": "tsx build/build.ts",
         "test": "npm run generate-version-file && vitest --no-watch --no-coverage",
         "coverage": "vitest --no-watch --coverage --testTimeout=120000",
@@ -79,6 +79,7 @@
         "interpreter": "tsx cli/Interpreter.ts",
         "generate-action-splitter": "npm run generate-parser -- ./src/grammars/ActionSplitter.config.mjs",
         "generate-antlr-parser": "npm run generate-parser -- ./src/grammars/ANTLRv4.config.mjs",
+        "generate-predicate-parser": "npm run generate-parser -- ./src/grammars/PredicateExpression.config.mjs",
         "generate-test-parsers": "npm run generate-testp1 && npm run generate-testp2 && npm run generate-testp3 && npm run generate-testp4 && npm run generate-testp5",
         "generate-testp1": "npm run generate-parser -- ./tests/grammars/Java.config.mjs",
         "generate-testp2": "npm run generate-parser -- ./tests/grammars/JavaLR.config.mjs",
