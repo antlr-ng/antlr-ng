@@ -12,6 +12,7 @@ import type {
 } from "../parse/IActionSplitterListener.js";
 import { Alternative } from "../tool/Alternative.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
+import { PredAST } from "../tool/ast/PredAST.js";
 import { Grammar } from "../tool/Grammar.js";
 import { Rule } from "../tool/Rule.js";
 
@@ -45,6 +46,10 @@ export class ActionSniffer implements IActionSplitterListener {
     }
 
     public examineAction(): void {
+        if (this.node instanceof PredAST && this.g.predicateSyntax === "expression") {
+            return;
+        }
+
         const input = CharStream.fromString(this.actionToken.text!);
         const splitter = new ActionSplitter(input);
 

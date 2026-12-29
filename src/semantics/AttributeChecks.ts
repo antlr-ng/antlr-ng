@@ -12,6 +12,7 @@ import type {
 } from "../parse/IActionSplitterListener.js";
 import { Alternative } from "../tool/Alternative.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
+import { PredAST } from "../tool/ast/PredAST.js";
 import { IssueCode } from "../tool/Issues.js";
 import { Grammar } from "../tool/Grammar.js";
 import { LabelType } from "../tool/LabelType.js";
@@ -67,6 +68,10 @@ export class AttributeChecks implements IActionSplitterListener {
             for (let i = 1; i <= r.numberOfAlts; i++) {
                 const alt = r.alt[i];
                 for (const a of alt.actions) {
+                    if (a instanceof PredAST && g.predicateSyntax === "expression") {
+                        continue;
+                    }
+
                     const checker = new AttributeChecks({ g, r, alt, node: a, actionToken: a.token });
                     checker.examineAction();
                 }

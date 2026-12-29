@@ -413,7 +413,7 @@ export abstract class GeneratorBase implements ITargetGenerator {
 
     public abstract renderRecRuleReplaceContext(ctxName: string): Lines;
 
-    public abstract renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines;
+    public abstract renderPrecedencePredicate(precedence: number): Lines;
 
     public abstract renderRecRuleSetReturnAction(src: string, name: string): Lines;
 

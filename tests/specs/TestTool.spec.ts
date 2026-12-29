@@ -716,15 +716,15 @@ describe("Tool coverage", () => {
         it("maps predicate indexes to predicate ASTs", () => {
             const g = new Grammar(
                 "grammar Pred;\n" +
-                "a : {first()}? A | {second()}? B ;\n" +
-                "b : {third()}? A ;\n");
+                "a : {first}? A | {second}? B ;\n" +
+                "b : {third}? A ;\n");
             g.tool.process({ g, configuration: dummyConfiguration(), genCode: false });
 
             const map = g.getIndexToPredicateMap();
             expect([...map.keys()]).toEqual([0, 1, 2]);
-            expect(map.get(1)!.getText()).toBe("{second()}?");
-            expect(g.getPredicateDisplayString(new SemanticContext.Predicate(0, 1, false))).toBe("{second()}?");
-            expect(g.getPredicateDisplayString(new SemanticContext.Predicate(1, 2, false))).toBe("{third()}?");
+            expect(map.get(1)!.getText()).toBe("{second}?");
+            expect(g.getPredicateDisplayString(new SemanticContext.Predicate(0, 1, false))).toBe("{second}?");
+            expect(g.getPredicateDisplayString(new SemanticContext.Predicate(1, 2, false))).toBe("{third}?");
         });
 
         it("reports token and char types", () => {
@@ -827,7 +827,7 @@ describe("Tool coverage", () => {
         it("unknown options on predicates and rule references are reported", () => {
             const grammar =
                 "grammar Opt;\n" +
-                "a : {p()}?<foo=bar> b<baz=1> ;\n" +
+                "a : {p}?<foo=bar> b<baz=1> ;\n" +
                 "b : A ;\n" +
                 "A : 'a' ;\n";
 

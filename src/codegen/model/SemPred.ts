@@ -4,10 +4,12 @@
  */
 
 import { ActionAST } from "../../tool/ast/ActionAST.js";
+import { PrecedencePredicateAST } from "../../tool/ast/PrecedencePredicateAST.js";
 import { ActionTranslator } from "../ActionTranslator.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
 import { Action } from "./Action.js";
 import { ActionChunk } from "./chunk/ActionChunk.js";
+import { ActionText } from "./chunk/ActionText.js";
 
 export class SemPred extends Action {
 
@@ -17,6 +19,9 @@ export class SemPred extends Action {
      * `{pred}?<fail='message'>`
      */
     public msg!: string;
+
+    /** The precedence level for an internal precedence predicate, if this is one. */
+    public readonly precedence?: number;
 
     /** The predicate string with <code>{</code> and <code>}?</code> stripped from the ends. */
     public predicate: string;
@@ -30,9 +35,22 @@ export class SemPred extends Action {
     public failChunks?: ActionChunk[];
 
     public constructor(factory: IOutputModelFactory, ast: ActionAST) {
-        super(factory, ast);
-        const failNode = ast.getOptionAST("fail");
+        super(factory, ast instanceof PrecedencePredicateAST ? undefined : ast);
         const gen = factory.getGenerator()!;
+
+        if (ast instanceof PrecedencePredicateAST) {
+            this.precedence = ast.precedence;
+            const lines = gen.targetGenerator.renderPrecedencePredicate(ast.precedence);
+            this.chunks.push(new ActionText(undefined, lines));
+            const predicateText = lines.filter((line): line is string => {
+                return line !== undefined;
+            }).join("\n");
+            this.predicate = gen.targetGenerator.getTargetStringLiteralFromString(predicateText);
+
+            return;
+        }
+
+        const failNode = ast.getOptionAST("fail");
 
         // Remove the outer braces and the trailing question mark.
         this.predicate = ast.getText().substring(1, ast.getText().length - 2).trim();

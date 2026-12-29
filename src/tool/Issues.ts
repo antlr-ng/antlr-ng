@@ -144,6 +144,8 @@ export enum IssueCode {
     ConflictingVocabFiles,
     PredicateExpressionSyntaxError,
     PredicateOperatorSetMixed,
+    PredicateTypeConflict,
+    PredicateTypeMismatch,
 }
 
 export interface IssueDetails {
@@ -632,6 +634,14 @@ export const issueTypes = new Map<IssueCode, IssueDetails>([
     }],
     [IssueCode.PredicateOperatorSetMixed, {
         message: "predicate expression mixes ASCII and Unicode operators",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateTypeConflict, {
+        message: "predicate variable <arg> is used as both <arg2> and <arg3>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateTypeMismatch, {
+        message: "predicate expression requires <arg>, but found <arg2>",
         severity: IssueSeverity.Error
     }],
 ]);

@@ -12,7 +12,9 @@ import {
     type OrExprContext, type PrimaryContext, type UnaryContext
 } from "../generated/PredicateExpressionParser.js";
 import { IssueCode } from "../tool/Issues.js";
-import type { PredicateBinaryOperator, PredicateOperatorStyle } from "./PredicateExpression.js";
+import type {
+    IPredicateExpressionPosition, PredicateBinaryOperator, PredicateOperatorStyle
+} from "./PredicateExpression.js";
 import { PredicateBinaryExpression } from "./PredicateBinaryExpression.js";
 import type { PredicateExpressionNode } from "./PredicateExpressionNode.js";
 import { PredicateBooleanLiteral } from "./PredicateBooleanLiteral.js";
@@ -76,7 +78,7 @@ export class PredicateExpressionIsland {
             return { errors };
         }
 
-        const expression = PredicateExpressionIsland.convertExpression(tree.expression());
+        const expression = PredicateExpressionIsland.convertExpression(tree.expression(), sourceStart);
         const operatorStyle = PredicateExpressionIsland.validateOperatorStyle({
             tokenStream, start: sourceStart, errors, text,
         });
@@ -141,51 +143,62 @@ export class PredicateExpressionIsland {
         }
     }
 
-    private static convertExpression(context: ExpressionContext): PredicateExpressionNode {
-        return PredicateExpressionIsland.convertOrExpr(context.orExpr());
+    private static convertExpression(context: ExpressionContext,
+        start: IPredicateSourcePosition): PredicateExpressionNode {
+        return PredicateExpressionIsland.convertOrExpr(context.orExpr(), start);
     }
 
-    private static convertOrExpr(context: OrExprContext): PredicateExpressionNode {
+    private static convertOrExpr(context: OrExprContext, start: IPredicateSourcePosition): PredicateExpressionNode {
         const operands = context.andExpr();
-        let result = PredicateExpressionIsland.convertAndExpr(operands[0]);
+        const operators = context.OR();
+        let result = PredicateExpressionIsland.convertAndExpr(operands[0], start);
         for (let i = 1; i < operands.length; i++) {
             result = new PredicateBinaryExpression("or", result,
-                PredicateExpressionIsland.convertAndExpr(operands[i]));
+                PredicateExpressionIsland.convertAndExpr(operands[i], start),
+                PredicateExpressionIsland.getPosition(start, operators[i - 1].symbol));
         }
 
         return result;
     }
 
-    private static convertAndExpr(context: AndExprContext): PredicateExpressionNode {
+    private static convertAndExpr(context: AndExprContext, start: IPredicateSourcePosition): PredicateExpressionNode {
         const operands = context.notExpr();
-        let result = PredicateExpressionIsland.convertNotExpr(operands[0]);
+        const operators = context.AND();
+        let result = PredicateExpressionIsland.convertNotExpr(operands[0], start);
         for (let i = 1; i < operands.length; i++) {
             result = new PredicateBinaryExpression("and", result,
-                PredicateExpressionIsland.convertNotExpr(operands[i]));
+                PredicateExpressionIsland.convertNotExpr(operands[i], start),
+                PredicateExpressionIsland.getPosition(start, operators[i - 1].symbol));
         }
 
         return result;
     }
 
-    private static convertNotExpr(context: NotExprContext): PredicateExpressionNode {
-        if (context.NOT() !== null) {
-            return new PredicateUnaryExpression("not", PredicateExpressionIsland.convertNotExpr(context.notExpr()!));
+    private static convertNotExpr(context: NotExprContext, start: IPredicateSourcePosition): PredicateExpressionNode {
+        const notToken = context.NOT();
+        if (notToken !== null) {
+            return new PredicateUnaryExpression("not",
+                PredicateExpressionIsland.convertNotExpr(context.notExpr()!, start),
+                PredicateExpressionIsland.getPosition(start, notToken.symbol));
         }
 
-        return PredicateExpressionIsland.convertComparison(context.comparison()!);
+        return PredicateExpressionIsland.convertComparison(context.comparison()!, start);
     }
 
-    private static convertComparison(context: ComparisonContext): PredicateExpressionNode {
+    private static convertComparison(context: ComparisonContext,
+        start: IPredicateSourcePosition): PredicateExpressionNode {
         const operands = context.additive();
         if (operands.length === 1) {
-            return PredicateExpressionIsland.convertAdditive(operands[0]);
+            return PredicateExpressionIsland.convertAdditive(operands[0], start);
         }
 
-        const operator = PredicateExpressionIsland.convertComparisonOperator(context.comparisonOperator()!);
+        const operatorContext = context.comparisonOperator()!;
+        const operator = PredicateExpressionIsland.convertComparisonOperator(operatorContext);
 
         return new PredicateBinaryExpression(operator,
-            PredicateExpressionIsland.convertAdditive(operands[0]),
-            PredicateExpressionIsland.convertAdditive(operands[1]));
+            PredicateExpressionIsland.convertAdditive(operands[0], start),
+            PredicateExpressionIsland.convertAdditive(operands[1], start),
+            PredicateExpressionIsland.getPosition(start, operatorContext.start!));
     }
 
     private static convertComparisonOperator(context: ComparisonOperatorContext): PredicateBinaryOperator {
@@ -212,71 +225,89 @@ export class PredicateExpressionIsland {
         return "greaterEqual";
     }
 
-    private static convertAdditive(context: AdditiveContext): PredicateExpressionNode {
+    private static convertAdditive(context: AdditiveContext, start: IPredicateSourcePosition): PredicateExpressionNode {
         const operands = context.multiplicative();
         const operators = [...context.PLUS(), ...context.MINUS()];
         operators.sort((a, b) => {
             return a.symbol.tokenIndex - b.symbol.tokenIndex;
         });
 
-        let result = PredicateExpressionIsland.convertMultiplicative(operands[0]);
+        let result = PredicateExpressionIsland.convertMultiplicative(operands[0], start);
         for (let i = 1; i < operands.length; i++) {
-            const operator = operators[i - 1].symbol.type === PredicateExpressionParser.PLUS ? "add" : "subtract";
+            const symbol = operators[i - 1].symbol;
+            const operator = symbol.type === PredicateExpressionParser.PLUS ? "add" : "subtract";
             result = new PredicateBinaryExpression(operator, result,
-                PredicateExpressionIsland.convertMultiplicative(operands[i]));
+                PredicateExpressionIsland.convertMultiplicative(operands[i], start),
+                PredicateExpressionIsland.getPosition(start, symbol));
         }
 
         return result;
     }
 
-    private static convertMultiplicative(context: MultiplicativeContext): PredicateExpressionNode {
+    private static convertMultiplicative(context: MultiplicativeContext,
+        start: IPredicateSourcePosition): PredicateExpressionNode {
         const operands = context.unary();
         const operators = [...context.STAR(), ...context.SLASH()];
         operators.sort((a, b) => {
             return a.symbol.tokenIndex - b.symbol.tokenIndex;
         });
 
-        let result = PredicateExpressionIsland.convertUnary(operands[0]);
+        let result = PredicateExpressionIsland.convertUnary(operands[0], start);
         for (let i = 1; i < operands.length; i++) {
-            const operator = operators[i - 1].symbol.type === PredicateExpressionParser.STAR ? "multiply" : "divide";
+            const symbol = operators[i - 1].symbol;
+            const operator = symbol.type === PredicateExpressionParser.STAR ? "multiply" : "divide";
             result = new PredicateBinaryExpression(operator, result,
-                PredicateExpressionIsland.convertUnary(operands[i]));
+                PredicateExpressionIsland.convertUnary(operands[i], start),
+                PredicateExpressionIsland.getPosition(start, symbol));
         }
 
         return result;
     }
 
-    private static convertUnary(context: UnaryContext): PredicateExpressionNode {
-        if (context.MINUS() !== null) {
-            return new PredicateUnaryExpression("minus", PredicateExpressionIsland.convertUnary(context.unary()!));
+    private static convertUnary(context: UnaryContext, start: IPredicateSourcePosition): PredicateExpressionNode {
+        const minusToken = context.MINUS();
+        if (minusToken !== null) {
+            return new PredicateUnaryExpression("minus",
+                PredicateExpressionIsland.convertUnary(context.unary()!, start),
+                PredicateExpressionIsland.getPosition(start, minusToken.symbol));
         }
 
-        return PredicateExpressionIsland.convertPrimary(context.primary()!);
+        return PredicateExpressionIsland.convertPrimary(context.primary()!, start);
     }
 
-    private static convertPrimary(context: PrimaryContext): PredicateExpressionNode {
+    private static convertPrimary(context: PrimaryContext, start: IPredicateSourcePosition): PredicateExpressionNode {
         const number = context.NUMBER();
         if (number !== null) {
-            return new PredicateNumberLiteral(number.getText());
+            return new PredicateNumberLiteral(number.getText(),
+                PredicateExpressionIsland.getPosition(start, number.symbol));
         }
 
         const ident = context.IDENT();
         if (ident !== null) {
-            return new PredicateVariableRef(ident.getText());
+            return new PredicateVariableRef(ident.getText(),
+                PredicateExpressionIsland.getPosition(start, ident.symbol));
         }
 
-        if (context.TRUE() !== null) {
-            return new PredicateBooleanLiteral(true);
+        const trueToken = context.TRUE();
+        if (trueToken !== null) {
+            return new PredicateBooleanLiteral(true,
+                PredicateExpressionIsland.getPosition(start, trueToken.symbol));
         }
 
-        if (context.FALSE() !== null) {
-            return new PredicateBooleanLiteral(false);
+        const falseToken = context.FALSE();
+        if (falseToken !== null) {
+            return new PredicateBooleanLiteral(false,
+                PredicateExpressionIsland.getPosition(start, falseToken.symbol));
         }
 
         if (context.expression() !== null) {
-            return PredicateExpressionIsland.convertExpression(context.expression()!);
+            return PredicateExpressionIsland.convertExpression(context.expression()!, start);
         }
 
         throw new Error("Unexpected predicate expression primary");
+    }
+
+    private static getPosition(start: IPredicateSourcePosition, token: Token): IPredicateExpressionPosition {
+        return PredicateExpressionSourceLocation.toAbsolutePosition(start, token.line, token.column);
     }
 }

@@ -369,12 +369,11 @@ export interface ITargetGenerator extends ITargetGeneratorCallables {
     /**
      * Renders the precedence predicate which guards an alternative of a left-recursive rule.
      *
-     * @param ruleName The name of the left-recursive rule.
-     * @param opPrec The precedence of the alternative.
+     * @param precedence The precedence of the alternative.
      *
      * @returns The predicate code.
      */
-    renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines;
+    renderPrecedencePredicate(precedence: number): Lines;
 
     /**
      * Renders the assignment which copies a rule return value from the context named `src` into the current rule

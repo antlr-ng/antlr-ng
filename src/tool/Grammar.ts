@@ -25,7 +25,7 @@ import { TokenVocabParser } from "../parse/TokenVocabParser.js";
 import { GrammarType } from "../support/GrammarType.js";
 import type { IGrammar, ITool } from "../types.js";
 
-import type { IGenerationOptions } from "../config/config.js";
+import type { IGenerationOptions, PredicateSyntax } from "../config/config.js";
 import { Utils } from "../misc/Utils.js";
 import { basename } from "../support/fs-helpers.js";
 import type { Constructor } from "../support/helpers.js";
@@ -37,6 +37,7 @@ import type { GrammarASTWithOptions } from "./ast/GrammarASTWithOptions.js";
 import type { GrammarRootAST } from "./ast/GrammarRootAST.js";
 import type { PredAST } from "./ast/PredAST.js";
 import type { AttributeDict } from "./AttributeDict.js";
+import type { IPredicateSemanticInfo } from "../semantics/IPredicateSemanticInfo.js";
 import type { GrammarParserInterpreter } from "./GrammarParserInterpreter.js";
 import type { IAttribute } from "./IAttribute.js";
 import type { IAttributeResolver } from "./IAttributeResolver.js";
@@ -234,6 +235,12 @@ export class Grammar implements IGrammar, IAttributeResolver {
 
     /** All sempreds found in grammar; maps tree node to sempred index; sempred index is 0..n - 1. */
     public sempreds = new Map<PredAST, number>();
+
+    /** Parsed predicate expressions and their variable types, or undefined in legacy predicate mode. */
+    public predicateSemantics?: IPredicateSemanticInfo;
+
+    /** The predicate syntax used for the current processing run. */
+    public predicateSyntax: PredicateSyntax = "legacy";
 
     private importedGrammars: Grammar[] = [];
 

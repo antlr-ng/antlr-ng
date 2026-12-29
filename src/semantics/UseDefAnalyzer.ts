@@ -10,6 +10,7 @@ import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 
 import type { IActionSplitterListener } from "../parse/IActionSplitterListener.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
+import { PredAST } from "../tool/ast/PredAST.js";
 import { Grammar } from "../tool/Grammar.js";
 import { LexerGrammar } from "../tool/LexerGrammar.js";
 import { Rule } from "../tool/Rule.js";
@@ -23,6 +24,10 @@ export class UseDefAnalyzer {
             for (let i = 1; i <= r.numberOfAlts; i++) {
                 const alt = r.alt[i];
                 for (const a of alt.actions) {
+                    if (a instanceof PredAST && g.predicateSyntax === "expression") {
+                        continue;
+                    }
+
                     const sniffer = new ActionSniffer({ g, r, alt, node: a, actionToken: a.token! });
                     sniffer.examineAction();
                 }

@@ -5,6 +5,9 @@
 
 import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
 
+/** The syntax used for semantic predicates. */
+export type PredicateSyntax = "legacy" | "expression";
+
 /** Options which control the output of code and support files. */
 export interface IGenerationOptions {
     /** Generate augmented transition network diagrams. (default: false) */
@@ -42,6 +45,12 @@ export interface IGenerationOptions {
 
     /** Generate a diagram of grammar dependencies. (default: false). */
     generateDependencies: boolean,
+
+    /**
+     * The syntax used for semantic predicates. During development expression predicates are the default; the
+     * legacy target-code syntax is opt-in. The switch is removed in the major release.
+     */
+    predicateSyntax: PredicateSyntax,
 }
 
 /** Settings which determine the format of tool messages and related aspects. */
@@ -123,6 +132,7 @@ export const defineConfig = (config: DeepPartial<IToolConfiguration>): IToolConf
     generationOptions.generateDeclarationFile ??= false;
     generationOptions.generateBaseListener ??= false;
     generationOptions.generateBaseVisitor ??= false;
+    generationOptions.predicateSyntax ??= "expression";
 
     const messageFormatOptions: Partial<IToolMessageOptions> = config.messageFormatOptions ?? {};
     messageFormatOptions.longMessages ??= false;

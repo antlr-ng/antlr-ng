@@ -152,8 +152,8 @@ export class TestTargetGenerator extends GeneratorBase implements ITargetGenerat
         return [`replace-context ${ctxName}`];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
-        return [`this.precpred(this.context, ${opPrec})`];
+    public override renderPrecedencePredicate(precedence: number): Lines {
+        return [`this.precpred(this.context, ${precedence})`];
     }
 
     public override renderRecRuleSetReturnAction(src: string, name: string): Lines {

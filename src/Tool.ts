@@ -251,9 +251,9 @@ export class Tool implements ITool {
      * imported rules into the root grammar. If a root grammar is a combined grammar, we have to extract the implicit
      * lexer. Once all this is done, we process the lexer first, if present, and then the parser grammar
      *
-     * Processing changes the grammar (e.g. left-recursive rules are rewritten with code of the target generator), so
-     * a grammar object can only be processed for one target generator. Without a generator the ATN is still built,
-     * which is all that interpreters and grammars with the language `None` need.
+     * Processing changes the grammar (e.g. left-recursive rules are rewritten), so a grammar object can only be
+     * processed for one target generator. Without a generator the ATN is still built, which is all that interpreters
+     * and grammars with the language `None` need.
      *
      * @param parameters The grammar, the configuration, whether to generate code and the target generator.
      */
@@ -264,9 +264,9 @@ export class Tool implements ITool {
      * imported rules into the root grammar. If a root grammar is a combined grammar, we have to extract the implicit
      * lexer. Once all this is done, we process the lexer first, if present, and then the parser grammar
      *
-     * Processing changes the grammar (e.g. left-recursive rules are rewritten with code of the target generator), so
-     * a grammar object can only be processed for one target generator. Without a generator the ATN is still built,
-     * which is all that interpreters and grammars with the language `None` need.
+     * Processing changes the grammar (e.g. left-recursive rules are rewritten), so a grammar object can only be
+     * processed for one target generator. Without a generator the ATN is still built, which is all that interpreters
+     * and grammars with the language `None` need.
      *
      * @param g The grammar to process.
      * @param configuration Details about the generation process (source + target files, options, etc.).
@@ -363,7 +363,7 @@ export class Tool implements ITool {
 
         // Make sure grammar is semantically correct (fill in grammar object).
         const sem = new SemanticPipeline(g);
-        sem.process(targetGenerator, this.toolConfiguration.generationOptions);
+        sem.process(this.toolConfiguration.generationOptions);
 
         if (this.errorManager.errors > prevErrors) {
             return;

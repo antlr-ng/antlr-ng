@@ -25,6 +25,7 @@ import { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
 import { IQuantifierAST } from "../tool/ast/IQuantifierAST.js";
 import { PredAST } from "../tool/ast/PredAST.js";
+import { PrecedencePredicateAST } from "../tool/ast/PrecedencePredicateAST.js";
 import { TerminalAST } from "../tool/ast/TerminalAST.js";
 import { IssueCode } from "../tool/Issues.js";
 import { LeftRecursiveRule } from "../tool/LeftRecursiveRule.js";
@@ -217,11 +218,15 @@ export class ParserATNFactory implements IParserATNFactory, IATNFactory {
         const right = this.newState(BasicState);
 
         let p: AbstractPredicateTransition;
-        if (pred.getOptionString(Constants.PrecedenceOptionName)) {
+        if (pred instanceof PrecedencePredicateAST) {
+            p = new PrecedencePredicateTransition(right, pred.precedence);
+        } else if (pred.getOptionString(Constants.PrecedenceOptionName)) {
             const precedence = Number.parseInt(pred.getOptionString(Constants.PrecedenceOptionName) ?? "0");
             p = new PrecedencePredicateTransition(right, precedence);
         } else {
-            const isCtxDependent = UseDefAnalyzer.actionIsContextDependent(pred);
+            const isCtxDependent = this.g.predicateSyntax === "expression"
+                ? false
+                : UseDefAnalyzer.actionIsContextDependent(pred);
             p = new PredicateTransition(right, this.currentRule!.index, this.g.sempreds.get(pred)!, isCtxDependent);
         }
 

@@ -9,7 +9,6 @@ import { Token } from "antlr4ng";
 
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 
-import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
 import { Constants } from "../Constants.js";
 import { LeftRecursiveRuleTransformer } from "../analysis/LeftRecursiveRuleTransformer.js";
 import type { IGenerationOptions } from "../config/config.js";
@@ -21,6 +20,7 @@ import { Rule } from "../tool/Rule.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { AttributeChecks } from "./AttributeChecks.js";
 import { BasicSemanticChecks } from "./BasicSemanticChecks.js";
+import { PredicateSemanticAnalyzer } from "./PredicateSemanticAnalyzer.js";
 import { RuleCollector } from "./RuleCollector.js";
 import { SymbolChecks } from "./SymbolChecks.js";
 import { SymbolCollector } from "./SymbolCollector.js";
@@ -64,11 +64,12 @@ export class SemanticPipeline {
     /**
      * Runs the semantic checks and transformations.
      *
-     * @param targetGenerator The generator which renders the code inserted into left-recursive rules. Without one, a
-     *                        neutral placeholder is used, which is enough to build the ATN.
      * @param options The generation options.
      */
-    public process(targetGenerator: ITargetGenerator | undefined, options: IGenerationOptions): void {
+    public process(options: IGenerationOptions): void {
+        this.g.predicateSyntax = options.predicateSyntax;
+        this.g.predicateSemantics = undefined;
+
         // Collect rule objects.
         const ruleCollector = new RuleCollector(this.g);
         ruleCollector.process(this.g.ast);
@@ -84,7 +85,7 @@ export class SemanticPipeline {
         // Transform left-recursive rules.
         prevErrors = this.g.tool.errorManager.errors;
         const transformer = new LeftRecursiveRuleTransformer({
-            ast: this.g.ast, rules: Array.from(ruleCollector.nameToRuleMap.values()), g: this.g, targetGenerator,
+            ast: this.g.ast, rules: Array.from(ruleCollector.nameToRuleMap.values()), g: this.g,
         });
         transformer.translateLeftRecursiveRules();
 
@@ -96,6 +97,15 @@ export class SemanticPipeline {
         // Store rules in grammar.
         for (const r of ruleCollector.nameToRuleMap.values()) {
             this.g.defineRule(r);
+        }
+
+        if (options.predicateSyntax === "expression") {
+            prevErrors = this.g.tool.errorManager.errors;
+            const predicateAnalyzer = new PredicateSemanticAnalyzer(this.g);
+            this.g.predicateSemantics = predicateAnalyzer.process();
+            if (this.g.tool.errorManager.errors > prevErrors) {
+                return;
+            }
         }
 
         // Collect symbols: rules, actions, terminals, ...

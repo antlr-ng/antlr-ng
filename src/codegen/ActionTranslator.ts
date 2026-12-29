@@ -13,6 +13,7 @@ import type {
 import { DictType } from "../misc/types.js";
 import { IssueCode } from "../tool/Issues.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
+import { PredAST } from "../tool/ast/PredAST.js";
 import { CodeGenerator } from "./CodeGenerator.js";
 import { IOutputModelFactory } from "./IOutputModelFactory.js";
 import type { ITargetGenerator } from "./ITargetGenerator.js";
@@ -136,6 +137,10 @@ export class ActionTranslator implements IActionSplitterListener {
 
     public static translateActionChunk(
         { factory, rf, action, node, refToken }: ITranslateActionChunkParameters): ActionChunk[] {
+        if (node instanceof PredAST && factory.grammar.predicateSyntax === "expression") {
+            return [];
+        }
+
         const translator = new ActionTranslator(factory, node);
         translator.rf = rf ?? undefined;
 

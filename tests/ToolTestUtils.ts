@@ -131,7 +131,7 @@ export class ToolTestUtils {
         return elements.slice(Token.MIN_USER_TOKEN_TYPE);
     }
 
-    public static createATN(g: Grammar, useSerializer: boolean, options: IGenerationOptions): ATN {
+    public static createATN(g: Grammar, useSerializer: boolean, options?: IGenerationOptions): ATN {
         ToolTestUtils.semanticProcess(g, options);
         expect(g.tool.getNumErrors()).toBe(0);
 
@@ -175,11 +175,11 @@ export class ToolTestUtils {
         return queue;
     }
 
-    public static semanticProcess(g: Grammar, options: IGenerationOptions): void {
+    public static semanticProcess(g: Grammar, options?: IGenerationOptions): void {
         if (!g.ast.hasErrors) {
             const tool = new Tool(fileSystem);
             const sem = new SemanticPipeline(g);
-            sem.process(undefined, options);
+            sem.process(options ?? defineConfig({}).generationOptions);
             for (const imp of g.getImportedGrammars()) {
                 tool.processNonCombinedGrammar({ g: imp, genCode: false });
             }

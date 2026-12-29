@@ -3,7 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import type { PredicateBinaryOperator } from "./PredicateExpression.js";
+import type { IPredicateExpressionPosition, PredicateBinaryOperator } from "./PredicateExpression.js";
 import { PredicateExpressionNode } from "./PredicateExpressionNode.js";
 
 /** A binary expression. */
@@ -13,8 +13,8 @@ export class PredicateBinaryExpression extends PredicateExpressionNode {
     public readonly right: PredicateExpressionNode;
 
     public constructor(operator: PredicateBinaryOperator, left: PredicateExpressionNode,
-        right: PredicateExpressionNode) {
-        super();
+        right: PredicateExpressionNode, position: IPredicateExpressionPosition) {
+        super(position);
         this.operator = operator;
         this.left = left;
         this.right = right;

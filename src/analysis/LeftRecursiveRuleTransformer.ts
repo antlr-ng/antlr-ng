@@ -9,10 +9,8 @@
 
 import { CharStream, CommonToken, CommonTokenStream } from "antlr4ng";
 
-import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
 import { Constants } from "../Constants.js";
 import type { Tool } from "../Tool.js";
-import type { ToolLanguage } from "../codegen/TargetLanguage.js";
 import { ANTLRv4Lexer } from "../generated/ANTLRv4Lexer.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 import { DictType } from "../misc/types.js";
@@ -34,6 +32,7 @@ import type { BlockAST } from "../tool/ast/BlockAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
 import type { GrammarASTWithOptions } from "../tool/ast/GrammarASTWithOptions.js";
 import type { GrammarRootAST } from "../tool/ast/GrammarRootAST.js";
+import { PrecedencePredicateAST } from "../tool/ast/PrecedencePredicateAST.js";
 import type { RuleAST } from "../tool/ast/RuleAST.js";
 import type { ILeftRecursiveRuleAltInfo } from "./ILeftRecursiveRuleAltInfo.js";
 import { LeftRecursiveRuleAnalyzer } from "./LeftRecursiveRuleAnalyzer.js";
@@ -48,9 +47,6 @@ interface ILeftRecursiveRuleTransformerParameters {
 
     /** The grammar to transform. */
     g: Grammar;
-
-    /** The generator of the target language, used to render precedence predicates. */
-    targetGenerator?: ITargetGenerator;
 }
 
 /** The parameters for translating a single left recursive rule. */
@@ -60,9 +56,6 @@ interface ITranslateLeftRecursiveRuleParameters {
 
     /** The rule to translate. */
     r: LeftRecursiveRule;
-
-    /** The target language. */
-    language: ToolLanguage;
 }
 
 /**
@@ -76,27 +69,23 @@ export class LeftRecursiveRuleTransformer {
     private ast: GrammarRootAST;
     private rules: Rule[];
     private g: Grammar;
-    private targetGenerator?: ITargetGenerator;
 
     public constructor(parameters: ILeftRecursiveRuleTransformerParameters) {
-        const { ast, rules, g, targetGenerator } = parameters;
+        const { ast, rules, g } = parameters;
         this.ast = ast;
         this.rules = rules;
         this.g = g;
-        this.targetGenerator = targetGenerator;
         this.tool = g.tool;
     }
 
     public translateLeftRecursiveRules(): void {
-        const language = this.g.getLanguage();
-
         // Translate all recursive rules.
         const leftRecursiveRuleNames: string[] = [];
         for (const r of this.rules) {
             if (!isTokenName(r.name)) {
                 if (LeftRecursiveRuleAnalyzer.hasImmediateRecursiveRuleRefs(r.ast, r.name)) {
                     const fitsPattern = this.translateLeftRecursiveRule({
-                        context: this.ast, r: r as LeftRecursiveRule, language,
+                        context: this.ast, r: r as LeftRecursiveRule,
                     });
                     if (fitsPattern) {
                         leftRecursiveRuleNames.push(r.name);
@@ -131,11 +120,11 @@ export class LeftRecursiveRuleTransformer {
 
     /** @returns true if successful */
     public translateLeftRecursiveRule(parameters: ITranslateLeftRecursiveRuleParameters): boolean {
-        const { context, r, language } = parameters;
+        const { context, r } = parameters;
         const prevRuleAST = r.ast;
         const ruleName = prevRuleAST.children[0].getText();
         const leftRecursiveRuleWalker = new LeftRecursiveRuleAnalyzer({
-            ruleAST: prevRuleAST, tool: this.tool, ruleName, language, targetGenerator: this.targetGenerator,
+            ruleAST: prevRuleAST, tool: this.tool, ruleName,
         });
 
         let isLeftRec: boolean;
@@ -206,6 +195,13 @@ export class LeftRecursiveRuleTransformer {
 
         // Walk alt info records and set their altAST to point to appropriate ALT subtree from freshly created AST.s
         this.setAltASTPointers(r, t);
+
+        // Add the structured precedence predicate at the start of each operator alternative.
+        for (const altInfo of r.recOpAlts.values()) {
+            const predicate = new PrecedencePredicateAST(leftRecursiveRuleWalker.precedence(altInfo.altNum));
+            predicate.g = r.ast.g;
+            altInfo.altAST!.insertChild(0, predicate);
+        }
 
         // Update Rule to just one alt and add prec alt.
         const arg = r.ast.getFirstChildWithType(ANTLRv4Parser.ARG_ACTION) as ActionAST | null;

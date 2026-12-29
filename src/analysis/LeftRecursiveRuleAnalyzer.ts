@@ -7,10 +7,8 @@
 
 import { CommonToken, IntervalSet, Token, type TokenStream } from "antlr4ng";
 
-import type { ITargetGenerator } from "../codegen/ITargetGenerator.js";
 import { Constants } from "../Constants.js";
 import type { Tool } from "../Tool.js";
-import type { ToolLanguage } from "../codegen/TargetLanguage.js";
 import { ANTLRv4Parser } from "../generated/ANTLRv4Parser.js";
 import { dupTree } from "../support/helpers.js";
 import { IssueCode } from "../tool/Issues.js";
@@ -38,12 +36,6 @@ interface ILeftRecursiveRuleAnalyzerParameters {
 
     /** The name of the rule. */
     ruleName: string;
-
-    /** The target language. */
-    language: ToolLanguage;
-
-    /** The generator of the target language, used to render precedence predicates. */
-    targetGenerator?: ITargetGenerator;
 }
 
 /**
@@ -64,19 +56,14 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
     public readonly tokenStream: TokenStream;
 
     public retvals?: ActionAST;
-    public readonly language: ToolLanguage;
 
     public altAssociativity = new Map<number, Associativity>();
 
-    private targetGenerator?: ITargetGenerator;
-
     public constructor(parameters: ILeftRecursiveRuleAnalyzerParameters) {
-        const { ruleAST, tool, ruleName, language, targetGenerator } = parameters;
+        const { ruleAST, tool, ruleName } = parameters;
         super(new CommonTreeNodeStream(ruleAST), tool.errorManager);
         this.tool = tool;
-        this.targetGenerator = targetGenerator;
         this.ruleName = ruleName;
-        this.language = language;
         this.tokenStream = ruleAST.g.tokenStream;
     }
 
@@ -276,15 +263,8 @@ export class LeftRecursiveRuleAnalyzer extends LeftRecursiveRuleWalker {
         });
 
         const optAlts: string[] = [];
-        for (const [alt, altInfo] of opPrecRuleAlts) {
-            const precedence = this.precedence(alt);
-
-            // The predicate code is not part of the ATN. Without a generator (e.g. for interpreters), use the code of
-            // the ANTLR4 Java target as placeholder.
-            const predicate = this.targetGenerator?.renderRecRuleAltPredicate(this.ruleName, precedence)
-                ?? [`precpred(_ctx, ${precedence})`];
-            const altText = `{${predicate}}?<${Constants.PrecedenceOptionName}=${precedence}> ${altInfo.altText}`;
-            optAlts.push(altText);
+        for (const altInfo of opPrecRuleAlts.values()) {
+            optAlts.push(altInfo.altText);
         }
 
         lines.push("            " + optAlts.join("\n            | "));

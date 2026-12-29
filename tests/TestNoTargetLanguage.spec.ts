@@ -133,13 +133,13 @@ describe("TestNoTargetLanguage", () => {
         const grammar =
             "grammar Heavy;\n" +
             "@members { int count = 0; }\n" +
-            "stat : {this.count > 0}? expr ';'\n" +
+            "stat : {count > 0}? expr ';'\n" +
             "     | expr ';' {this.count++;}\n" +
             "     ;\n" +
             "expr : ID | NUMBER ;\n" +
             "ID : [a-zA-Z_] [a-zA-Z0-9_]* ;\n" +
             "NUMBER : [0-9]+ ;\n" +
-            "GATED : '@' {this.count > 0}? [a-z]+ ;\n" +
+            "GATED : '@' {count > 0}? [a-z]+ ;\n" +
             "WS : [ \\t\\r\\n]+ -> skip ;\n";
 
         expectMetadataOnly("Heavy.g4", grammar,
@@ -147,8 +147,8 @@ describe("TestNoTargetLanguage", () => {
     });
 
     it("produces identical metadata for left-recursive grammars", () => {
-        // The left-recursive rule rewrite consults target templates; the resulting ATN is nonetheless identical
-        // across targets, which this asserts against the Java baseline.
+        // The left-recursive rule rewrite adds structured precedence predicates; the resulting ATN is target
+        // independent, which this asserts against the Java baseline.
         const grammar =
             "grammar Expr;\n" +
             "prog : stat+ ;\n" +
