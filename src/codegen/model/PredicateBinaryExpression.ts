@@ -1,0 +1,21 @@
+/*
+ * Copyright (c) Mike Lischke. All rights reserved.
+ * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
+ */
+
+import { PredicateExpressionNode, type PredicateBinaryOperator } from "./PredicateExpression.js";
+
+/** A binary expression in a predicate expression. */
+export class PredicateBinaryExpression extends PredicateExpressionNode {
+    public readonly operator: PredicateBinaryOperator;
+    public readonly left: PredicateExpressionNode;
+    public readonly right: PredicateExpressionNode;
+
+    public constructor(operator: PredicateBinaryOperator, left: PredicateExpressionNode,
+        right: PredicateExpressionNode) {
+        super();
+        this.operator = operator;
+        this.left = left;
+        this.right = right;
+    }
+}

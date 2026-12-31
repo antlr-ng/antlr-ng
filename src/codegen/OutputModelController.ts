@@ -20,13 +20,11 @@ import { Rule } from "../tool/Rule.js";
 import { ActionAST } from "../tool/ast/ActionAST.js";
 import { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { PredAST } from "../tool/ast/PredAST.js";
-import { PrecedencePredicateAST } from "../tool/ast/PrecedencePredicateAST.js";
 import type {
     IChoiceBlockParameters, IElementRefParameters, IOutputModelFactory, ISetMatchParameters,
 } from "./IOutputModelFactory.js";
 import { Action } from "./model/Action.js";
 import { AltBlock } from "./model/AltBlock.js";
-import { ActionText } from "./model/chunk/ActionText.js";
 import { BaseListenerFile } from "./model/BaseListenerFile.js";
 import { BaseVisitorFile } from "./model/BaseVisitorFile.js";
 import { Choice } from "./model/Choice.js";
@@ -42,6 +40,7 @@ import { ParserFile } from "./model/ParserFile.js";
 import { RuleActionFunction } from "./model/RuleActionFunction.js";
 import { RuleFunction } from "./model/RuleFunction.js";
 import { RuleSempredFunction } from "./model/RuleSempredFunction.js";
+import { SemPred } from "./model/SemPred.js";
 import { SrcOp } from "./model/SrcOp.js";
 import { StarBlock } from "./model/StarBlock.js";
 import { VisitorFile } from "./model/VisitorFile.js";
@@ -199,7 +198,7 @@ export class OutputModelController {
                     rsf = new RuleSempredFunction({ factory: this.factory, r, ctxType: ruleFunction.ctxType });
                     parser.sempredFuncs.set(r, rsf);
                 }
-                rsf.actions.set(this.grammar.sempreds.get(a) ?? 0, this.createSempredAction(a));
+                rsf.actions.set(this.grammar.sempreds.get(a) ?? 0, new SemPred(this.factory, a));
             }
         }
 
@@ -323,7 +322,7 @@ export class OutputModelController {
                     rsf = new RuleSempredFunction({ factory: this.factory, r, ctxType });
                     lexer.sempredFuncs.set(r, rsf);
                 }
-                rsf.actions.set(this.grammar.sempreds.get(p) ?? 0, this.createSempredAction(p));
+                rsf.actions.set(this.grammar.sempreds.get(p) ?? 0, new SemPred(this.factory, p));
             } else if (a.getType() === ANTLRv4Parser.ACTION) {
                 raf.actions.set(this.grammar.lexerActions.get(a) ?? 0, new Action(this.factory, a));
             }
@@ -402,19 +401,6 @@ export class OutputModelController {
         }
 
         return undefined;
-    }
-
-    private createSempredAction(ast: PredAST): Action {
-        if (ast instanceof PrecedencePredicateAST) {
-            const targetGenerator = this.factory.getGenerator()!.targetGenerator;
-            const lines = targetGenerator.renderPrecedencePredicate(ast.precedence);
-            const action = new Action(this.factory);
-            action.chunks.push(new ActionText(undefined, lines));
-
-            return action;
-        }
-
-        return new Action(this.factory, ast);
     }
 
     private pushCurrentRule(r: RuleFunction): void {

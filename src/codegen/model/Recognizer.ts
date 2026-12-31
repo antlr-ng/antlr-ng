@@ -6,9 +6,11 @@
 import type { Rule } from "../../tool/Rule.js";
 import type { CodeGenerator } from "../CodeGenerator.js";
 import type { IOutputModelFactory } from "../IOutputModelFactory.js";
+import { PredicateModelBuilder } from "../PredicateModelBuilder.js";
 import type { ActionChunk } from "./chunk/ActionChunk.js";
 import { ActionText } from "./chunk/ActionText.js";
 import { OutputModelObject } from "./OutputModelObject.js";
+import type { PredicateContext } from "./PredicateContext.js";
 import type { RuleSempredFunction } from "./RuleSempredFunction.js";
 import { SerializedATN } from "./SerializedATN.js";
 
@@ -35,6 +37,9 @@ export abstract class Recognizer extends OutputModelObject {
     public superClass?: ActionChunk;
 
     public atn: SerializedATN;
+
+    /** The variables of the predicate expressions of this recognizer, if it has any. */
+    public predicateContext?: PredicateContext;
 
     public sempredFuncs = new Map<Rule, RuleSempredFunction>();
 
@@ -64,6 +69,11 @@ export abstract class Recognizer extends OutputModelObject {
         this.ruleNames = new Set(g.rules.keys());
         this.rules = Array.from(g.rules.values());
         this.atn = new SerializedATN(factory, g.atn);
+
+        const semantics = g.predicateSemantics;
+        if (semantics && semantics.expressions.size > 0) {
+            this.predicateContext = PredicateModelBuilder.buildContext(semantics.variables);
+        }
 
         if (g.getOptionString("superClass")) {
             this.superClass = new ActionText(undefined, [g.getOptionString("superClass")]);

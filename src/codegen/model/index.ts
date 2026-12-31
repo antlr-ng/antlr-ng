@@ -95,6 +95,17 @@ export { RuleActionFunction, type IRuleActionFunctionParameters } from "./RuleAc
 export { RuleFunction, type IGetDeclForAltElementParameters, type IRuleFunctionParameters } from "./RuleFunction.js";
 export { RuleSempredFunction } from "./RuleSempredFunction.js";
 export { SemPred } from "./SemPred.js";
+export { PrecedencePredicate } from "./PrecedencePredicate.js";
+export { PredicateBinaryExpression } from "./PredicateBinaryExpression.js";
+export { PredicateBooleanLiteral } from "./PredicateBooleanLiteral.js";
+export { PredicateContext, type IPredicateContextParameters } from "./PredicateContext.js";
+export {
+    PredicateExpressionNode, type PredicateBinaryOperator, type PredicateType, type PredicateUnaryOperator,
+} from "./PredicateExpression.js";
+export { PredicateNumberLiteral } from "./PredicateNumberLiteral.js";
+export { PredicateUnaryExpression } from "./PredicateUnaryExpression.js";
+export { PredicateVariable, type IPredicateVariableParameters } from "./PredicateVariable.js";
+export { PredicateVariableRef } from "./PredicateVariableRef.js";
 export { SerializedATN } from "./SerializedATN.js";
 export { SrcOp } from "./SrcOp.js";
 export { StarBlock } from "./StarBlock.js";

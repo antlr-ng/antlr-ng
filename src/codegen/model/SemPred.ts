@@ -4,12 +4,15 @@
  */
 
 import { ActionAST } from "../../tool/ast/ActionAST.js";
+import { PredAST } from "../../tool/ast/PredAST.js";
 import { PrecedencePredicateAST } from "../../tool/ast/PrecedencePredicateAST.js";
 import { ActionTranslator } from "../ActionTranslator.js";
 import { IOutputModelFactory } from "../IOutputModelFactory.js";
+import { PredicateModelBuilder } from "../PredicateModelBuilder.js";
 import { Action } from "./Action.js";
 import { ActionChunk } from "./chunk/ActionChunk.js";
-import { ActionText } from "./chunk/ActionText.js";
+import type { PredicateExpressionNode } from "./PredicateExpression.js";
+import { PrecedencePredicate } from "./PrecedencePredicate.js";
 
 export class SemPred extends Action {
 
@@ -20,8 +23,8 @@ export class SemPred extends Action {
      */
     public msg!: string;
 
-    /** The precedence level for an internal precedence predicate, if this is one. */
-    public readonly precedence?: number;
+    /** The predicate expression in expression mode, or the internal precedence predicate for left recursion. */
+    public readonly expression?: PredicateExpressionNode;
 
     /** The predicate string with <code>{</code> and <code>}?</code> stripped from the ends. */
     public predicate: string;
@@ -39,26 +42,33 @@ export class SemPred extends Action {
         const gen = factory.getGenerator()!;
 
         if (ast instanceof PrecedencePredicateAST) {
-            this.precedence = ast.precedence;
-            const lines = gen.targetGenerator.renderPrecedencePredicate(ast.precedence);
-            this.chunks.push(new ActionText(undefined, lines));
-            const predicateText = lines.filter((line): line is string => {
-                return line !== undefined;
-            }).join("\n");
-            this.predicate = gen.targetGenerator.getTargetStringLiteralFromString(predicateText);
+            this.expression = new PrecedencePredicate(ast.precedence);
+            this.predicate = gen.targetGenerator.getTargetStringLiteralFromString("");
+
+            return;
+        }
+
+        // Remove the outer braces and the trailing question mark.
+        let predicate = ast.getText().substring(1, ast.getText().length - 2).trim();
+        if (predicate.startsWith("{") && predicate.endsWith("}")) {
+            predicate = predicate.substring(1, predicate.length - 2);
+        }
+
+        this.predicate = gen.targetGenerator.getTargetStringLiteralFromString(predicate);
+
+        if (factory.grammar.predicateSyntax === "expression") {
+            if (ast instanceof PredAST) {
+                const semantics = factory.grammar.predicateSemantics;
+                const info = semantics?.expressions.get(ast);
+                if (semantics && info) {
+                    this.expression = PredicateModelBuilder.buildExpression(info.expression, semantics.variables);
+                }
+            }
 
             return;
         }
 
         const failNode = ast.getOptionAST("fail");
-
-        // Remove the outer braces and the trailing question mark.
-        this.predicate = ast.getText().substring(1, ast.getText().length - 2).trim();
-        if (this.predicate.startsWith("{") && this.predicate.endsWith("}")) {
-            this.predicate = this.predicate.substring(1, this.predicate.length - 2);
-        }
-
-        this.predicate = gen.targetGenerator.getTargetStringLiteralFromString(this.predicate);
         if (!failNode) {
             return;
         }

@@ -4,5 +4,9 @@
  */
 
 import { RuleActionFunction } from "./RuleActionFunction.js";
+import type { SemPred } from "./SemPred.js";
 
-export class RuleSempredFunction extends RuleActionFunction { }
+export class RuleSempredFunction extends RuleActionFunction {
+    /** Map predIndex to the predicate model, which carries either an expression or legacy action chunks. */
+    public declare readonly actions: Map<number, SemPred>;
+}
