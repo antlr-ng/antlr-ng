@@ -26,6 +26,7 @@ const createConfig = (outputDirectory: string, packageName?: string) => {
             generateBaseListener: false, // Python has no base listener/visitor classes.
             generateBaseVisitor: false,
             package: packageName ?? "",
+            predicateSyntax: "legacy",
         }
     });
 };

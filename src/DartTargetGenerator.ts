@@ -14,8 +14,9 @@ import {
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
     OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class DartTargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class DartTargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "Dart";
     public static readonly languageSpecifiers = ["dart"];
 
@@ -361,9 +362,9 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
         ];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
+    public override renderPrecedencePredicate(precedence: number): Lines {
         return [
-            `precpred(context, ${opPrec})`,
+            `precpred(context, ${precedence})`,
         ];
     }
 
@@ -539,7 +540,8 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
 
     protected override renderFileHeader(file: OutputModelObjects.OutputFile): Lines {
         return [
-            `// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion}. Do not edit!`,
+            `// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} (generator ${this.version}). ` +
+            `Do not edit!`,
             `// ignore_for_file: unused_import, unused_local_variable, prefer_single_quotes`,
         ];
     }
@@ -1229,7 +1231,10 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
     protected override renderSemPred(p: OutputModelObjects.SemPred): Lines {
         const result: Lines = this.startRendering("SemPred");
 
-        const chunks = this.renderActionChunks(p.chunks).join("");
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.renderActionChunks(p.chunks).join("");
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
         const failChunks = this.renderActionChunks(p.failChunks).join("");
 
         let message = "";
@@ -1239,14 +1244,30 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
             message = `, ${p.msg}`;
         }
 
+        result.push(`state = ${p.stateNumber};`);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
         result.push(
-            `state = ${p.stateNumber};`,
             `if (!(${this.closeExpression(chunks, ")) {")}`,
-            `  throw FailedPredicateException(this, ${p.predicate}${message});`,
+            `  throw FailedPredicateException(this, ${predicateMessage}${message});`,
             `}`,
         );
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+
+        return `var ${local} = _predicateValue(this.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)});`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `_predicateDivide(${left}, ${right})`;
     }
 
     protected override renderAction(srcOp?: OutputModelObjects.Action): Lines {
@@ -1300,8 +1321,17 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
         );
 
         for (const [index, action] of r.actions) {
-            const predicate = this.renderAction(action).join("\n").trim();
-            result.push(`    case ${index}: return ${this.closeExpression(predicate, ";")}`);
+            const predicate = action.expression
+                ? this.renderPredicateExpression(action.expression)
+                : this.renderAction(action).join("\n").trim();
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            if (validation.length > 0) {
+                result.push(`    case ${index}:`);
+                result.push(...this.formatLines(validation, 6));
+                result.push(`      return ${this.closeExpression(predicate, ";")}`);
+            } else {
+                result.push(`    case ${index}: return ${this.closeExpression(predicate, ";")}`);
+            }
         }
 
         result.push(
@@ -1583,6 +1613,38 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
         ];
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`class ${this.getPredicateContextTypeName(recognizerName)} {`];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "bool" : "num";
+            result.push(`  ${type}? ${field};`);
+        }
+        result.push(`}`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `  T _predicateValue<T>(T? value, String name) {`,
+            `    if (value == null) {`,
+            `      throw StateError(${this.renderPredicateMissingMessage("name")});`,
+            `    }`,
+            `    return value;`,
+            `  }`,
+            ``,
+            `  num _predicateDivide(num left, num right) {`,
+            `    if (right == 0) {`,
+            `      throw StateError(${this.predicateDivisionByZeroLiteral()});`,
+            `    }`,
+            `    return left / right;`,
+            `  }`,
+            ``,
+        ];
+    }
+
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions): Lines {
         const result: Lines = [];
 
@@ -1598,6 +1660,9 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
             result.push(...this.renderAnchoredList("const int ", rules, ";"));
         }
 
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parserName, parser.predicateContext));
+        }
         result.push(
             `class ${parserName} extends ${superClass} {`,
             `  ${this.renderCheckVersion()}`,
@@ -1607,6 +1672,11 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
             `      _ATN.numberOfDecisions, (i) => DFA(_ATN.getDecisionState(i), i));`,
             `  static final PredictionContextCache _sharedContextCache = PredictionContextCache();`,
         );
+        if (parser.predicateContext) {
+            const contextType = this.getPredicateContextTypeName(parserName);
+            result.push(`  ${contextType} predicateContext = ${contextType}();`);
+            result.push(``);
+        }
 
         if (parser.tokens.size > 0) {
             result.push(...this.renderAnchoredList("  static const int ", this.renderTokenConstants(parser), ";"));
@@ -1665,6 +1735,11 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
             this.append(result, this.formatLines(funcs, 2));
         }
 
+        if (parser.predicateContext) {
+            result.push(``);
+            this.append(result, this.renderPredicateSupport());
+        }
+
         result.push(``);
         this.append(result, this.formatLines(this.renderSerializedATN(parser.atn), 2));
         result.push(`}`);
@@ -1692,6 +1767,11 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
         result.push(
             ...this.renderAction(namedActions.get("definitions")),
             ``,
+        );
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexerName, lexer.predicateContext));
+        }
+        result.push(
             `class ${lexerName} extends ${superClass} {`,
             `  ${this.renderCheckVersion()}`,
             ``,
@@ -1699,6 +1779,11 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
             `        _ATN.numberOfDecisions, (i) => DFA(_ATN.getDecisionState(i), i));`,
             `  static final PredictionContextCache _sharedContextCache = PredictionContextCache();`,
         );
+        if (lexer.predicateContext) {
+            const contextType = this.getPredicateContextTypeName(lexerName);
+            result.push(`  ${contextType} predicateContext = ${contextType}();`);
+            result.push(``);
+        }
 
         if (lexer.tokens.size > 0) {
             result.push(
@@ -1766,6 +1851,10 @@ export class DartTargetGenerator extends GeneratorBase implements ITargetGenerat
             ``,
         );
         this.append(result, this.formatLines(this.renderActionHandlers(lexer), 2));
+        if (lexer.predicateContext) {
+            result.push(``);
+            this.append(result, this.renderPredicateSupport());
+        }
         this.append(result, this.formatLines(this.renderSerializedATN(lexer.atn), 2));
         result.push(`}`);
 

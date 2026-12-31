@@ -14,8 +14,9 @@ import {
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
     type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class Python3TargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class Python3TargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "Python3";
     public static readonly languageSpecifiers = ["python3", "python", "py"];
 
@@ -241,9 +242,9 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
         ];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
+    public override renderPrecedencePredicate(precedence: number): Lines {
         return [
-            `self.precpred(self._ctx, ${opPrec})`,
+            `self.precpred(self._ctx, ${precedence})`,
         ];
     }
 
@@ -421,7 +422,8 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
 
     protected override renderFileHeader(file: OutputModelObjects.OutputFile): Lines {
         return [
-            `# Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion}. Do not edit!`,
+            `# Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} (generator ${this.version}). ` +
+            `Do not edit!`,
         ];
     }
 
@@ -1096,7 +1098,10 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
     protected override renderSemPred(p: OutputModelObjects.SemPred): Lines {
         const result: Lines = this.startRendering("SemPred");
 
-        const chunks = this.renderActionChunks(p.chunks).join("").trim();
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.renderActionChunks(p.chunks).join("").trim();
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
         const failChunks = this.renderActionChunks(p.failChunks).join("").trim();
 
         let message = "";
@@ -1112,14 +1117,55 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
         const condition = [`if not (${head}`, ...this.formatLines(this.dedent(rest), 4)];
         this.closeExpression(condition, "):");
 
+        result.push(`self.state = ${p.stateNumber}`);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
         result.push(
-            `self.state = ${p.stateNumber}`,
             ...condition,
             `    from antlr4.error.Errors import FailedPredicateException`,
-            `    raise FailedPredicateException(self, ${p.predicate}${message})`,
+            `    raise FailedPredicateException(self, ${predicateMessage}${message})`,
         );
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateBooleanLiteral(value: boolean): string {
+        return value ? "True" : "False";
+    }
+
+    protected override renderPredicateUnaryOperator(operator: OutputModelObjects.PredicateUnaryOperator): string {
+        return operator === "minus" ? "-" : "not ";
+    }
+
+    protected override renderPredicateBinaryOperator(operator: OutputModelObjects.PredicateBinaryOperator): string {
+        switch (operator) {
+            case "and": {
+                return "and";
+            }
+
+            case "or": {
+                return "or";
+            }
+
+            default: {
+                return super.renderPredicateBinaryOperator(operator);
+            }
+        }
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+        const expected = this.getTargetStringLiteralFromString(variable.type);
+
+        return `${local} = self._predicate_value(self.predicateContext.${field}, ${expected}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)})`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `self._predicate_divide(${left}, ${right})`;
     }
 
     /**
@@ -1174,9 +1220,14 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
 
         let first = true;
         for (const [index, action] of r.actions) {
+            const actionLines = action.expression
+                ? [this.renderPredicateExpression(action.expression)]
+                : this.renderAction(action);
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            const body = [...validation, ...this.renderReturn(actionLines)];
             result.push(
                 `    ${first ? "if" : "elif"} predIndex == ${index}:`,
-                ...this.formatLines(this.renderBlockBody(this.renderReturn(this.renderAction(action))), 8),
+                ...this.formatLines(this.renderBlockBody(body), 8),
             );
             first = false;
         }
@@ -1464,6 +1515,46 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`class ${this.getPredicateContextTypeName(recognizerName)}:`];
+        if (context.variables.length === 0) {
+            result.push(`    pass`);
+        } else {
+            result.push(`    def __init__(self):`);
+            for (const variable of context.variables) {
+                const field = this.getPredicateFieldName(variable.name);
+                result.push(`        self.${field} = None`);
+            }
+        }
+        result.push(``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `    def _predicate_value(self, value, expected, name):`,
+            `        if value is None:`,
+            `            raise RuntimeError(${this.renderPredicateMissingMessage("name")})`,
+            `        if expected == "number":`,
+            `            if isinstance(value, bool) or not isinstance(value, (int, float)):`,
+            `                raise TypeError(${this.renderPredicateTypeMismatchMessage("number", "name")})`,
+            `        elif expected == "boolean":`,
+            `            if not isinstance(value, bool):`,
+            `                raise TypeError(${this.renderPredicateTypeMismatchMessage("boolean", "name")})`,
+            `        elif not isinstance(value, str):`,
+            `            raise TypeError(${this.renderPredicateTypeMismatchMessage("text", "name")})`,
+            `        return value`,
+            ``,
+            `    def _predicate_divide(self, left, right):`,
+            `        if right == 0:`,
+            `            raise ZeroDivisionError(${this.predicateDivisionByZeroLiteral()})`,
+            `        return left / right`,
+            ``,
+        ];
+    }
+
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions): Lines {
         const result: Lines = [];
 
@@ -1475,6 +1566,9 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
         }
 
         this.append(result, this.renderSerializedATN(parser.atn));
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parserName, parser.predicateContext));
+        }
         result.push(
             ``,
             `class ${parserName} ( ${superClass ?? "Parser"} ):`,
@@ -1519,9 +1613,15 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
             `        self._interp = ParserATNSimulator(self, self.atn, self.decisionsToDFA, ` +
             `self.sharedContextCache)`,
             `        self._predicates = None`,
-            ``,
-            ``,
         );
+        if (parser.predicateContext) {
+            result.push(`        self.predicateContext = ${this.getPredicateContextTypeName(parserName)}()`);
+        }
+        result.push(``, ``);
+
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateSupport());
+        }
 
         const members = namedActions.get("members");
         if (members) {
@@ -1568,6 +1668,9 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
         }
 
         this.append(result, this.renderSerializedATN(lexer.atn));
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexerName, lexer.predicateContext));
+        }
         result.push(
             ``,
             `class ${lexerName}(${superClass ?? "Lexer"}):`,
@@ -1630,8 +1733,15 @@ export class Python3TargetGenerator extends GeneratorBase implements ITargetGene
             `        self._interp = LexerATNSimulator(self, self.atn, self.decisionsToDFA, PredictionContextCache())`,
             `        self._actions = None`,
             `        self._predicates = None`,
-            ``,
         );
+        if (lexer.predicateContext) {
+            result.push(`        self.predicateContext = ${this.getPredicateContextTypeName(lexerName)}()`);
+        }
+        result.push(``);
+
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateSupport());
+        }
 
         const members = namedActions.get("members");
         if (members) {

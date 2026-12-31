@@ -24,6 +24,7 @@ const createConfig = (outputDirectory: string, packageName?: string) => {
             generateBaseListener: true,
             generateBaseVisitor: true,
             package: packageName ?? "",
+            predicateSyntax: "legacy",
         }
     });
 };

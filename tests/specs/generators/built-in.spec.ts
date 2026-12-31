@@ -57,6 +57,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: false,
                 generateBaseVisitor: false,
                 package: "antlr4",
+                predicateSyntax: "legacy",
             },
             generators: [tsGenerator],
         });
@@ -120,6 +121,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "antlr4",
+                predicateSyntax: "legacy",
             },
             generators: [cppGenerator],
         });
@@ -183,6 +185,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "antlr4",
+                predicateSyntax: "legacy",
             },
             generators: [csharpGenerator],
         });
@@ -246,6 +249,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "parser",
+                predicateSyntax: "legacy",
             },
             generators: [goGenerator],
         });
@@ -314,6 +318,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "MySQL",
+                predicateSyntax: "legacy",
             },
             generators: [phpGenerator],
         });
@@ -377,6 +382,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "antlr4",
+                predicateSyntax: "legacy",
             },
             generators: [swiftGenerator],
         });
@@ -440,6 +446,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: false,
                 generateBaseVisitor: false,
                 package: "antlr4",
+                predicateSyntax: "legacy",
             },
             generators: [pythonGenerator],
         });
@@ -503,6 +510,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "MySQL",
+                predicateSyntax: "legacy",
             },
             generators: [javaGenerator],
         });
@@ -566,6 +574,7 @@ describe("Test built-in generators", () => {
                 generateBaseListener: true,
                 generateBaseVisitor: true,
                 package: "mysql",
+                predicateSyntax: "legacy",
             },
             generators: [dartGenerator],
         });

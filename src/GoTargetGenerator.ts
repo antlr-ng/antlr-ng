@@ -6,13 +6,14 @@
 // Go target generator - based on the Go.stg template of ANTLR4.
 
 import {
-    antlrVersion, Character, GeneratorBase, type GrammarASTWithOptions, type IGenerationOptions,
+    antlrVersion, Character, type GrammarASTWithOptions, type IGenerationOptions,
     type IGetRecognizerFileNameParameters, type IRenderFileParameters, type IRenderRecRuleAltStartActionParameters,
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
     type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class GoTargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "Go";
     public static readonly languageSpecifiers = ["go", "golang"];
 
@@ -377,9 +378,9 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         ];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
+    public override renderPrecedencePredicate(precedence: number): Lines {
         return [
-            `p.Precpred(p.GetParserRuleContext(), ${opPrec})`,
+            `p.Precpred(p.GetParserRuleContext(), ${precedence})`,
         ];
     }
 
@@ -619,9 +620,16 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         return grammarName.toLowerCase() + "_base_visitor.go";
     }
 
+    protected override getPredicateFieldName(name: string): string {
+        const field = this.toTitleCase(this.escapeIfNeeded(name));
+
+        return /^[A-Z]/.test(field) ? field : `X${field}`;
+    }
+
     protected override renderFileHeader(file: OutputModelObjects.OutputFile): Lines {
         // This specific form is recognized by Go tools as marker for generated files.
-        return [`// Code generated from ${file.grammarFileName} by antlr-ng ${antlrVersion}. DO NOT EDIT.`];
+        return [`// Code generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} ` +
+            `(generator ${this.version}). DO NOT EDIT.`];
     }
 
     protected override renderTypedContext(ctx: OutputModelObjects.StructDecl): string {
@@ -1629,7 +1637,10 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         const result: Lines = this.startRendering("SemPred");
 
         // Go inserts semicolons at line ends, so a predicate spanning multiple lines must be collapsed.
-        const chunks = this.collapseLines(this.renderActionChunks(p.chunks).join(""));
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.collapseLines(this.renderActionChunks(p.chunks).join(""));
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
         const failChunks = this.collapseLines(this.renderActionChunks(p.failChunks).join(""));
 
         let message: string;
@@ -1641,16 +1652,33 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
             message = `""`;
         }
 
+        result.push(`p.SetState(${p.stateNumber})`, ``);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
+
         result.push(
-            `p.SetState(${p.stateNumber})`,
-            ``,
             `if !(${chunks}) {`,
-            `\tp.SetError(antlr.NewFailedPredicateException(p, ${p.predicate}, ${message}))`,
+            `\tp.SetError(antlr.NewFailedPredicateException(p, ${predicateMessage}, ${message}))`,
             `\tgoto errorExit`,
             `}`,
         );
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+        const helper = variable.type === "boolean" ? "predicateBooleanValue" : "predicateNumberValue";
+
+        return `${local} := p.${helper}(p.PredicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)})`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `p.predicateDivide(${left}, ${right})`;
     }
 
     protected override renderAction(srcOp?: OutputModelObjects.Action): Lines {
@@ -1703,7 +1731,11 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         );
 
         for (const [index, action] of r.actions) {
-            const lines = [`return ${this.collapseLines(this.renderAction(action).join("\n"))}`];
+            const actionText = action.expression
+                ? this.renderPredicateExpression(action.expression)
+                : this.collapseLines(this.renderAction(action).join("\n"));
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            const lines = [...validation, `return ${actionText}`];
 
             result.push(
                 `\tcase ${index}:`,
@@ -2001,6 +2033,49 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const typeName = this.getPredicateContextTypeName(recognizerName);
+        const result: Lines = [
+            `// ${typeName} holds the values used by predicate expressions of ${recognizerName}.`,
+            `type ${typeName} struct {`,
+        ];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "*bool" : "*int64";
+            result.push(`\t${field} ${type}`);
+        }
+        result.push(`}`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(recognizerName: string): Lines {
+        return [
+            `func (p *${recognizerName}) predicateNumberValue(value *int64, name string) int64 {`,
+            `\tif value == nil {`,
+            `\t\tpanic(${this.renderPredicateMissingMessage("name")})`,
+            `\t}`,
+            `\treturn *value`,
+            `}`,
+            ``,
+            `func (p *${recognizerName}) predicateBooleanValue(value *bool, name string) bool {`,
+            `\tif value == nil {`,
+            `\t\tpanic(${this.renderPredicateMissingMessage("name")})`,
+            `\t}`,
+            `\treturn *value`,
+            `}`,
+            ``,
+            `func (p *${recognizerName}) predicateDivide(left, right int64) int64 {`,
+            `\tif right == 0 {`,
+            `\t\tpanic(${this.predicateDivisionByZeroLiteral()})`,
+            `\t}`,
+            `\treturn left / right`,
+            `}`,
+            ``,
+        ];
+    }
+
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions): Lines {
         const result: Lines = [];
 
@@ -2010,10 +2085,17 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         const superClass = parser.superClass ? this.renderActionChunks([parser.superClass]).join("")
             : "*antlr.BaseParser";
 
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parserName, parser.predicateContext));
+        }
+
         result.push(
             `type ${parserName} struct {`,
             `\t${superClass}`,
         );
+        if (parser.predicateContext) {
+            result.push(`\tPredicateContext ${this.getPredicateContextTypeName(parserName)}`);
+        }
 
         const structMembers = namedActions.get("structmembers");
         if (structMembers) {
@@ -2082,6 +2164,10 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
             `}`,
             ``,
         );
+
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateSupport(parserName));
+        }
 
         const members = namedActions.get("members");
         if (members) {
@@ -2176,9 +2262,18 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
         const superClass = lexer.superClass ? this.renderActionChunks([lexer.superClass]).join("")
             : "*antlr.BaseLexer";
 
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexerName, lexer.predicateContext));
+        }
+
         result.push(
             `type ${lexerName} struct {`,
             `\t${superClass}`,
+        );
+        if (lexer.predicateContext) {
+            result.push(`\tPredicateContext ${this.getPredicateContextTypeName(lexerName)}`);
+        }
+        result.push(
             `\tchannelNames []string`,
             `\tmodeNames    []string`,
         );
@@ -2259,6 +2354,10 @@ export class GoTargetGenerator extends GeneratorBase implements ITargetGenerator
             `}`,
             ``,
         );
+
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateSupport(lexerName));
+        }
 
         result.push(...this.renderConstants(`${lexerName} tokens`, `${lexerName} token`, lexerName,
             Array.from(lexer.tokens)));

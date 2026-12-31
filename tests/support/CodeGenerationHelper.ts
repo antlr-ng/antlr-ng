@@ -78,6 +78,7 @@ export const generate = (grammars: IGrammarSource[] | string, options?: Partial<
             generationOptions: {
                 ...options,
                 outputDirectory: workDir,
+                predicateSyntax: options?.predicateSyntax ?? "legacy",
             },
             generators: [tsGenerator],
         });

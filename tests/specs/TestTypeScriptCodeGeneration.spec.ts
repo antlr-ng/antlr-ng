@@ -19,6 +19,7 @@ const generateLexer = (grammarText: string): string => {
         grammarFiles: [],
         generationOptions: {
             outputDirectory: "/out",
+            predicateSyntax: "legacy",
         },
         generators: [generator],
     });

@@ -14,8 +14,9 @@ import {
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
     OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class PHPTargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "PHP";
     public static readonly languageSpecifiers = ["php"];
 
@@ -387,9 +388,9 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
 
     // The predicate and the return action are run through the action translator, so dollar signs which are
     // not attribute references must be escaped.
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
+    public override renderPrecedencePredicate(precedence: number): Lines {
         return [
-            `\\$this->precpred(\\$this->ctx, ${opPrec})`,
+            `$this->precpred($this->ctx, ${precedence})`,
         ];
     }
 
@@ -585,7 +586,8 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
         return [
             `<?php`,
             ``,
-            `// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion}. Do not edit!`,
+            `// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} (generator ${this.version}). ` +
+            `Do not edit!`,
         ];
     }
 
@@ -1356,7 +1358,10 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
     protected override renderSemPred(p: OutputModelObjects.SemPred): Lines {
         const result: Lines = this.startRendering("SemPred");
 
-        const chunks = this.renderActionChunks(p.chunks).join("");
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.renderActionChunks(p.chunks).join("");
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
         const failChunks = this.renderActionChunks(p.failChunks).join("");
 
         let message = "";
@@ -1366,15 +1371,39 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             message = `, ${p.msg}`;
         }
 
+        result.push(`$this->setState(${p.stateNumber});`, ``);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
         result.push(
-            `$this->setState(${p.stateNumber});`,
-            ``,
             `if (!(${chunks})) {`,
-            `    throw new FailedPredicateException($this, ${p.predicate}${message});`,
+            `    throw new FailedPredicateException($this, ${predicateMessage}${message});`,
             `}`,
         );
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override getPredicateLocalName(name: string): string {
+        return `$${super.getPredicateLocalName(name)}`;
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+        const expected = this.getTargetStringLiteralFromString(variable.type);
+
+        return `${local} = $this->predicateValue($this->predicateContext->${field}, ${expected}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)});`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `$this->predicateDivide(${left}, ${right})`;
+    }
+
+    protected override renderPredicateMessageConcatenation(parts: string[]): string {
+        return parts.join(" . ");
     }
 
     protected override renderAction(srcOp?: OutputModelObjects.Action): Lines {
@@ -1428,9 +1457,16 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
         );
 
         for (const [index, action] of r.actions) {
+            const actionText = action.expression
+                ? this.renderPredicateExpression(action.expression)
+                : this.renderAction(action).join("\n").trim();
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            result.push(`        case ${index}:`);
+            if (validation.length > 0) {
+                result.push(...this.formatLines(validation, 12));
+            }
             result.push(
-                `        case ${index}:`,
-                `            return ${this.renderAction(action).join("\n").trim()};`,
+                `            return ${actionText};`,
                 ``,
             );
         }
@@ -1719,6 +1755,51 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
         return `\\u{${codePoint.toString(16).toUpperCase()}}`;
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`    final class ${this.getPredicateContextTypeName(recognizerName)}`, `    {`];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "?bool" : "?int";
+            result.push(`        public ${type} $${field} = null;`);
+        }
+        result.push(`    }`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `private function predicateValue(mixed $value, string $expectedType, string $name): mixed`,
+            `{`,
+            `    if ($value === null) {`,
+            `        throw new \\RuntimeException(${this.renderPredicateMissingMessage("$name")});`,
+            `    }`,
+            `    if ($expectedType === "number") {`,
+            `        if (!is_int($value) && !is_float($value)) {`,
+            `            throw new \\TypeError(${this.renderPredicateTypeMismatchMessage("number", "$name")});`,
+            `        }`,
+            `    } elseif ($expectedType === "boolean") {`,
+            `        if (!is_bool($value)) {`,
+            `            throw new \\TypeError(${this.renderPredicateTypeMismatchMessage("boolean", "$name")});`,
+            `        }`,
+            `    } elseif (!is_string($value)) {`,
+            `        throw new \\TypeError(${this.renderPredicateTypeMismatchMessage("text", "$name")});`,
+            `    }`,
+            `    return $value;`,
+            `}`,
+            ``,
+            `private function predicateDivide(int|float $left, int|float $right): int|float`,
+            `{`,
+            `    if ($right == 0) {`,
+            `        throw new \\DivisionByZeroError(${this.predicateDivisionByZeroLiteral()});`,
+            `    }`,
+            `    return $left / $right;`,
+            `}`,
+            ``,
+        ];
+    }
+
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions,
         options: IGenerationOptions): Lines {
         const result: Lines = [];
@@ -1747,6 +1828,11 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `    use Antlr\\Antlr4\\Runtime\\Parser;`,
             ...this.renderAction(namedActions.get("definitions")),
             ``,
+        );
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parserName, parser.predicateContext));
+        }
+        result.push(
             `    final class ${parserName} extends ${superClass}`,
             `    {`,
         );
@@ -1779,6 +1865,9 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `protected static $decisionToDFA;`,
             `protected static $sharedContextCache;`,
         );
+        if (parser.predicateContext) {
+            body.push(`public ${this.getPredicateContextTypeName(parserName)} $predicateContext;`);
+        }
 
         const members = namedActions.get("members");
         if (members) {
@@ -1790,6 +1879,11 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `public function __construct(TokenStream $input)`,
             `{`,
             `    parent::__construct($input);`,
+        );
+        if (parser.predicateContext) {
+            body.push(`    $this->predicateContext = new ${this.getPredicateContextTypeName(parserName)}();`);
+        }
+        body.push(
             ``,
             `    self::initialize();`,
             ``,
@@ -1827,6 +1921,10 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `}`,
             ``,
         );
+
+        if (parser.predicateContext) {
+            this.append(body, this.renderPredicateSupport());
+        }
 
         this.append(body, this.renderRuleFunctions(namedActions, parser.funcs));
 
@@ -1919,6 +2017,11 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `    use Antlr\\Antlr4\\Runtime\\VocabularyImpl;`,
             ...this.renderAction(namedActions.get("definitions")),
             ``,
+        );
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexerName, lexer.predicateContext));
+        }
+        result.push(
             `    final class ${lexerName} extends ${superClass}`,
             `    {`,
         );
@@ -1972,6 +2075,9 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `protected static $decisionToDFA;`,
             `protected static $sharedContextCache;`,
         );
+        if (lexer.predicateContext) {
+            body.push(`public ${this.getPredicateContextTypeName(lexerName)} $predicateContext;`);
+        }
 
         const members = namedActions.get("members");
         if (members) {
@@ -1983,6 +2089,11 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `public function __construct(CharStream $input)`,
             `{`,
             `    parent::__construct($input);`,
+        );
+        if (lexer.predicateContext) {
+            body.push(`    $this->predicateContext = new ${this.getPredicateContextTypeName(lexerName)}();`);
+        }
+        body.push(
             ``,
             `    self::initialize();`,
             ``,
@@ -2040,6 +2151,9 @@ export class PHPTargetGenerator extends GeneratorBase implements ITargetGenerato
             `    return self::vocabulary();`,
             `}`,
         );
+        if (lexer.predicateContext) {
+            this.append(body, this.renderPredicateSupport());
+        }
         this.append(body, this.renderActionHandlers(lexer));
 
         this.append(result, this.indent(body, 2));

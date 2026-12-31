@@ -44,6 +44,7 @@ export interface IRunOptions {
     predictionMode: PredictionMode;
     buildParseTree: boolean;
     forceAtn: boolean;
+    predicateSyntax?: "legacy" | "expression";
 }
 
 export interface ICapturedOutput {
@@ -157,6 +158,7 @@ export class ToolTestUtils {
                     outputDirectory: workDir,
                     generateListener: runOptions.useListener,
                     generateVisitor: runOptions.useVisitor,
+                    predicateSyntax: runOptions.predicateSyntax ?? "legacy",
                 },
                 generators: [tsGenerator],
             });
@@ -285,6 +287,7 @@ export class ToolTestUtils {
                 outputDirectory: workDir,
                 generateListener: runOptions.useListener,
                 generateVisitor: runOptions.useVisitor,
+                predicateSyntax: runOptions.predicateSyntax ?? "legacy",
             },
             generators: [tsGenerator],
         });

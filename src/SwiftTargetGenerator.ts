@@ -13,8 +13,9 @@ import {
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
     type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "Swift";
     public static readonly languageSpecifiers = ["swift"];
 
@@ -389,9 +390,9 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
         ];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
+    public override renderPrecedencePredicate(precedence: number): Lines {
         return [
-            `precpred(_ctx, ${opPrec})`,
+            `precpred(_ctx, ${precedence})`,
         ];
     }
 
@@ -554,7 +555,8 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
 
     protected override renderFileHeader(file: OutputModelObjects.OutputFile): Lines {
         return [
-            `// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion}. Do not edit!`,
+            `// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} (generator ${this.version}). ` +
+            `Do not edit!`,
             ``,
         ];
     }
@@ -1328,7 +1330,10 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
     protected override renderSemPred(p: OutputModelObjects.SemPred): Lines {
         const result: Lines = this.startRendering("SemPred");
 
-        const chunks = this.renderActionChunks(p.chunks).join("");
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.renderActionChunks(p.chunks).join("");
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
         const failChunks = this.renderActionChunks(p.failChunks).join("");
 
         let message = "";
@@ -1338,14 +1343,30 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
             message = `, ${p.msg}`;
         }
 
+        result.push(`setState(${p.stateNumber})`);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
         result.push(
-            `setState(${p.stateNumber})`,
             `if (!(${chunks})) {`,
-            `\tthrow ANTLRException.recognition(e: FailedPredicateException(self, ${p.predicate}${message}))`,
+            `\tthrow ANTLRException.recognition(e: FailedPredicateException(self, ${predicateMessage}${message}))`,
             `}`,
         );
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+
+        return `let ${local} = try self.predicateValue(self.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)})`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `(try self.predicateDivide(${left}, ${right}))`;
     }
 
     protected override renderAction(srcOp?: OutputModelObjects.Action): Lines {
@@ -1396,7 +1417,15 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
         );
 
         for (const [index, action] of r.actions) {
-            result.push(`\tcase ${index}: return ${this.renderAction(action).join("\n").trim()}`);
+            const actionText = action.expression
+                ? this.renderPredicateExpression(action.expression)
+                : this.renderAction(action).join("\n").trim();
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            if (validation.length > 0) {
+                result.push(`\tcase ${index}:`, ...this.indent(validation, 2), `\t\treturn ${actionText}`);
+            } else {
+                result.push(`\tcase ${index}: return ${actionText}`);
+            }
         }
 
         result.push(
@@ -1688,12 +1717,51 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
         return this.accessLevel ?? "public";
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`${this.publicLevel} class ${this.getPredicateContextTypeName(recognizerName)} {`];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "Bool" : "Int";
+            result.push(`\t${this.publicLevel} var ${field}: ${type}?`);
+        }
+        result.push(`}`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `\tprivate struct PredicateError: Error {`,
+            `\t\tlet message: String`,
+            `\t}`,
+            ``,
+            `\tprivate func predicateValue<T>(_ value: T?, _ name: String) throws -> T {`,
+            `\t\tguard let value = value else {`,
+            `\t\t\tthrow PredicateError(message: ${this.renderPredicateMissingMessage("name")})`,
+            `\t\t}`,
+            `\t\treturn value`,
+            `\t}`,
+            ``,
+            `\tprivate func predicateDivide(_ left: Int, _ right: Int) throws -> Int {`,
+            `\t\tif right == 0 {`,
+            `\t\t\tthrow PredicateError(message: ${this.predicateDivisionByZeroLiteral()})`,
+            `\t\t}`,
+            `\t\treturn left / right`,
+            `\t}`,
+            ``,
+        ];
+    }
+
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions): Lines {
         const result: Lines = [];
 
         const parserName = parser.name;
         const superClass = parser.superClass ? this.renderActionChunks([parser.superClass]).join("") : "Parser";
 
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parserName, parser.predicateContext));
+        }
         result.push(
             `${this.openLevel} class ${parserName}: ${superClass} {`,
             ``,
@@ -1702,6 +1770,10 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
             `\tinternal static let _sharedContextCache = PredictionContextCache()`,
             ``,
         );
+        if (parser.predicateContext) {
+            const contextType = this.getPredicateContextTypeName(parserName);
+            result.push(`\t${this.publicLevel} var predicateContext = ${contextType}()`, ``);
+        }
 
         if (parser.tokens.size > 0) {
             const tokens = Array.from(parser.tokens).map(([name, value]) => {
@@ -1769,6 +1841,10 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
         this.append(result, this.indent(this.renderRuleFunctions(namedActions, parser.funcs)));
         this.append(result, this.indent(this.renderSempredDispatch(parser.sempredFuncs.values())));
 
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateSupport());
+        }
+
         result.push(``);
         this.append(result, this.renderSerializedATN(parser.atn));
         result.push(
@@ -1787,6 +1863,9 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
         const lexerName = lexer.name;
         const superClass = lexer.superClass ? this.renderActionChunks([lexer.superClass]).join("") : "Lexer";
 
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexerName, lexer.predicateContext));
+        }
         result.push(
             `${this.openLevel} class ${lexerName}: ${superClass} {`,
             ``,
@@ -1795,6 +1874,10 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
             `\tinternal static let _sharedContextCache = PredictionContextCache()`,
             ``,
         );
+        if (lexer.predicateContext) {
+            const contextType = this.getPredicateContextTypeName(lexerName);
+            result.push(`\t${this.publicLevel} var predicateContext = ${contextType}()`, ``);
+        }
 
         if (lexer.tokens.size > 0) {
             result.push(
@@ -1878,6 +1961,10 @@ export class SwiftTargetGenerator extends GeneratorBase implements ITargetGenera
             ``,
         );
         this.append(result, this.indent(this.renderActionHandlers(lexer)));
+
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateSupport());
+        }
 
         this.append(result, this.renderSerializedATN(lexer.atn));
         result.push(

@@ -4,12 +4,13 @@
  */
 
 import {
-    GeneratorBase, type GrammarASTWithOptions, type IRenderFileParameters,
+    type GrammarASTWithOptions, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class TypeScriptTargetGenerator extends GeneratorBase {
+export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
     public static readonly language = "TypeScript";
     public static readonly languageSpecifiers = ["typescript", "ts"];
 
@@ -280,8 +281,8 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
         ];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
-        return [`this.precpred(this.context, ${opPrec})`];
+    public override renderPrecedencePredicate(precedence: number): Lines {
+        return [`this.precpred(this.context, ${precedence})`];
     }
 
     public override renderRecRuleSetReturnAction(src: string, name: string): Lines {
@@ -1146,15 +1147,33 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
 
         result.push(`this.state = ${p.stateNumber};`);
 
-        const chunks = this.renderActionChunks(p.chunks);
-        result.push(`if (!(${chunks.join("")})) {`);
+        const validation = p.expression ? this.renderPredicateVariableAssignments(p.expression) : [];
+        result.push(...validation);
+
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.renderActionChunks(p.chunks).join("");
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
+        result.push(`if (!(${chunks})) {`);
 
         const failChunks = this.renderActionChunks(p.failChunks);
         result.push(`    throw this.createFailedPredicateException` +
-            `(${p.predicate}, ${failChunks.length > 0 ? failChunks : (p.msg ? p.msg : "")});`);
+            `(${predicateMessage}, ${failChunks.length > 0 ? failChunks : (p.msg ? p.msg : "")});`);
         result.push(`}`);
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+
+        return `const ${local} = this.predicateValue(this.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)});`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `this.predicateDivide(${left}, ${right})`;
     }
 
     protected override renderArgRef(a: OutputModelObjects.ArgRef): Lines {
@@ -1401,7 +1420,14 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
         for (const [index, action] of r.actions) {
             result.push(`        case ${index}: {`);
 
-            const actionText = this.renderAction(action).join("");
+            if (action.expression) {
+                const validation = this.renderPredicateVariableAssignments(action.expression);
+                result.push(...this.formatLines(validation, 12));
+            }
+
+            const actionText = action.expression
+                ? this.renderPredicateExpression(action.expression)
+                : this.renderAction(action).join("");
 
             // No line breaks between `return` and the action.
             result.push(`            return ${actionText.trimStart()};`);
@@ -1558,13 +1584,47 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
         return this.endRendering("leftRecursiveRuleFunction", result);
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`export class ${this.getPredicateContextTypeName(recognizerName)} {`];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "boolean" : (variable.type === "text" ? "string" : "number");
+            result.push(`    public ${field}?: ${type};`);
+        }
+        result.push(`}`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `private predicateValue<T>(value: T | undefined, name: string): T {`,
+            `    if (value === undefined) {`,
+            `        throw new Error(${this.renderPredicateMissingMessage("name")});`,
+            `    }`,
+            `    return value;`,
+            `}`,
+            ``,
+            `private predicateDivide(left: number, right: number): number {`,
+            `    if (right === 0) {`,
+            `        throw new Error(${this.predicateDivisionByZeroLiteral()});`,
+            `    }`,
+            `    return left / right;`,
+            `}`,
+            ``,
+        ];
+    }
+
     private renderParser(parserFile: OutputModelObjects.ParserFile): Lines {
         const parser = parserFile.parser;
 
         const baseClass = parser.superClass ? this.renderActionChunks([parser.superClass]) : "antlr.Parser";
-        const result: Lines = [
-            `export class ${parser.name} extends ${baseClass} {`
-        ];
+        const result: Lines = [];
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parser.name, parser.predicateContext));
+        }
+        result.push(`export class ${parser.name} extends ${baseClass} {`);
 
         const block: Lines = [];
         result.push(...this.renderMap({
@@ -1577,6 +1637,9 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
             keys: ["name", "index"],
         }));
 
+        if (parser.predicateContext) {
+            block.push(`public predicateContext = new ${this.getPredicateContextTypeName(parser.name)}();`);
+        }
         block.push("");
         block.push("public static readonly literalNames = [");
         block.push(...this.renderList(parser.literalNames, { wrap: 63, indent: 4 }));
@@ -1653,6 +1716,13 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
             this.append(block, funcs);
         }
 
+        if (parser.predicateContext) {
+            if (block[block.length - 1] !== "") {
+                block.push("");
+            }
+            this.append(block, this.renderPredicateSupport());
+        }
+
         block.push("");
         this.append(block, this.renderSerializedATN(parser.atn));
 
@@ -1688,6 +1758,9 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
         const result: Lines = [];
 
         const baseClass = lexer.superClass ? this.renderActionChunks([lexer.superClass]) : "antlr.Lexer";
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexer.name, lexer.predicateContext));
+        }
         result.push(`export class ${lexer.name} extends ${baseClass} {`);
 
         const block: Lines = [];
@@ -1697,6 +1770,9 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
 
         for (let i = 1; i < lexer.modes.length; ++i) {
             block.push(`public static readonly ${lexer.modes[i]} = ${i};`);
+        }
+        if (lexer.predicateContext) {
+            block.push(`public predicateContext = new ${this.getPredicateContextTypeName(lexer.name)}();`);
         }
         block.push("");
 
@@ -1748,6 +1824,9 @@ export class TypeScriptTargetGenerator extends GeneratorBase {
         block.push("");
 
         this.append(block, this.renderActionHandlers(lexer));
+        if (lexer.predicateContext) {
+            this.append(block, this.renderPredicateSupport());
+        }
         this.append(block, this.renderSerializedATN(lexer.atn));
         block.push("");
         block.push(`private static readonly vocabulary = new antlr.Vocabulary(${lexer.name}.literalNames, ` +

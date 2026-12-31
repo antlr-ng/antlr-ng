@@ -11,13 +11,14 @@
 // cspell: ignore visitordeclarations, visitormembers, cout, cplusplus, endl, labelref, stoi
 
 import {
-    Character, type CodePoint, GeneratorBase, type GrammarASTWithOptions, type IRenderFileParameters,
+    antlrVersion, Character, type CodePoint, GeneratorBase, type GrammarASTWithOptions, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
     OutputModelObjects, type Rule,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class CppTargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class CppTargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "Cpp";
     public static readonly languageSpecifiers = ["cpp", "c++"];
 
@@ -94,7 +95,11 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
 
             result.push(...this.renderAction(parserFile.namedActions.get("preinclude")), "");
 
-            result.push(`#include "antlr4-runtime.h"`, ``);
+            result.push(`#include "antlr4-runtime.h"`);
+            if (parserFile.parser.predicateContext) {
+                result.push(`#include <optional>`, `#include <stdexcept>`, `#include <string>`);
+            }
+            result.push(``);
             result.push(...this.renderAction(parserFile.namedActions.get("postinclude")), "");
 
             if (options.package) {
@@ -154,6 +159,9 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
             result.push(...this.renderAction(lexerFile.namedActions.get("preinclude")));
             result.push("");
             result.push(`#include "antlr4-runtime.h"`);
+            if (lexerFile.lexer.predicateContext) {
+                result.push(`#include <optional>`, `#include <stdexcept>`, `#include <string>`);
+            }
             result.push(...this.renderAction(lexerFile.namedActions.get("postinclude")));
             result.push("");
 
@@ -518,8 +526,8 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
         return result;
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
-        return [`precpred(_ctx, ${opPrec})`];
+    public override renderPrecedencePredicate(precedence: number): Lines {
+        return [`precpred(_ctx, ${precedence})`];
     }
 
     public override renderRecRuleSetReturnAction(src: string, name: string): Lines {
@@ -695,7 +703,7 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
             const escape = this.escapeMap.get(c);
 
             if (escape) {
-                sb.push(`\\${escape}`);
+                sb.push(escape.startsWith("\\") ? escape : `\\${escape}`);
             } else if (c < 0x20 || c > 0x7F) {
                 sb.push(`\\u${c.toString(16).padStart(4, "0")}`);
             } else {
@@ -721,7 +729,8 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
     }
 
     protected override renderFileHeader(file: OutputModelObjects.OutputFile): Lines {
-        return [];
+        return [`// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} (generator ${this.version}). ` +
+            "Do not edit!"];
     }
 
     protected override renderTypedContext(ctx: OutputModelObjects.StructDecl): string {
@@ -1721,12 +1730,37 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
 
         result.push(`setState(${p.stateNumber});`, ``);
 
-        const chunks = this.renderActionChunks(p.chunks);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
+
+        const expression = p.expression ? this.renderPredicateExpression(p.expression) : undefined;
+        const chunks = expression ?? this.renderActionChunks(p.chunks);
+        const predicateMessage = expression
+            ? this.renderPredicateFailureMessage(p, expression)
+            : p.predicate;
         const failChunks = this.renderActionChunks(p.failChunks);
         result.push(`if (!(${chunks})) throw FailedPredicateException(this, ` +
-            `${p.predicate}${failChunks.length > 0 ? failChunks + ", " : (p.msg ? p.msg + ", " : "")});`);
+            `${predicateMessage}${failChunks.length > 0 ? failChunks + ", " : (p.msg ? p.msg + ", " : "")});`);
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+
+        return `auto ${local} = predicateValue(this->predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)});`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `predicateDivide(${left}, ${right})`;
+    }
+
+    protected override renderPredicateMessageConcatenation(parts: string[]): string {
+        return `std::string(${parts[0]}) + ${parts.slice(1).join(" + ")}`;
     }
 
     protected override renderAction(srcOp: OutputModelObjects.Action | undefined): Lines {
@@ -1774,7 +1808,17 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
         result.push(`  switch (predicateIndex) {`);
 
         for (const [index, action] of r.actions) {
-            result.push(`    case ${index}: return ${this.renderAction(action).join("").trimStart()};`);
+            const actionText = action.expression
+                ? this.renderPredicateExpression(action.expression)
+                : this.renderAction(action).join("").trimStart();
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            if (validation.length > 0) {
+                result.push(`    case ${index}:`);
+                result.push(...this.formatLines(validation, 6));
+                result.push(`      return ${actionText};`);
+            } else {
+                result.push(`    case ${index}: return ${actionText};`);
+            }
         }
 
         result.push(``);
@@ -2297,6 +2341,39 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
         return result;
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`struct ${this.getPredicateContextTypeName(recognizerName)} {`];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "std::optional<bool>" : "std::optional<int64_t>";
+            result.push(`  ${type} ${field};`);
+        }
+        result.push(`};`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `  template <typename T>`,
+            `  static T predicateValue(const std::optional<T> &value, const char *name) {`,
+            `    if (!value.has_value()) {`,
+            `      throw std::runtime_error(${this.renderPredicateMissingMessage("name")});`,
+            `    }`,
+            `    return *value;`,
+            `  }`,
+            ``,
+            `  static int64_t predicateDivide(int64_t left, int64_t right) {`,
+            `    if (right == 0) {`,
+            `      throw std::runtime_error(${this.predicateDivisionByZeroLiteral()});`,
+            `    }`,
+            `    return left / right;`,
+            `  }`,
+            ``,
+        ];
+    }
+
     private renderParserHeader(parser: OutputModelObjects.Parser,
         namedActions: Map<string, OutputModelObjects.Action>): Lines {
         const result: Lines = [];
@@ -2304,8 +2381,14 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
         const superClass = parser.superClass ? this.renderActionChunks([parser.superClass]) : "antlr4::Parser";
 
         result.push(...this.renderAction(namedActions.get("context")), ``);
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateContextType(parser.name, parser.predicateContext));
+        }
         result.push(`class ${this.defines?.exportMacro ?? ""} ${parser.name} : public ${superClass} {`);
         result.push(`public:`);
+        if (parser.predicateContext) {
+            result.push(`  ${this.getPredicateContextTypeName(parser.name)} predicateContext;`, ``);
+        }
 
         if (parser.tokens.size > 0) {
             const block: Lines = [];
@@ -2376,6 +2459,9 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
         result.push(``);
         result.push(`private:`);
         result.push(...this.formatLines(this.renderAction(namedActions.get("declarations")), 2));
+        if (parser.predicateContext) {
+            this.append(result, this.renderPredicateSupport());
+        }
         result.push(`};`);
 
         return result;
@@ -2567,11 +2653,18 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
     private renderLexerHeader(lexer: OutputModelObjects.Lexer,
         namedActions: Map<string, OutputModelObjects.Action>): Lines {
 
-        const result: Lines = this.renderAction(namedActions.get("context"));
+        const result: Lines = [];
+        this.append(result, this.renderAction(namedActions.get("context")));
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateContextType(lexer.name, lexer.predicateContext));
+        }
 
         const baseClass = lexer.superClass ? this.renderActionChunks([lexer.superClass]) : "antlr4::Lexer";
         result.push(`class ${this.defines?.exportMacro ?? ""} ${lexer.name} : public ${baseClass} {`);
         result.push(`public:`);
+        if (lexer.predicateContext) {
+            result.push(`  ${this.getPredicateContextTypeName(lexer.name)} predicateContext;`, ``);
+        }
 
         const block: Lines = [];
         if (lexer.tokens.size > 0) {
@@ -2663,6 +2756,10 @@ export class CppTargetGenerator extends GeneratorBase implements ITargetGenerato
             lexer.sempredFuncs.forEach((f) => {
                 result.push(`  bool ${f.name}Sempred(antlr4::RuleContext *_localctx, size_t predicateIndex);`);
             });
+        }
+
+        if (lexer.predicateContext) {
+            this.append(result, this.renderPredicateSupport());
         }
 
         result.push(`};`);

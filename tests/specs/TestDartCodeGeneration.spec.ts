@@ -24,6 +24,7 @@ const createConfig = (outputDirectory: string, generateBaseClasses: boolean) => 
             generateBaseListener: generateBaseClasses,
             generateBaseVisitor: generateBaseClasses,
             package: "",
+            predicateSyntax: "legacy",
         }
     });
 };

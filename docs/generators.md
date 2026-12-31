@@ -16,6 +16,37 @@ instantiating all classes.
 | `JavaTargetGenerator` | Java | `org.antlr:antlr4-runtime` |
 | `DartTargetGenerator` | Dart | `antlr4` on pub.dev |
 
+## Predicate expressions
+
+The default generators render target-independent predicate expressions. When a recognizer contains predicates, the
+generator adds a `<RecognizerName>PredicateContext` type with nullable/optional fields for the referenced variables
+and a public `predicateContext` property on the recognizer. Fields are unset by default. Reading an unset field
+throws a runtime error (a Go `panic`) with `Predicate value "<name>" is not set`; division by zero is checked
+explicitly and reported with `Division by zero in predicate`. The generated runtime helpers build these messages
+from the overridable helpers in `GeneratorBase`.
+
+At the start of each predicate evaluation, the referenced context values are read and validated once into local
+variables; the expression itself only uses those locals. Context values can therefore change between predicate
+evaluations, but a single evaluation uses a consistent snapshot. Dynamically typed targets additionally validate
+the runtime type of context values. The runtime helpers receive the context value directly along with the
+variable name (and expected type for dynamically typed targets) to avoid reflection overhead.
+
+The legacy target-code predicate path remains available with `predicateSyntax: "legacy"` during the migration.
+
+Number mappings and semantics:
+
+| Generator | Number type | Division, overflow and precision |
+| --- | --- | --- |
+| TypeScript | `number` | IEEE 754 double precision; `/` follows JavaScript semantics; overflow yields `Infinity` |
+| C++ | `int64_t` | `/` truncates toward zero; signed overflow is undefined behavior; 64-bit |
+| C# | `long` | `/` truncates toward zero; overflow wraps in an unchecked context; 64-bit |
+| Dart | `num` | `/` yields a `double` for `int` operands; overflow and precision follow Dart `num` |
+| Go | `int64` | `/` truncates toward zero; overflow wraps two's complement; 64-bit |
+| Java | `long` | `/` truncates toward zero; overflow wraps two's complement; 64-bit |
+| PHP | `int` | `/` follows PHP semantics and can yield a float; overflow converts to float; platform int size |
+| Python 3 | `int` / `float` | arbitrary precision integers; `/` performs true division and yields a float |
+| Swift | `Int` | `/` truncates toward zero; arithmetic overflow traps; platform word size (64-bit on 64-bit platforms) |
+
 ## TypeScriptTargetGenerator
 
 The TypeScript target generator produces TypeScript code from ANTLR4 grammars. It generates:

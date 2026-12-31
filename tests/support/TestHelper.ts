@@ -42,6 +42,7 @@ const prepareConfig = (generator: ITargetGenerator, config: IToolConfiguration |
         generationOptions: {
             ...base.generationOptions,
             outputDirectory,
+            predicateSyntax: config?.generationOptions.predicateSyntax ?? "legacy",
         },
     };
 };

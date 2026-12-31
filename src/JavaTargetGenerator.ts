@@ -6,13 +6,14 @@
 // Java target generator - based on the Java.stg template of ANTLR4.
 
 import {
-    Character, GeneratorBase, type GrammarASTWithOptions, type IGenerationOptions, type IRenderFileParameters,
+    Character, type GrammarASTWithOptions, type IGenerationOptions, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
     OutputModelObjects,
 } from "@antlr-ng/antlr-ng";
+import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
-export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerator {
+export class JavaTargetGenerator extends PredicateGeneratorBase implements ITargetGenerator {
     public static readonly language = "Java";
     public static readonly languageSpecifiers = ["java"];
 
@@ -347,8 +348,8 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
         ];
     }
 
-    public override renderRecRuleAltPredicate(ruleName: string, opPrec: number): Lines {
-        return [`precpred(_ctx, ${opPrec})`];
+    public override renderPrecedencePredicate(precedence: number): Lines {
+        return [`precpred(_ctx, ${precedence})`];
     }
 
     public override renderRecRuleSetReturnAction(src: string, name: string): Lines {
@@ -1198,7 +1199,10 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
     protected override renderSemPred(p: OutputModelObjects.SemPred): Lines {
         const result: Lines = this.startRendering("SemPred");
 
-        const chunks = this.renderActionChunks(p.chunks).join("");
+        const chunks = p.expression
+            ? this.renderPredicateExpression(p.expression)
+            : this.renderActionChunks(p.chunks).join("");
+        const predicateMessage = this.renderPredicateFailureMessage(p, chunks);
         const failChunks = this.renderActionChunks(p.failChunks).join("");
 
         let message = "";
@@ -1208,13 +1212,28 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
             message = `, ${p.msg}`;
         }
 
-        const exception = `throw new FailedPredicateException(this, ${p.predicate}${message});`;
-        result.push(
-            `setState(${p.stateNumber});`,
-            `if (!(${this.closeExpression(chunks, `)) ${exception}`)}`,
-        );
+        const exception = `throw new FailedPredicateException(this, ${predicateMessage}${message});`;
+        result.push(`setState(${p.stateNumber});`);
+        if (p.expression) {
+            const validation = this.renderPredicateVariableAssignments(p.expression);
+            result.push(...validation);
+        }
+        result.push(`if (!(${this.closeExpression(chunks, `)) ${exception}`)}`);
 
         return this.endRendering("SemPred", result);
+    }
+
+    protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
+        const field = this.getPredicateFieldName(variable.name);
+        const local = this.getPredicateLocalName(variable.name);
+        const type = variable.type === "boolean" ? "boolean" : (variable.type === "text" ? "String" : "long");
+
+        return `${type} ${local} = predicateValue(this.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(variable.name)});`;
+    }
+
+    protected override renderPredicateDivision(left: string, right: string): string {
+        return `predicateDivide(${left}, ${right})`;
     }
 
     protected override renderAction(srcOp?: OutputModelObjects.Action): Lines {
@@ -1264,14 +1283,17 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
             result.push(`	case ${index}:`);
 
             // A predicate can span multiple lines. The first line gets the return keyword, the last the semicolon.
-            const lines = this.renderAction(action);
+            const lines = action.expression
+                ? [this.renderPredicateExpression(action.expression)]
+                : this.renderAction(action);
             if (lines.length === 0) {
                 lines.push("");
             }
 
             lines[0] = `return ${lines[0]}`;
             lines[lines.length - 1] = this.closeExpression(lines[lines.length - 1] ?? "", ";");
-            this.append(result, this.indent(lines, 2));
+            const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
+            this.append(result, this.indent([...validation, ...lines], 2));
         }
 
         result.push(
@@ -1546,6 +1568,38 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
         return [`${this.renderContext(t)}.${t.escapedName}`];
     }
 
+    private renderPredicateContextType(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [`public static class ${this.getPredicateContextTypeName(recognizerName)} {`];
+        for (const variable of context.variables) {
+            const field = this.getPredicateFieldName(variable.name);
+            const type = variable.type === "boolean" ? "Boolean" : "Long";
+            result.push(`\tpublic ${type} ${field};`);
+        }
+        result.push(`}`, ``);
+
+        return result;
+    }
+
+    private renderPredicateSupport(): Lines {
+        return [
+            `private static <T> T predicateValue(T value, String name) {`,
+            `\tif (value == null) {`,
+            `\t\tthrow new IllegalStateException(${this.renderPredicateMissingMessage("name")});`,
+            `\t}`,
+            `\treturn value;`,
+            `}`,
+            ``,
+            `private static long predicateDivide(long left, long right) {`,
+            `\tif (right == 0) {`,
+            `\t\tthrow new ArithmeticException(${this.predicateDivisionByZeroLiteral()});`,
+            `\t}`,
+            `\treturn left / right;`,
+            `}`,
+            ``,
+        ];
+    }
+
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions): Lines {
         const result: Lines = [];
 
@@ -1564,6 +1618,11 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
             `protected static final PredictionContextCache _sharedContextCache =`,
             `	new PredictionContextCache();`,
         );
+        if (parser.predicateContext) {
+            const contextType = this.getPredicateContextTypeName(parser.name);
+            body.push(`public ${contextType} predicateContext = new ${contextType}();`, ``);
+            this.append(body, this.renderPredicateContextType(parser.name, parser.predicateContext));
+        }
 
         if (parser.tokens.size > 0) {
             body.push(`public static final int`);
@@ -1613,6 +1672,13 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
             body.push(``);
         }
 
+        if (parser.predicateContext) {
+            if (body[body.length - 1] !== "") {
+                body.push(``);
+            }
+            this.append(body, this.renderPredicateSupport());
+        }
+
         this.append(body, this.renderSerializedATN(parser.atn));
 
         this.append(result, this.indent(body));
@@ -1639,6 +1705,11 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
             `protected static final PredictionContextCache _sharedContextCache =`,
             `	new PredictionContextCache();`,
         );
+        if (lexer.predicateContext) {
+            const contextType = this.getPredicateContextTypeName(lexer.name);
+            body.push(`public ${contextType} predicateContext = new ${contextType}();`, ``);
+            this.append(body, this.renderPredicateContextType(lexer.name, lexer.predicateContext));
+        }
 
         if (lexer.tokens.size > 0) {
             body.push(`public static final int`);
@@ -1719,6 +1790,10 @@ export class JavaTargetGenerator extends GeneratorBase implements ITargetGenerat
         if (actionHandlers.length > 0) {
             this.append(body, actionHandlers);
             body.push(``);
+        }
+
+        if (lexer.predicateContext) {
+            this.append(body, this.renderPredicateSupport());
         }
 
         this.append(body, this.renderSerializedATN(lexer.atn));
