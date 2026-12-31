@@ -146,6 +146,7 @@ export enum IssueCode {
     PredicateOperatorSetMixed,
     PredicateTypeConflict,
     PredicateTypeMismatch,
+    IncompatibleGeneratorVersion,
 }
 
 export interface IssueDetails {
@@ -642,6 +643,10 @@ export const issueTypes = new Map<IssueCode, IssueDetails>([
     }],
     [IssueCode.PredicateTypeMismatch, {
         message: "predicate expression requires <arg>, but found <arg2>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.IncompatibleGeneratorVersion, {
+        message: "target generator <arg> has version <arg2>; this antlr-ng version requires generator version <arg3>.x",
         severity: IssueSeverity.Error
     }],
 ]);

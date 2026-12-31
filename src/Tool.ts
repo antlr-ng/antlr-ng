@@ -45,6 +45,9 @@ import type { IGrammar, ITool } from "./types.js";
 /** The target generators whose `setUp` method was called already. */
 const initializedGenerators = new WeakSet<ITargetGenerator>();
 
+/** The major version of the generator API required by this antlr-ng version. */
+const requiredGeneratorMajorVersion = 2;
+
 /** Result of an analysis run without target code generation. */
 export interface IAnalysisResult {
     /** All processed grammars, including implicit lexer grammars and imports. */
@@ -151,7 +154,10 @@ export class Tool implements ITool {
                 return false;
             }
 
-            this.setUpGenerators();
+            if (!this.setUpGenerators()) {
+                return false;
+            }
+
             this.processGrammarsOnCommandLine();
         } catch (e) {
             const error = e instanceof Error ? e : new Error(String(e));
@@ -290,7 +296,9 @@ export class Tool implements ITool {
 
         // Reset and (re)configure the error manager.
         this.errorManager.configure(configuration.messageFormatOptions);
-        this.setUpGenerators(targetGenerator);
+        if (!this.setUpGenerators(targetGenerator)) {
+            return;
+        }
 
         // Only grammars with the language None can be generated without a target generator.
         if (genCode && !targetGenerator && !g.isCodeGenerationDisabled()) {
@@ -787,6 +795,19 @@ export class Tool implements ITool {
     }
 
     /**
+     * Determines whether a generator's major version matches the generator API version required by antlr-ng.
+     *
+     * @param generator The generator to check.
+     *
+     * @returns True if the generator major version is compatible.
+     */
+    private static isCompatibleGenerator(generator: ITargetGenerator): boolean {
+        const major = generator.version.split(".")[0];
+
+        return /^\d+$/.test(major) && Number.parseInt(major, 10) === requiredGeneratorMajorVersion;
+    }
+
+    /**
      * Finds the generator for a grammar, if none is given explicitly.
      *
      * @param generators The configured target generators.
@@ -903,19 +924,30 @@ export class Tool implements ITool {
     }
 
     /**
-     * Initializes the configured target generators that have not been initialized yet. A generator must be set up
-     * once before its first use, because its render lookup maps are created there.
+     * Validates and initializes the configured target generators that have not been initialized yet. A generator
+     * must be set up once before its first use, because its render lookup maps are created there.
      *
      * @param extra A generator to initialize too, which need not be in the configuration.
+     *
+     * @returns True if all generators are compatible and initialized, false otherwise.
      */
-    private setUpGenerators(extra?: ITargetGenerator): void {
+    private setUpGenerators(extra?: ITargetGenerator): boolean {
         const generators = extra ? [...this.toolConfiguration.generators, extra] : this.toolConfiguration.generators;
         for (const generator of generators) {
             if (!initializedGenerators.has(generator)) {
+                if (!Tool.isCompatibleGenerator(generator)) {
+                    this.errorManager.toolError(IssueCode.IncompatibleGeneratorVersion, undefined,
+                        generator.id, generator.version, requiredGeneratorMajorVersion);
+
+                    return false;
+                }
+
                 generator.setUp();
                 initializedGenerators.add(generator);
             }
         }
+
+        return true;
     }
 
     static {

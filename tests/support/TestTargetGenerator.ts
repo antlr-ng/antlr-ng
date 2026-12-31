@@ -31,6 +31,9 @@ export interface ITestTargetGeneratorOptions {
     /** The generator ID. */
     id?: string;
 
+    /** The generator version. */
+    version?: string;
+
     /** The language name. */
     language?: string;
 
@@ -59,7 +62,7 @@ export interface ITestTargetGeneratorOptions {
  */
 export class TestTargetGenerator extends GeneratorBase implements ITargetGenerator {
     public readonly id: string;
-    public readonly version = "1.0.0";
+    public readonly version: string;
 
     public readonly language: string;
     public readonly languageSpecifiers: string[];
@@ -75,6 +78,7 @@ export class TestTargetGenerator extends GeneratorBase implements ITargetGenerat
         super(logRendering);
 
         this.id = options.id ?? "generator.test";
+        this.version = options.version ?? "2.0.0";
         this.language = options.language ?? "Test";
         this.languageSpecifiers = options.languageSpecifiers ?? ["test"];
         this.codeFileExtension = options.codeFileExtension ?? ".txt";
@@ -86,7 +90,9 @@ export class TestTargetGenerator extends GeneratorBase implements ITargetGenerat
 
     public override renderParserFile(parameters: IRenderFileParameters<ParserFile>): string {
         const parser = parameters.file.parser;
-        const result = [this.renderFileHeaderText(parameters.file), `parser ${parser.name} (${this.language})`];
+        const result: Lines = [];
+        this.append(result, this.renderFileHeader(parameters.file));
+        result.push(`parser ${parser.name} (${this.language})`);
         if (parser.superClass instanceof ActionText) {
             result.push(`super ${(parser.superClass.text ?? []).join("")}`);
         }
@@ -108,7 +114,9 @@ export class TestTargetGenerator extends GeneratorBase implements ITargetGenerat
 
     public override renderLexerFile(parameters: IRenderFileParameters<LexerFile>): string {
         const lexer = parameters.file.lexer;
-        const result = [this.renderFileHeaderText(parameters.file), `lexer ${lexer.name} (${this.language})`];
+        const result: Lines = [];
+        this.append(result, this.renderFileHeader(parameters.file));
+        result.push(`lexer ${lexer.name} (${this.language})`);
 
         result.push(`channels ${lexer.channelNames.join(",")}`);
         result.push(`modes ${lexer.modes.join(",")}`);
@@ -507,10 +515,6 @@ export class TestTargetGenerator extends GeneratorBase implements ITargetGenerat
 
     protected override renderRuleSempredFunction(r: RuleSempredFunction): Lines {
         return ["rule-sempred"];
-    }
-
-    private renderFileHeaderText(file: { grammarFileName: string; }): string {
-        return `// ${file.grammarFileName}`;
     }
 
     private actionText(action: Action): string {

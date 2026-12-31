@@ -297,7 +297,7 @@ export interface ITargetGenerator extends ITargetGeneratorCallables {
     /** A unique identifier for the generator. */
     readonly id: string;
 
-    /** The version of the generator. */
+    /** The version of the generator. The major version must match the generator API version required by antlr-ng. */
     readonly version: string;
 
     /** The human readably language name for the generator. */

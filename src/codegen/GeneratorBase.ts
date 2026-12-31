@@ -10,6 +10,7 @@ import { Character } from "../support/Character.js";
 import type { GrammarAST } from "../tool/ast/GrammarAST.js";
 import { Grammar } from "../tool/Grammar.js";
 import type { Rule } from "../tool/Rule.js";
+import { antlrVersion } from "../version.js";
 import type {
     CodePoint, IGetRecognizerFileNameParameters, IGetTargetStringLiteralFromANTLRStringLiteralParameters,
     IRenderFileParameters, IRenderRecRuleAltStartActionParameters, IRenderRecRuleLabeledAltStartActionParameters,
@@ -87,6 +88,7 @@ import type { OutputFile } from "./model/OutputFile.js";
 import type { OutputModelObject } from "./model/OutputModelObject.js";
 import type { ParserFile } from "./model/ParserFile.js";
 import { PlusBlock } from "./model/PlusBlock.js";
+import type { PredicateType } from "./model/PredicateExpression.js";
 import type { PredictionGuard } from "./model/PredictionGuard.js";
 import type { RuleFunction } from "./model/RuleFunction.js";
 import type { RuleSempredFunction } from "./model/RuleSempredFunction.js";
@@ -1713,7 +1715,43 @@ export abstract class GeneratorBase implements ITargetGenerator {
     }
 
     protected renderFileHeader(file: OutputFile): Lines {
-        return [`// Generated from ${file.grammarFileName} by antlr-ng ${this.version}. Do not edit!`];
+        return [`// Generated from ${file.grammarFileName} by antlr-ng ${antlrVersion} (generator ${this.version}). ` +
+            "Do not edit!"];
+    }
+
+    /**
+     * Returns the default message for a predicate context value which is missing at runtime. Generators can
+     * override this method to use a different message.
+     *
+     * @param name The name of the missing predicate variable.
+     *
+     * @returns The error message.
+     */
+    protected predicateMissingValueMessage(name: string): string {
+        return `Predicate value "${name}" is not set`;
+    }
+
+    /**
+     * Returns the default message for a division by zero in a predicate expression. Generators can override this
+     * method to use a different message.
+     *
+     * @returns The error message.
+     */
+    protected predicateDivisionByZeroMessage(): string {
+        return "Division by zero in predicate";
+    }
+
+    /**
+     * Returns the default message for a predicate context value with an unexpected runtime type. Generators can
+     * override this method to use a different message.
+     *
+     * @param name The name of the predicate variable.
+     * @param expected The expected predicate type.
+     *
+     * @returns The error message.
+     */
+    protected predicateTypeMismatchMessage(name: string, expected: PredicateType): string {
+        return `Predicate value "${name}" must be of type ${expected}`;
     }
 
     protected escapeWord(word: string): string {
