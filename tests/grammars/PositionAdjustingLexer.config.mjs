@@ -1,4 +1,4 @@
-import { defineConfig } from "@antlr-ng/antlr-ng";
+import { defineConfig } from "../../src/config/config.js";
 import { TypeScriptTargetGenerator } from "@antlr-ng/antlr-ng-default-generators";
 
 export default defineConfig({

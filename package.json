@@ -86,7 +86,7 @@
         "generate-testp3": "npm run generate-parser -- ./tests/grammars/PositionAdjustingLexer.config.mjs",
         "generate-testp4": "npm run generate-parser -- ./tests/grammars/Psl.config.mjs",
         "generate-testp5": "npm run generate-parser -- ./tests/grammars/expr.config.mjs",
-        "generate-parser": "antlr-ng -c",
+        "generate-parser": "tsx ./node_modules/@antlr-ng/antlr-ng/dist/cli/runner.js -c",
         "generate-unicode-data": "tsx ./build/generate-unicode-data.ts",
         "generate-version-file": "tsx ./build/generate-version-file.ts",
         "generate-docs": "typedoc --options typedoc.json"
