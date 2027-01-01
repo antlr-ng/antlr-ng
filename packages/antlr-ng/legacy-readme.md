@@ -12,7 +12,7 @@
 > This is the README of antlr-ng 1.x.
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/packages/antlr-ng/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 

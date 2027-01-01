@@ -4,7 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/@antlr-ng/antlr-ng-default-generators?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/@antlr-ng/antlr-ng-default-generators)
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/packages/antlr-ng/docs/antlr-ng-logo4.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo4.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 <hr />
