@@ -21,7 +21,7 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
     public static readonly languageSpecifiers = ["php"];
 
     public readonly id = "generator.default.php";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = PHPTargetGenerator.language;
     public readonly languageSpecifiers = PHPTargetGenerator.languageSpecifiers;
@@ -1398,6 +1398,33 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
             `${this.getTargetStringLiteralFromString(variable.name)});`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local} = $this->predicateFunction($this->predicateContext->${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)});`;
+    }
+
+    protected override renderPredicateFunctionType(_functionInfo: OutputModelObjects.PredicateFunction): string {
+        return `?\\Closure`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+        const expected = this.getTargetStringLiteralFromString(call.type);
+
+        return `$this->predicateResult((${local})(${argumentsList.join(", ")}), ${expected}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)})`;
+    }
+
+    protected override renderPredicateTextEquality(left: string, right: string, equal: boolean): string {
+        const operator = equal ? "===" : "!==";
+
+        return `(${left} ${operator} ${right})`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `$this->predicateDivide(${left}, ${right})`;
     }
@@ -1755,13 +1782,32 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
         return `\\u{${codePoint.toString(16).toUpperCase()}}`;
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "?bool";
+            }
+
+            case "text": {
+                return "?string";
+            }
+
+            default: {
+                return "?int";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`    final class ${this.getPredicateContextTypeName(recognizerName)}`, `    {`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "?bool" : "?int";
-            result.push(`        public ${type} $${field} = null;`);
+            result.push(`        public ${this.getPredicateTypeName(variable.type)} $${field} = null;`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`        public ${this.renderPredicateFunctionType(functionInfo)} $${field} = null;`);
         }
         result.push(`    }`, ``);
 
@@ -1785,6 +1831,30 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
             `        }`,
             `    } elseif (!is_string($value)) {`,
             `        throw new \\TypeError(${this.renderPredicateTypeMismatchMessage("text", "$name")});`,
+            `    }`,
+            `    return $value;`,
+            `}`,
+            ``,
+            `private function predicateFunction(?\\Closure $value, string $name): \\Closure`,
+            `{`,
+            `    if ($value === null) {`,
+            `        throw new \\RuntimeException(${this.renderPredicateMissingFunctionMessage("$name")});`,
+            `    }`,
+            `    return $value;`,
+            `}`,
+            ``,
+            `private function predicateResult(mixed $value, string $expectedType, string $name): mixed`,
+            `{`,
+            `    if ($expectedType === "number") {`,
+            `        if (!is_int($value) && !is_float($value)) {`,
+            `            throw new \\TypeError(${this.renderPredicateFunctionReturnTypeMessage("number", "$name")});`,
+            `        }`,
+            `    } elseif ($expectedType === "boolean") {`,
+            `        if (!is_bool($value)) {`,
+            `            throw new \\TypeError(${this.renderPredicateFunctionReturnTypeMessage("boolean", "$name")});`,
+            `        }`,
+            `    } elseif (!is_string($value)) {`,
+            `        throw new \\TypeError(${this.renderPredicateFunctionReturnTypeMessage("text", "$name")});`,
             `    }`,
             `    return $value;`,
             `}`,

@@ -21,7 +21,7 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
     public static readonly languageSpecifiers = ["python3", "python", "py"];
 
     public readonly id = "generator.default.python3";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = Python3TargetGenerator.language;
     public readonly languageSpecifiers = Python3TargetGenerator.languageSpecifiers;
@@ -1164,6 +1164,27 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
             `${this.getTargetStringLiteralFromString(variable.name)})`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local} = self._predicate_function(self.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)})`;
+    }
+
+    protected override renderPredicateFunctionType(_functionInfo: OutputModelObjects.PredicateFunction): string {
+        return "";
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+        const expected = this.getTargetStringLiteralFromString(call.type);
+
+        return `self._predicate_result(${local}(${argumentsList.join(", ")}), ${expected}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)})`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `self._predicate_divide(${left}, ${right})`;
     }
@@ -1518,12 +1539,16 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`class ${this.getPredicateContextTypeName(recognizerName)}:`];
-        if (context.variables.length === 0) {
+        if (context.variables.length === 0 && context.functions.length === 0) {
             result.push(`    pass`);
         } else {
             result.push(`    def __init__(self):`);
             for (const variable of context.variables) {
                 const field = this.getPredicateFieldName(variable.name);
+                result.push(`        self.${field} = None`);
+            }
+            for (const functionInfo of context.functions) {
+                const field = this.getPredicateFieldName(functionInfo.name);
                 result.push(`        self.${field} = None`);
             }
         }
@@ -1545,6 +1570,22 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
             `                raise TypeError(${this.renderPredicateTypeMismatchMessage("boolean", "name")})`,
             `        elif not isinstance(value, str):`,
             `            raise TypeError(${this.renderPredicateTypeMismatchMessage("text", "name")})`,
+            `        return value`,
+            ``,
+            `    def _predicate_function(self, value, name):`,
+            `        if value is None:`,
+            `            raise RuntimeError(${this.renderPredicateMissingFunctionMessage("name")})`,
+            `        return value`,
+            ``,
+            `    def _predicate_result(self, value, expected, name):`,
+            `        if expected == "number":`,
+            `            if isinstance(value, bool) or not isinstance(value, (int, float)):`,
+            `                raise TypeError(${this.renderPredicateFunctionReturnTypeMessage("number", "name")})`,
+            `        elif expected == "boolean":`,
+            `            if not isinstance(value, bool):`,
+            `                raise TypeError(${this.renderPredicateFunctionReturnTypeMessage("boolean", "name")})`,
+            `        elif not isinstance(value, str):`,
+            `            raise TypeError(${this.renderPredicateFunctionReturnTypeMessage("text", "name")})`,
             `        return value`,
             ``,
             `    def _predicate_divide(self, left, right):`,

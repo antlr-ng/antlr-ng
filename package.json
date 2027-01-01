@@ -1,6 +1,6 @@
 {
     "name": "@antlr-ng/antlr-ng-default-generators",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "description": "Default target generators for antlr-ng",
     "type": "module",
     "author": "Mike Lischke",

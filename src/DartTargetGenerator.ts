@@ -21,7 +21,7 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
     public static readonly languageSpecifiers = ["dart"];
 
     public readonly id = "generator.default.dart";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = DartTargetGenerator.language;
     public readonly languageSpecifiers = DartTargetGenerator.languageSpecifiers;
@@ -1266,6 +1266,29 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
             `${this.getTargetStringLiteralFromString(variable.name)});`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `var ${local} = _predicateFunction(this.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)});`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const parameterTypes = functionInfo.parameters.map((type) => {
+            return this.getPredicateTypeName(type);
+        });
+
+        return `${this.getPredicateTypeName(functionInfo.returnType)} Function(${parameterTypes.join(", ")})`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local}(${argumentsList.join(", ")})`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `_predicateDivide(${left}, ${right})`;
     }
@@ -1613,13 +1636,32 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
         ];
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "bool";
+            }
+
+            case "text": {
+                return "String";
+            }
+
+            default: {
+                return "num";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`class ${this.getPredicateContextTypeName(recognizerName)} {`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "bool" : "num";
-            result.push(`  ${type}? ${field};`);
+            result.push(`  ${this.getPredicateTypeName(variable.type)}? ${field};`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`  ${this.renderPredicateFunctionType(functionInfo)}? ${field};`);
         }
         result.push(`}`, ``);
 
@@ -1631,6 +1673,13 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
             `  T _predicateValue<T>(T? value, String name) {`,
             `    if (value == null) {`,
             `      throw StateError(${this.renderPredicateMissingMessage("name")});`,
+            `    }`,
+            `    return value;`,
+            `  }`,
+            ``,
+            `  T _predicateFunction<T>(T? value, String name) {`,
+            `    if (value == null) {`,
+            `      throw StateError(${this.renderPredicateMissingFunctionMessage("name")});`,
             `    }`,
             `    return value;`,
             `  }`,

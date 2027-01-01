@@ -18,7 +18,7 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
     public static readonly languageSpecifiers = ["csharp", "c#", "cs"];
 
     public readonly id = "generator.default.csharp";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = CSharpTargetGenerator.language;
     public readonly languageSpecifiers = CSharpTargetGenerator.languageSpecifiers;
@@ -1938,6 +1938,29 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
             `${this.getTargetStringLiteralFromString(variable.name)});`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `var ${local} = PredicateFunction(this.PredicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)});`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const typeArguments = [...functionInfo.parameters, functionInfo.returnType].map((type) => {
+            return this.getPredicateTypeName(type);
+        });
+
+        return `Func<${typeArguments.join(", ")}>?`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local}(${argumentsList.join(", ")})`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `PredicateDivide(${left}, ${right})`;
     }
@@ -2358,13 +2381,33 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "bool";
+            }
+
+            case "text": {
+                return "string";
+            }
+
+            default: {
+                return "long";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`public class ${this.getPredicateContextTypeName(recognizerName)}`, `{`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "bool?" : "long?";
+            const type = `${this.getPredicateTypeName(variable.type)}?`;
             result.push(`    public ${type} ${field};`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`    public ${this.renderPredicateFunctionType(functionInfo)} ${field};`);
         }
         result.push(`}`, ``);
 
@@ -2389,6 +2432,24 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
             `            throw new InvalidOperationException(${this.renderPredicateMissingMessage("name")});`,
             `        }`,
             `        return value.Value;`,
+            `    }`,
+            ``,
+            `    private static string PredicateValue(string? value, string name)`,
+            `    {`,
+            `        if (value == null)`,
+            `        {`,
+            `            throw new InvalidOperationException(${this.renderPredicateMissingMessage("name")});`,
+            `        }`,
+            `        return value;`,
+            `    }`,
+            ``,
+            `    private static T PredicateFunction<T>(T? value, string name) where T : class`,
+            `    {`,
+            `        if (value == null)`,
+            `        {`,
+            `            throw new InvalidOperationException(${this.renderPredicateMissingFunctionMessage("name")});`,
+            `        }`,
+            `        return value;`,
             `    }`,
             ``,
             `    private static long PredicateDivide(long left, long right)`,

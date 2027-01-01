@@ -20,7 +20,7 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
     public static readonly languageSpecifiers = ["swift"];
 
     public readonly id = "generator.default.swift";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = SwiftTargetGenerator.language;
     public readonly languageSpecifiers = SwiftTargetGenerator.languageSpecifiers;
@@ -1365,6 +1365,30 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
             `${this.getTargetStringLiteralFromString(variable.name)})`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `let ${local} = try self.predicateFunction(self.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)})`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const parameterTypes = functionInfo.parameters.map((type) => {
+            return this.getPredicateTypeName(type);
+        });
+        const returnType = this.getPredicateTypeName(functionInfo.returnType);
+
+        return `((${parameterTypes.join(", ")}) -> ${returnType})`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local}(${argumentsList.join(", ")})`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `(try self.predicateDivide(${left}, ${right}))`;
     }
@@ -1717,13 +1741,32 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
         return this.accessLevel ?? "public";
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "Bool";
+            }
+
+            case "text": {
+                return "String";
+            }
+
+            default: {
+                return "Int";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`${this.publicLevel} class ${this.getPredicateContextTypeName(recognizerName)} {`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "Bool" : "Int";
-            result.push(`\t${this.publicLevel} var ${field}: ${type}?`);
+            result.push(`\t${this.publicLevel} var ${field}: ${this.getPredicateTypeName(variable.type)}?`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`\t${this.publicLevel} var ${field}: ${this.renderPredicateFunctionType(functionInfo)}?`);
         }
         result.push(`}`, ``);
 
@@ -1739,6 +1782,13 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
             `\tprivate func predicateValue<T>(_ value: T?, _ name: String) throws -> T {`,
             `\t\tguard let value = value else {`,
             `\t\t\tthrow PredicateError(message: ${this.renderPredicateMissingMessage("name")})`,
+            `\t\t}`,
+            `\t\treturn value`,
+            `\t}`,
+            ``,
+            `\tprivate func predicateFunction<T>(_ value: T?, _ name: String) throws -> T {`,
+            `\t\tguard let value = value else {`,
+            `\t\t\tthrow PredicateError(message: ${this.renderPredicateMissingFunctionMessage("name")})`,
             `\t\t}`,
             `\t\treturn value`,
             `\t}`,

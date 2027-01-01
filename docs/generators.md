@@ -20,16 +20,34 @@ instantiating all classes.
 
 The default generators render target-independent predicate expressions. When a recognizer contains predicates, the
 generator adds a `<RecognizerName>PredicateContext` type with nullable/optional fields for the referenced variables
-and a public `predicateContext` property on the recognizer. Fields are unset by default. Reading an unset field
-throws a runtime error (a Go `panic`) with `Predicate value "<name>" is not set`; division by zero is checked
-explicitly and reported with `Division by zero in predicate`. The generated runtime helpers build these messages
-from the overridable helpers in `GeneratorBase`.
+and functions and a public `predicateContext` property on the recognizer. Fields are unset by default. Reading an
+unset value throws a runtime error (a Go `panic`) with `Predicate value "<name>" is not set`, and a missing function
+fails with `Predicate function "<name>" is not set`; division by zero is checked explicitly and reported with
+`Division by zero in predicate`. The generated runtime helpers build these messages from the overridable helpers in
+`GeneratorBase`.
 
-At the start of each predicate evaluation, the referenced context values are read and validated once into local
-variables; the expression itself only uses those locals. Context values can therefore change between predicate
-evaluations, but a single evaluation uses a consistent snapshot. Dynamically typed targets additionally validate
-the runtime type of context values. The runtime helpers receive the context value directly along with the
+At the start of each predicate evaluation, the referenced context values and functions are read and validated once
+into local variables; the expression itself only uses those locals. Context values can therefore change between
+predicate evaluations, but a single evaluation uses a consistent snapshot. Dynamically typed targets additionally
+validate the runtime type of context values. The runtime helpers receive the context value directly along with the
 variable name (and expected type for dynamically typed targets) to avoid reflection overhead.
+
+Predicate expressions may contain text literals, text equality and function calls. Text values use the target
+string type (`string` in TypeScript, Java, C#, Dart, Swift and Go, `std::string` in C++, untyped in Python 3 and
+PHP); text literals are rendered with the target string escaping. Text equality uses `===`/`!==` in TypeScript
+(also for number comparisons) and PHP, `String.equals` in Java and `==`/`!=` in the other targets.
+
+Function members are optional/nullable public fields of the predicate context type, typed with the inferred
+parameter and return types (`(arg0: T, ...) => R` in TypeScript, generated `@FunctionalInterface` types in Java,
+`std::function` in C++, `Func<...>` in C#, function types in Dart and Swift, `func` in Go, `\Closure` in PHP,
+untyped in Python 3). At the start of a predicate evaluation all referenced functions are read and validated once
+into local variables together with the variables, so a missing function fails even when short-circuit evaluation
+would skip the call. Each call site invokes the host function with the rendered arguments; results are not cached
+and exceptions (in Go: panics) raised by the host function propagate unchanged. Dynamically typed targets (PHP,
+Python 3) validate the runtime type of function return values with `Predicate function "<name>" must return
+<type>`.
+
+The predicate contract requires generator version 3; antlr-ng checks the generator major version at first use.
 
 The legacy target-code predicate path remains available with `predicateSyntax: "legacy"` during the migration.
 

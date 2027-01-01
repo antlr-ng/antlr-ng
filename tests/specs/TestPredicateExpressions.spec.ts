@@ -55,16 +55,16 @@ const targets: ITargetExpectation[] = [
             `const predicate_count = this.predicateValue(this.predicateContext.count, "count");`,
         ],
         expressionStatement: `return ((!predicate_flag) || (predicate_count > 1));`,
-        divisionExpressionStatement: `return ((this.predicateDivide(10, 2) == 5) && (!false));`,
+        divisionExpressionStatement: `return ((this.predicateDivide(10, 2) === 5) && (!false));`,
         keywordFields: ["return_", "if_"],
         keywordStatements: [
             `const predicate_return = this.predicateValue(this.predicateContext.return_, "return");`,
             `const predicate_if = this.predicateValue(this.predicateContext.if_, "if");`,
         ],
         operatorExpressionStatement: `return ((((((!(((predicate_a + (predicate_b * 2)) - 3) >= 0)) || ` +
-            `((this.predicateDivide(predicate_a, 2) < 1) && (predicate_a == predicate_b))) || ` +
-            `(predicate_a != predicate_b)) || (predicate_a <= predicate_b)) || (predicate_a > predicate_b)) || ` +
-            `((-predicate_a) == 1));`,
+            `((this.predicateDivide(predicate_a, 2) < 1) && (predicate_a === predicate_b))) || ` +
+            `(predicate_a !== predicate_b)) || (predicate_a <= predicate_b)) || (predicate_a > predicate_b)) || ` +
+            `((-predicate_a) === 1));`,
     },
     {
         name: "Cpp",
@@ -349,9 +349,194 @@ const targets: ITargetExpectation[] = [
     },
 ];
 
+interface ITextFunctionExpectation {
+    context: string[];
+    helpers: string[];
+    validationStatements: string[];
+    expression: string;
+    escapedTextLiteral: string;
+}
+
+const textFunctionExpectations = new Map<string, ITextFunctionExpectation>([
+    ["TypeScript", {
+        context: [
+            "public mode?: string;",
+            "public isReady?: (arg0: string, arg1: number) => boolean;",
+            "public title?: () => string;",
+        ],
+        helpers: ["private predicateFunction<T>(value: T | undefined, name: string): T"],
+        validationStatements: [
+            `const predicate_isReady = this.predicateFunction(this.predicateContext.isReady, "isReady");`,
+            `const predicate_title = this.predicateFunction(this.predicateContext.title, "title");`,
+            `const predicate_mode = this.predicateValue(this.predicateContext.mode, "mode");`,
+        ],
+        expression: `((predicate_isReady("x", 2) && (predicate_title() === "fast")) && ` +
+            `(predicate_mode !== "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+    ["Cpp", {
+        context: [
+            "std::optional<std::string> mode;",
+            "std::optional<std::function<bool(std::string, int64_t)>> isReady;",
+            "std::optional<std::function<std::string()>> title;",
+        ],
+        helpers: ["#include <functional>", "template <typename T>"],
+        validationStatements: [
+            `auto predicate_isReady = predicateFunction(this->predicateContext.isReady, "isReady");`,
+            `auto predicate_title = predicateFunction(this->predicateContext.title, "title");`,
+            `auto predicate_mode = predicateValue(this->predicateContext.mode, "mode");`,
+        ],
+        expression: `((predicate_isReady(std::string("x"), 2) && (predicate_title() == std::string("fast"))) && ` +
+            `(predicate_mode != std::string("slow")))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+    ["CSharp", {
+        context: [
+            "public string? mode;",
+            "public Func<string, long, bool>? isReady;",
+            "public Func<string>? title;",
+        ],
+        helpers: [
+            "private static T PredicateFunction<T>(T? value, string name) where T : class",
+            "private static string PredicateValue(string? value, string name)",
+        ],
+        validationStatements: [
+            `var predicate_isReady = PredicateFunction(this.PredicateContext.isReady, "isReady");`,
+            `var predicate_title = PredicateFunction(this.PredicateContext.title, "title");`,
+            `var predicate_mode = PredicateValue(this.PredicateContext.mode, "mode");`,
+        ],
+        expression: `((predicate_isReady("x", 2) && (predicate_title() == "fast")) && ` +
+            `(predicate_mode != "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+    ["Dart", {
+        context: [
+            "String? mode;",
+            "bool Function(String, num)? isReady;",
+            "String Function()? title;",
+        ],
+        helpers: ["T _predicateFunction<T>(T? value, String name)"],
+        validationStatements: [
+            `var predicate_isReady = _predicateFunction(this.predicateContext.isReady, "isReady");`,
+            `var predicate_title = _predicateFunction(this.predicateContext.title, "title");`,
+            `var predicate_mode = _predicateValue(this.predicateContext.mode, "mode");`,
+        ],
+        expression: `((predicate_isReady("x", 2) && (predicate_title() == "fast")) && ` +
+            `(predicate_mode != "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c\$d"`,
+    }],
+    ["Go", {
+        context: [
+            "Mode *string",
+            "IsReady func(string, int64) bool",
+            "Title func() string",
+        ],
+        helpers: [
+            "predicateTextValue(value *string, name string) string",
+            "TParserPredicateFunction2[A1 any, A2 any, R any]",
+            "TParserPredicateFunction0[R any]",
+        ],
+        validationStatements: [
+            `predicate_isReady := TParserPredicateFunction2(p.PredicateContext.IsReady, "isReady")`,
+            `predicate_title := TParserPredicateFunction0(p.PredicateContext.Title, "title")`,
+            `predicate_mode := p.predicateTextValue(p.PredicateContext.Mode, "mode")`,
+        ],
+        expression: `((predicate_isReady("x", 2) && (predicate_title() == "fast")) && ` +
+            `(predicate_mode != "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+    ["Java", {
+        context: [
+            "public String mode;",
+            "public PredicateFunction2<String, Long, Boolean> isReady;",
+            "public PredicateFunction0<String> title;",
+        ],
+        helpers: [
+            "@FunctionalInterface",
+            "public interface PredicateFunction2<A1, A2, R> {",
+            "public interface PredicateFunction0<R> {",
+            "private static <T> T predicateFunction(T value, String name) {",
+        ],
+        validationStatements: [
+            `PredicateFunction2<String, Long, Boolean> predicate_isReady = ` +
+                `predicateFunction(this.predicateContext.isReady, "isReady");`,
+            `PredicateFunction0<String> predicate_title = predicateFunction(this.predicateContext.title, "title");`,
+            `String predicate_mode = predicateValue(this.predicateContext.mode, "mode");`,
+        ],
+        expression: `((predicate_isReady.apply("x", Long.valueOf(2)).booleanValue() && ` +
+            `(predicate_title.apply().equals("fast"))) && (!predicate_mode.equals("slow")))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+    ["PHP", {
+        context: [
+            "public ?string $mode = null;",
+            String.raw`public ?\Closure $isReady = null;`,
+            String.raw`public ?\Closure $title = null;`,
+        ],
+        helpers: [
+            String.raw`private function predicateFunction(?\Closure $value, string $name): \Closure`,
+            "private function predicateResult(mixed $value, string $expectedType, string $name): mixed",
+        ],
+        validationStatements: [
+            `$predicate_isReady = $this->predicateFunction($this->predicateContext->isReady, "isReady");`,
+            `$predicate_title = $this->predicateFunction($this->predicateContext->title, "title");`,
+            `$predicate_mode = $this->predicateValue($this->predicateContext->mode, "text", "mode");`,
+        ],
+        expression: `(($this->predicateResult(($predicate_isReady)("x", 2), "boolean", "isReady") && ` +
+            `($this->predicateResult(($predicate_title)(), "text", "title") === "fast")) && ` +
+            `($predicate_mode !== "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c\$d"`,
+    }],
+    ["Python3", {
+        context: [
+            "self.mode = None",
+            "self.isReady = None",
+            "self.title = None",
+        ],
+        helpers: [
+            "def _predicate_function(self, value, name):",
+            "def _predicate_result(self, value, expected, name):",
+        ],
+        validationStatements: [
+            `predicate_isReady = self._predicate_function(self.predicateContext.isReady, "isReady")`,
+            `predicate_title = self._predicate_function(self.predicateContext.title, "title")`,
+            `predicate_mode = self._predicate_value(self.predicateContext.mode, "text", "mode")`,
+        ],
+        expression: `((self._predicate_result(predicate_isReady("x", 2), "boolean", "isReady") and ` +
+            `(self._predicate_result(predicate_title(), "text", "title") == "fast")) and ` +
+            `(predicate_mode != "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+    ["Swift", {
+        context: [
+            "public var mode: String?",
+            "public var isReady: ((String, Int) -> Bool)?",
+            "public var title: (() -> String)?",
+        ],
+        helpers: ["private func predicateFunction<T>(_ value: T?, _ name: String) throws -> T"],
+        validationStatements: [
+            `let predicate_isReady = try self.predicateFunction(self.predicateContext.isReady, "isReady")`,
+            `let predicate_title = try self.predicateFunction(self.predicateContext.title, "title")`,
+            `let predicate_mode = try self.predicateValue(self.predicateContext.mode, "mode")`,
+        ],
+        expression: `((predicate_isReady("x", 2) && (predicate_title() == "fast")) && ` +
+            `(predicate_mode != "slow"))`,
+        escapedTextLiteral: String.raw`"a\"b\\c$d"`,
+    }],
+]);
+
 class CustomMessageGenerator extends TypeScriptTargetGenerator {
     protected override predicateMissingValueMessage(name: string): string {
         return `Custom predicate value ${name} is not set`;
+    }
+
+    protected override predicateMissingFunctionMessage(name: string): string {
+        return `Custom predicate function ${name} is not set`;
+    }
+
+    protected override predicateFunctionReturnTypeMessage(name: string, expected: "number" | "boolean" | "text"):
+    string {
+        return `Custom predicate function ${name} must return ${expected}`;
     }
 }
 
@@ -375,6 +560,13 @@ const operatorGrammar = "grammar T;\n" +
 const unicodeOperatorGrammar = "grammar T;\n" +
     "start : {¬ (a + b * 2 - 3 ≥ 0) ∨ a / 2 < 1 ∧ a = b ∨ a ≠ b ∨ a ≤ b ∨ a > b ∨ -a = 1}? ID ;\n" +
     "ID : [a-z]+ ;\n";
+const textFunctionGrammar = "grammar T;\n" +
+    "start : {isReady(\"x\", 2) and title() = \"fast\" and mode <> \"slow\"}? ID ;\n" +
+    "ID : [a-z]+ ;\n";
+const escapedTextGrammar = String.raw`grammar T;
+start : {mode = "a\"b\\c$d"}? ID ;
+ID : [a-z]+ ;
+`;
 
 const renderedFiles = (generator: ITargetGenerator, grammar: string): Map<string, string> => {
     const result = generate(grammar, { predicateSyntax: "expression", generateDeclarationFile: true }, (config) => {
@@ -427,7 +619,7 @@ describe("Predicate expressions in the default generators", () => {
             for (const expected of [...target.parser, ...target.helpers]) {
                 expect(parserSource, target.name).toContain(expected);
             }
-            expect(parserSource, target.name).toContain("generator 2.0.0");
+            expect(parserSource, target.name).toContain("generator 3.0.0");
             expect(parserSource, target.name).toContain("Predicate value");
             expect(parserSource, target.name).toContain("is not set");
             expect(parserSource, target.name).toContain("Division by zero in predicate");
@@ -500,7 +692,56 @@ describe("Predicate expressions in the default generators", () => {
             expect(unicodeStatements, target.name).toContain(target.operatorExpressionStatement);
             expect(unicodeSource, target.name).not.toMatch(/[¬∧∨≠≤≥]/);
         });
+
+        it(`renders text values and function calls for ${target.name}`, () => {
+            target.generator.setUp();
+
+            const expectation = textFunctionExpectations.get(target.name);
+            expect(expectation, target.name).toBeDefined();
+
+            const files = renderedFiles(target.generator, textFunctionGrammar);
+            const source = recognizerSource(target.generator, files, "TParser", false);
+            for (const expected of [...expectation!.context, ...expectation!.helpers]) {
+                expect(source, target.name).toContain(expected);
+            }
+
+            const statements = source.split("\n").map((line) => {
+                return line.trim();
+            });
+            for (const expected of expectation!.validationStatements) {
+                expect(statements, target.name).toContain(expected);
+            }
+            expect(source, target.name).toContain(expectation!.expression);
+            expect(source, target.name).toContain("Predicate function");
+            expect(source, target.name).toContain("is not set");
+        });
+
+        it(`renders escaped text literals for ${target.name}`, () => {
+            target.generator.setUp();
+
+            const expectation = textFunctionExpectations.get(target.name)!;
+            const files = renderedFiles(target.generator, escapedTextGrammar);
+            const source = recognizerSource(target.generator, files, "TParser", false);
+
+            expect(source, target.name).toContain(expectation.escapedTextLiteral);
+        });
     }
+
+    it("generates runtime return type checks for dynamic targets", () => {
+        for (const name of ["PHP", "Python3"]) {
+            const target = targets.find((candidate) => {
+                return candidate.name === name;
+            })!;
+            target.generator.setUp();
+
+            const files = renderedFiles(target.generator, textFunctionGrammar);
+            const source = recognizerSource(target.generator, files, "TParser", false);
+            expect(source, name).toContain("Predicate function");
+            expect(source, name).toContain("must return number");
+            expect(source, name).toContain("must return boolean");
+            expect(source, name).toContain("must return text");
+        }
+    });
 
     it("omits the predicate context for a grammar without predicate expressions", () => {
         const generator = new TypeScriptTargetGenerator(false);
@@ -518,6 +759,10 @@ describe("Predicate expressions in the default generators", () => {
         const parserSource = recognizerSource(generator, files, "TParser", false);
 
         expect(parserSource).toContain('"Custom predicate value "');
+
+        const functionFiles = renderedFiles(generator, textFunctionGrammar);
+        const functionSource = recognizerSource(generator, functionFiles, "TParser", false);
+        expect(functionSource).toContain('"Custom predicate function "');
     });
 
     it("evaluates expression predicates at runtime", async () => {
@@ -583,6 +828,96 @@ describe("Predicate expressions in the default generators", () => {
         context.count = 1;
         predicateParser.reset(true);
         expect(() => { predicateParser.short(); }).not.toThrow();
+    });
+
+    it("evaluates text and function predicates at runtime", async () => {
+        const generator = new TypeScriptTargetGenerator(false);
+        generator.setUp();
+        const grammar = "grammar PredFns;\n" +
+            "ok : {mode = \"fast\" and isReady(\"x\", 2)}? ID ;\n" +
+            "text : {title() = \"fast\"}? ID ;\n" +
+            "wrong : {mode = \"slow\"}? ID ;\n" +
+            "missing : {isReady(\"x\", 2)}? ID ;\n" +
+            "missingTitle : {title() = \"fast\"}? ID ;\n" +
+            "failure : {isReady(\"x\", 2)}? ID ;\n" +
+            "ID : [a-z]+ ;\n";
+        const files = renderedFiles(generator, grammar);
+        const lexerFile = generator.getRecognizerFileName({
+            forDeclarationFile: false, recognizerName: "PredFnsLexer", isLexer: true,
+        });
+        const parserFile = generator.getRecognizerFileName({
+            forDeclarationFile: false, recognizerName: "PredFnsParser", isLexer: false,
+        });
+        const lexerSource = files.get(lexerFile);
+        const parserSource = files.get(parserFile);
+        expect(lexerSource, lexerFile).toBeDefined();
+        expect(parserSource, parserFile).toBeDefined();
+
+        const lexerModule = await importTranspiled<{
+            PredFnsLexer: new (input: CharStream) => Lexer;
+        }>(lexerSource!);
+        const parserModule = await importTranspiled<{
+            PredFnsParser: new (tokens: CommonTokenStream) => Parser;
+        }>(parserSource!);
+        const lexer = new lexerModule.PredFnsLexer(CharStream.fromString("abc"));
+        const parser = new parserModule.PredFnsParser(new CommonTokenStream(lexer));
+        const syntaxErrors = new Array<string>();
+        parser.removeErrorListeners();
+        parser.addErrorListener({
+            syntaxError: (_recognizer, _offendingSymbol, _line, _column, message) => {
+                syntaxErrors.push(message);
+            },
+        });
+        const predicateParser = parser as Parser & {
+            predicateContext: {
+                mode?: string;
+                isReady?: (arg0: string, arg1: number) => boolean;
+                title?: () => string;
+            };
+            ok(): unknown;
+            text(): unknown;
+            wrong(): unknown;
+            missing(): unknown;
+            missingTitle(): unknown;
+            failure(): unknown;
+        };
+        const context = predicateParser.predicateContext;
+
+        context.mode = "fast";
+        context.isReady = (text, count) => {
+            return text === "x" && count === 2;
+        };
+        let titleCalls = 0;
+        context.title = () => {
+            titleCalls++;
+
+            return "fast";
+        };
+        predicateParser.reset(true);
+        expect(() => { predicateParser.ok(); }).not.toThrow();
+
+        predicateParser.reset(true);
+        expect(() => { predicateParser.text(); }).not.toThrow();
+        expect(titleCalls).toBeGreaterThan(0);
+
+        syntaxErrors.length = 0;
+        predicateParser.reset(true);
+        predicateParser.wrong();
+        expect(syntaxErrors.length).toBeGreaterThan(0);
+
+        context.isReady = undefined;
+        predicateParser.reset(true);
+        expect(() => { predicateParser.missing(); }).toThrow('Predicate function "isReady" is not set');
+
+        context.title = undefined;
+        predicateParser.reset(true);
+        expect(() => { predicateParser.missingTitle(); }).toThrow('Predicate function "title" is not set');
+
+        context.isReady = () => {
+            throw new Error("host failure");
+        };
+        predicateParser.reset(true);
+        expect(() => { predicateParser.failure(); }).toThrow("host failure");
     });
 
     it("evaluates lexer predicate expressions at runtime", async () => {

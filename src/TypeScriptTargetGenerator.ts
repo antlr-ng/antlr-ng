@@ -15,7 +15,7 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
     public static readonly languageSpecifiers = ["typescript", "ts"];
 
     public override readonly id = "generator.default.typescript";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = TypeScriptTargetGenerator.language;
     public readonly languageSpecifiers = TypeScriptTargetGenerator.languageSpecifiers;
@@ -1172,6 +1172,45 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
             `${this.getTargetStringLiteralFromString(variable.name)});`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `const ${local} = this.predicateFunction(this.predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)});`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const parameters = functionInfo.parameters.map((type, index) => {
+            return `arg${index}: ${this.getPredicateTypeName(type)}`;
+        });
+
+        return `(${parameters.join(", ")}) => ${this.getPredicateTypeName(functionInfo.returnType)}`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local}(${argumentsList.join(", ")})`;
+    }
+
+    protected override renderPredicateBinaryOperator(operator: OutputModelObjects.PredicateBinaryOperator): string {
+        switch (operator) {
+            case "equal": {
+                return "===";
+            }
+
+            case "notEqual": {
+                return "!==";
+            }
+
+            default: {
+                return super.renderPredicateBinaryOperator(operator);
+            }
+        }
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `this.predicateDivide(${left}, ${right})`;
     }
@@ -1584,13 +1623,32 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
         return this.endRendering("leftRecursiveRuleFunction", result);
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "boolean";
+            }
+
+            case "text": {
+                return "string";
+            }
+
+            default: {
+                return "number";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`export class ${this.getPredicateContextTypeName(recognizerName)} {`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "boolean" : (variable.type === "text" ? "string" : "number");
-            result.push(`    public ${field}?: ${type};`);
+            result.push(`    public ${field}?: ${this.getPredicateTypeName(variable.type)};`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`    public ${field}?: ${this.renderPredicateFunctionType(functionInfo)};`);
         }
         result.push(`}`, ``);
 
@@ -1602,6 +1660,13 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
             `private predicateValue<T>(value: T | undefined, name: string): T {`,
             `    if (value === undefined) {`,
             `        throw new Error(${this.renderPredicateMissingMessage("name")});`,
+            `    }`,
+            `    return value;`,
+            `}`,
+            ``,
+            `private predicateFunction<T>(value: T | undefined, name: string): T {`,
+            `    if (value === undefined) {`,
+            `        throw new Error(${this.renderPredicateMissingFunctionMessage("name")});`,
             `    }`,
             `    return value;`,
             `}`,

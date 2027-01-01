@@ -5,6 +5,10 @@
 
 import { GeneratorBase, OutputModelObjects } from "@antlr-ng/antlr-ng";
 
+type PredicateAssignment =
+    | { kind: "variable"; variable: OutputModelObjects.PredicateVariableRef; }
+    | { kind: "function"; call: OutputModelObjects.PredicateFunctionCall; };
+
 /**
  * Base class for the default target generators. It renders the target-independent predicate expression model and
  * provides helpers shared by all default targets.
@@ -24,12 +28,64 @@ export abstract class PredicateGeneratorBase extends GeneratorBase {
         return this.escapeIfNeeded(`predicate_${name}`);
     }
 
-    protected renderPredicateVariableAssignments(expression: OutputModelObjects.PredicateExpressionNode): string[] {
-        const variables = new Map<string, OutputModelObjects.PredicateVariableRef>();
-        this.collectPredicateVariables(expression, variables);
+    protected getPredicateExpressionType(expression: OutputModelObjects.PredicateExpressionNode):
+    OutputModelObjects.PredicateType {
+        if (expression instanceof OutputModelObjects.PredicateNumberLiteral) {
+            return "number";
+        }
 
-        return Array.from(variables.values(), (variable) => {
-            return this.renderPredicateVariableValidation(variable);
+        if (expression instanceof OutputModelObjects.PredicateBooleanLiteral) {
+            return "boolean";
+        }
+
+        if (expression instanceof OutputModelObjects.PredicateTextLiteral) {
+            return "text";
+        }
+
+        if (expression instanceof OutputModelObjects.PredicateVariableRef ||
+            expression instanceof OutputModelObjects.PredicateFunctionCall) {
+            return expression.type;
+        }
+
+        if (expression instanceof OutputModelObjects.PredicateUnaryExpression) {
+            return expression.operator === "minus" ? "number" : "boolean";
+        }
+
+        if (expression instanceof OutputModelObjects.PredicateBinaryExpression) {
+            switch (expression.operator) {
+                case "add":
+                case "subtract":
+                case "multiply":
+                case "divide": {
+                    return "number";
+                }
+
+                default: {
+                    return "boolean";
+                }
+            }
+        }
+
+        return "boolean";
+    }
+
+    /**
+     * Renders the local snapshots of all variables and functions referenced by the given expression.
+     *
+     * @param expression The predicate expression to scan for references.
+     *
+     * @returns The rendered assignment statements in order of first use.
+     */
+    protected renderPredicateVariableAssignments(expression: OutputModelObjects.PredicateExpressionNode): string[] {
+        const assignments = new Array<PredicateAssignment>();
+        this.collectPredicateSymbols(expression, assignments, new Set<string>());
+
+        return assignments.map((assignment) => {
+            if (assignment.kind === "variable") {
+                return this.renderPredicateVariableValidation(assignment.variable);
+            }
+
+            return this.renderPredicateFunctionValidation(assignment.call);
         });
     }
 
@@ -46,8 +102,20 @@ export abstract class PredicateGeneratorBase extends GeneratorBase {
             return this.renderPredicateBooleanLiteral(expression.value);
         }
 
+        if (expression instanceof OutputModelObjects.PredicateTextLiteral) {
+            return this.renderPredicateTextLiteral(expression.value);
+        }
+
         if (expression instanceof OutputModelObjects.PredicateVariableRef) {
             return this.renderPredicateVariableReference(expression);
+        }
+
+        if (expression instanceof OutputModelObjects.PredicateFunctionCall) {
+            const argumentsList = expression.arguments.map((argument) => {
+                return this.renderPredicateExpression(argument);
+            });
+
+            return this.renderPredicateFunctionCall(expression, argumentsList);
         }
 
         if (expression instanceof OutputModelObjects.PredicateUnaryExpression) {
@@ -58,6 +126,10 @@ export abstract class PredicateGeneratorBase extends GeneratorBase {
         if (expression instanceof OutputModelObjects.PredicateBinaryExpression) {
             const left = this.renderPredicateExpression(expression.left);
             const right = this.renderPredicateExpression(expression.right);
+
+            if (expression.operator === "textEqual" || expression.operator === "textNotEqual") {
+                return this.renderPredicateTextEquality(left, right, expression.operator === "textEqual");
+            }
 
             if (expression.operator === "divide") {
                 return this.renderPredicateDivision(left, right);
@@ -95,11 +167,35 @@ export abstract class PredicateGeneratorBase extends GeneratorBase {
         return this.renderPredicateMessageTemplate(template, nameExpression);
     }
 
+    protected renderPredicateMissingFunctionMessage(nameExpression: string): string {
+        const template = this.predicateMissingFunctionMessage(PredicateGeneratorBase.predicateNamePlaceholder);
+
+        return this.renderPredicateMessageTemplate(template, nameExpression);
+    }
+
     protected renderPredicateTypeMismatchMessage(type: OutputModelObjects.PredicateType,
         nameExpression: string): string {
         const template = this.predicateTypeMismatchMessage(PredicateGeneratorBase.predicateNamePlaceholder, type);
 
         return this.renderPredicateMessageTemplate(template, nameExpression);
+    }
+
+    protected renderPredicateFunctionReturnTypeMessage(type: OutputModelObjects.PredicateType,
+        nameExpression: string): string {
+        const template = this.predicateFunctionReturnTypeMessage(
+            PredicateGeneratorBase.predicateNamePlaceholder, type);
+
+        return this.renderPredicateMessageTemplate(template, nameExpression);
+    }
+
+    protected renderPredicateTextLiteral(value: string): string {
+        return this.getTargetStringLiteralFromString(value);
+    }
+
+    protected renderPredicateTextEquality(left: string, right: string, equal: boolean): string {
+        const operator = equal ? "equal" : "notEqual";
+
+        return `(${left} ${this.renderPredicateBinaryOperator(operator)} ${right})`;
     }
 
     protected predicateDivisionByZeroLiteral(): string {
@@ -172,33 +268,72 @@ export abstract class PredicateGeneratorBase extends GeneratorBase {
 
     protected abstract renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string;
 
+    protected abstract renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string;
+
+    /**
+     * Renders the type of a function field in the generated predicate context.
+     *
+     * @param functionInfo The function model.
+     *
+     * @returns The target language type of the function.
+     */
+    protected abstract renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string;
+
+    /**
+     * Renders a call to a predicate function.
+     *
+     * @param call The call model.
+     * @param argumentsList The rendered argument expressions.
+     *
+     * @returns The rendered target expression.
+     */
+    protected abstract renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string;
+
     protected abstract renderPredicateDivision(left: string, right: string): string;
 
-    private collectPredicateVariables(expression: OutputModelObjects.PredicateExpressionNode,
-        variables: Map<string, OutputModelObjects.PredicateVariableRef>): void {
+    private collectPredicateSymbols(expression: OutputModelObjects.PredicateExpressionNode,
+        assignments: PredicateAssignment[], seen: Set<string>): void {
         if (expression instanceof OutputModelObjects.PredicateVariableRef) {
-            if (!variables.has(expression.name)) {
-                variables.set(expression.name, expression);
+            const key = `variable:${expression.name}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                assignments.push({ kind: "variable", variable: expression });
+            }
+
+            return;
+        }
+
+        if (expression instanceof OutputModelObjects.PredicateFunctionCall) {
+            const key = `function:${expression.name}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                assignments.push({ kind: "function", call: expression });
+            }
+
+            for (const argument of expression.arguments) {
+                this.collectPredicateSymbols(argument, assignments, seen);
             }
 
             return;
         }
 
         if (expression instanceof OutputModelObjects.PredicateUnaryExpression) {
-            this.collectPredicateVariables(expression.operand, variables);
+            this.collectPredicateSymbols(expression.operand, assignments, seen);
 
             return;
         }
 
         if (expression instanceof OutputModelObjects.PredicateBinaryExpression) {
-            this.collectPredicateVariables(expression.left, variables);
-            this.collectPredicateVariables(expression.right, variables);
+            this.collectPredicateSymbols(expression.left, assignments, seen);
+            this.collectPredicateSymbols(expression.right, assignments, seen);
 
             return;
         }
 
         if (expression instanceof OutputModelObjects.PredicateNumberLiteral ||
             expression instanceof OutputModelObjects.PredicateBooleanLiteral ||
+            expression instanceof OutputModelObjects.PredicateTextLiteral ||
             expression instanceof OutputModelObjects.PrecedencePredicate) {
             return;
         }

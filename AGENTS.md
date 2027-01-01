@@ -5,6 +5,7 @@ These rules apply to every AI model or automation working in this repository, in
 ## The machine belongs to its owner
 
 - Work exclusively inside this repository's folder. Every file an agent reads, creates, changes or deletes lives there — temporary files, backups and scratch data included. Paths outside the repository, the system temp directory among them, need the user's explicit permission for that case; a task alone is not such a permission.
+- Put temporary files in a `temp` folder in the repository's root folder and remove them again after use.
 - Change nothing on this computer without explicit permission from the user. That includes environment variables of a running shell (`export`, assigning `PATH`), dotfiles such as `~/.zshrc`, global tool configuration, package installations, `sudo` and anything outside this repository.
 - Reading files and printing information is always allowed. Writing files inside the repository is the normal case; everything beyond that needs a request from the user.
 - Announce every step that does more than reading or editing files in the repository — builds, packages, database migrations, starting servers, network calls with side effects — and run it only when asked.

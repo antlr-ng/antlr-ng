@@ -23,7 +23,7 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
     public static readonly languageSpecifiers = ["cpp", "c++"];
 
     public readonly id = "generator.default.cpp";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = CppTargetGenerator.language;
     public readonly languageSpecifiers = CppTargetGenerator.languageSpecifiers;
@@ -97,7 +97,8 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
 
             result.push(`#include "antlr4-runtime.h"`);
             if (parserFile.parser.predicateContext) {
-                result.push(`#include <optional>`, `#include <stdexcept>`, `#include <string>`);
+                result.push(`#include <functional>`, `#include <optional>`, `#include <stdexcept>`,
+                    `#include <string>`);
             }
             result.push(``);
             result.push(...this.renderAction(parserFile.namedActions.get("postinclude")), "");
@@ -160,7 +161,8 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
             result.push("");
             result.push(`#include "antlr4-runtime.h"`);
             if (lexerFile.lexer.predicateContext) {
-                result.push(`#include <optional>`, `#include <stdexcept>`, `#include <string>`);
+                result.push(`#include <functional>`, `#include <optional>`, `#include <stdexcept>`);
+                result.push(`#include <string>`);
             }
             result.push(...this.renderAction(lexerFile.namedActions.get("postinclude")));
             result.push("");
@@ -1755,6 +1757,34 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
             `${this.getTargetStringLiteralFromString(variable.name)});`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+
+        return `auto ${local} = predicateFunction(this->predicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)});`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const parameterTypes = functionInfo.parameters.map((type) => {
+            return this.getPredicateTypeName(type);
+        });
+        const returnType = this.getPredicateTypeName(functionInfo.returnType);
+
+        return `std::optional<std::function<${returnType}(${parameterTypes.join(", ")})>>`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local}(${argumentsList.join(", ")})`;
+    }
+
+    protected override renderPredicateTextLiteral(value: string): string {
+        return `std::string(${this.getTargetStringLiteralFromString(value)})`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `predicateDivide(${left}, ${right})`;
     }
@@ -2341,13 +2371,32 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
         return result;
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "bool";
+            }
+
+            case "text": {
+                return "std::string";
+            }
+
+            default: {
+                return "int64_t";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`struct ${this.getPredicateContextTypeName(recognizerName)} {`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "std::optional<bool>" : "std::optional<int64_t>";
-            result.push(`  ${type} ${field};`);
+            result.push(`  std::optional<${this.getPredicateTypeName(variable.type)}> ${field};`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`  ${this.renderPredicateFunctionType(functionInfo)} ${field};`);
         }
         result.push(`};`, ``);
 
@@ -2360,6 +2409,14 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
             `  static T predicateValue(const std::optional<T> &value, const char *name) {`,
             `    if (!value.has_value()) {`,
             `      throw std::runtime_error(${this.renderPredicateMissingMessage("name")});`,
+            `    }`,
+            `    return *value;`,
+            `  }`,
+            ``,
+            `  template <typename T>`,
+            `  static T predicateFunction(const std::optional<T> &value, const char *name) {`,
+            `    if (!value.has_value()) {`,
+            `      throw std::runtime_error(${this.renderPredicateMissingFunctionMessage("name")});`,
             `    }`,
             `    return *value;`,
             `  }`,

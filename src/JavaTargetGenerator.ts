@@ -18,7 +18,7 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
     public static readonly languageSpecifiers = ["java"];
 
     public readonly id = "generator.default.java";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = JavaTargetGenerator.language;
     public readonly languageSpecifiers = JavaTargetGenerator.languageSpecifiers;
@@ -1232,6 +1232,68 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
             `${this.getTargetStringLiteralFromString(variable.name)});`;
     }
 
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+        const parameterTypes = call.arguments.map((argument) => {
+            return this.getPredicateBoxedTypeName(this.getPredicateExpressionType(argument));
+        });
+        const returnType = this.getPredicateBoxedTypeName(call.type);
+        const typeArguments = [...parameterTypes, returnType].join(", ");
+
+        return `PredicateFunction${parameterTypes.length}<${typeArguments}> ${local} = ` +
+            `predicateFunction(this.predicateContext.${field}, ${this.getTargetStringLiteralFromString(call.name)});`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const parameterTypes = functionInfo.parameters.map((type) => {
+            return this.getPredicateBoxedTypeName(type);
+        });
+        const returnType = this.getPredicateBoxedTypeName(functionInfo.returnType);
+        const typeArguments = [...parameterTypes, returnType].join(", ");
+
+        return `PredicateFunction${parameterTypes.length}<${typeArguments}>`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+        const convertedArguments = call.arguments.map((argument, index) => {
+            const rendered = argumentsList[index];
+            switch (this.getPredicateExpressionType(argument)) {
+                case "boolean": {
+                    return `Boolean.valueOf(${rendered})`;
+                }
+
+                case "number": {
+                    return `Long.valueOf(${rendered})`;
+                }
+
+                default: {
+                    return rendered;
+                }
+            }
+        });
+        const callText = `${local}.apply(${convertedArguments.join(", ")})`;
+        switch (call.type) {
+            case "boolean": {
+                return `${callText}.booleanValue()`;
+            }
+
+            case "number": {
+                return `${callText}.longValue()`;
+            }
+
+            default: {
+                return callText;
+            }
+        }
+    }
+
+    protected override renderPredicateTextEquality(left: string, right: string, equal: boolean): string {
+        return equal ? `(${left}.equals(${right}))` : `(!${left}.equals(${right}))`;
+    }
+
     protected override renderPredicateDivision(left: string, right: string): string {
         return `predicateDivide(${left}, ${right})`;
     }
@@ -1568,13 +1630,64 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
         return [`${this.renderContext(t)}.${t.escapedName}`];
     }
 
+    private getPredicateBoxedTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "Boolean";
+            }
+
+            case "text": {
+                return "String";
+            }
+
+            default: {
+                return "Long";
+            }
+        }
+    }
+
+    private renderPredicateFunctionInterfaces(context: OutputModelObjects.PredicateContext): Lines {
+        const arities = new Set<number>();
+        for (const functionInfo of context.functions) {
+            arities.add(functionInfo.parameters.length);
+        }
+
+        const result: Lines = [];
+        const sortedArities = [...arities].sort((left, right) => {
+            return left - right;
+        });
+        for (const arity of sortedArities) {
+            const typeParameters = new Array<string>();
+            const parameters = new Array<string>();
+            for (let i = 1; i <= arity; i++) {
+                typeParameters.push(`A${i}`);
+                parameters.push(`A${i} p${i}`);
+            }
+            typeParameters.push("R");
+
+            result.push(
+                `@FunctionalInterface`,
+                `public interface PredicateFunction${arity}<${typeParameters.join(", ")}> {`,
+                `\tR apply(${parameters.join(", ")});`,
+                `}`,
+                ``,
+            );
+        }
+
+        return result;
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const result: Lines = [`public static class ${this.getPredicateContextTypeName(recognizerName)} {`];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "Boolean" : "Long";
+            const type = this.getPredicateBoxedTypeName(variable.type);
             result.push(`\tpublic ${type} ${field};`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`\tpublic ${this.renderPredicateFunctionType(functionInfo)} ${field};`);
         }
         result.push(`}`, ``);
 
@@ -1586,6 +1699,13 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
             `private static <T> T predicateValue(T value, String name) {`,
             `\tif (value == null) {`,
             `\t\tthrow new IllegalStateException(${this.renderPredicateMissingMessage("name")});`,
+            `\t}`,
+            `\treturn value;`,
+            `}`,
+            ``,
+            `private static <T> T predicateFunction(T value, String name) {`,
+            `\tif (value == null) {`,
+            `\t\tthrow new IllegalStateException(${this.renderPredicateMissingFunctionMessage("name")});`,
             `\t}`,
             `\treturn value;`,
             `}`,
@@ -1621,6 +1741,7 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
         if (parser.predicateContext) {
             const contextType = this.getPredicateContextTypeName(parser.name);
             body.push(`public ${contextType} predicateContext = new ${contextType}();`, ``);
+            this.append(body, this.renderPredicateFunctionInterfaces(parser.predicateContext));
             this.append(body, this.renderPredicateContextType(parser.name, parser.predicateContext));
         }
 
@@ -1708,6 +1829,7 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
         if (lexer.predicateContext) {
             const contextType = this.getPredicateContextTypeName(lexer.name);
             body.push(`public ${contextType} predicateContext = new ${contextType}();`, ``);
+            this.append(body, this.renderPredicateFunctionInterfaces(lexer.predicateContext));
             this.append(body, this.renderPredicateContextType(lexer.name, lexer.predicateContext));
         }
 

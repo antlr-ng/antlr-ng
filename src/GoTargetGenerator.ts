@@ -18,7 +18,7 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
     public static readonly languageSpecifiers = ["go", "golang"];
 
     public readonly id = "generator.default.go";
-    public readonly version = "2.0.0";
+    public readonly version = "3.0.0";
 
     public readonly language = GoTargetGenerator.language;
     public readonly languageSpecifiers = GoTargetGenerator.languageSpecifiers;
@@ -1671,10 +1671,53 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
     protected override renderPredicateVariableValidation(variable: OutputModelObjects.PredicateVariableRef): string {
         const field = this.getPredicateFieldName(variable.name);
         const local = this.getPredicateLocalName(variable.name);
-        const helper = variable.type === "boolean" ? "predicateBooleanValue" : "predicateNumberValue";
+        let helper: string;
+        switch (variable.type) {
+            case "boolean": {
+                helper = "predicateBooleanValue";
+
+                break;
+            }
+
+            case "text": {
+                helper = "predicateTextValue";
+
+                break;
+            }
+
+            default: {
+                helper = "predicateNumberValue";
+
+                break;
+            }
+        }
 
         return `${local} := p.${helper}(p.PredicateContext.${field}, ` +
             `${this.getTargetStringLiteralFromString(variable.name)})`;
+    }
+
+    protected override renderPredicateFunctionValidation(call: OutputModelObjects.PredicateFunctionCall): string {
+        const field = this.getPredicateFieldName(call.name);
+        const local = this.getPredicateLocalName(call.name);
+        const helper = `${this.invariants.recognizerName}PredicateFunction${call.arguments.length}`;
+
+        return `${local} := ${helper}(p.PredicateContext.${field}, ` +
+            `${this.getTargetStringLiteralFromString(call.name)})`;
+    }
+
+    protected override renderPredicateFunctionType(functionInfo: OutputModelObjects.PredicateFunction): string {
+        const parameterTypes = functionInfo.parameters.map((type) => {
+            return this.getPredicateTypeName(type);
+        });
+
+        return `func(${parameterTypes.join(", ")}) ${this.getPredicateTypeName(functionInfo.returnType)}`;
+    }
+
+    protected override renderPredicateFunctionCall(call: OutputModelObjects.PredicateFunctionCall,
+        argumentsList: string[]): string {
+        const local = this.getPredicateLocalName(call.name);
+
+        return `${local}(${argumentsList.join(", ")})`;
     }
 
     protected override renderPredicateDivision(left: string, right: string): string {
@@ -2033,6 +2076,22 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
     }
 
+    private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
+        switch (type) {
+            case "boolean": {
+                return "bool";
+            }
+
+            case "text": {
+                return "string";
+            }
+
+            default: {
+                return "int64";
+            }
+        }
+    }
+
     private renderPredicateContextType(recognizerName: string,
         context: OutputModelObjects.PredicateContext): Lines {
         const typeName = this.getPredicateContextTypeName(recognizerName);
@@ -2042,16 +2101,21 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
         ];
         for (const variable of context.variables) {
             const field = this.getPredicateFieldName(variable.name);
-            const type = variable.type === "boolean" ? "*bool" : "*int64";
+            const type = `*${this.getPredicateTypeName(variable.type)}`;
             result.push(`\t${field} ${type}`);
+        }
+        for (const functionInfo of context.functions) {
+            const field = this.getPredicateFieldName(functionInfo.name);
+            result.push(`\t${field} ${this.renderPredicateFunctionType(functionInfo)}`);
         }
         result.push(`}`, ``);
 
         return result;
     }
 
-    private renderPredicateSupport(recognizerName: string): Lines {
-        return [
+    private renderPredicateSupport(recognizerName: string,
+        context: OutputModelObjects.PredicateContext): Lines {
+        const result: Lines = [
             `func (p *${recognizerName}) predicateNumberValue(value *int64, name string) int64 {`,
             `\tif value == nil {`,
             `\t\tpanic(${this.renderPredicateMissingMessage("name")})`,
@@ -2066,6 +2130,13 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
             `\treturn *value`,
             `}`,
             ``,
+            `func (p *${recognizerName}) predicateTextValue(value *string, name string) string {`,
+            `\tif value == nil {`,
+            `\t\tpanic(${this.renderPredicateMissingMessage("name")})`,
+            `\t}`,
+            `\treturn *value`,
+            `}`,
+            ``,
             `func (p *${recognizerName}) predicateDivide(left, right int64) int64 {`,
             `\tif right == 0 {`,
             `\t\tpanic(${this.predicateDivisionByZeroLiteral()})`,
@@ -2074,6 +2145,39 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
             `}`,
             ``,
         ];
+
+        const arities = new Set<number>();
+        for (const functionInfo of context.functions) {
+            arities.add(functionInfo.parameters.length);
+        }
+
+        const sortedArities = [...arities].sort((left, right) => {
+            return left - right;
+        });
+        for (const arity of sortedArities) {
+            const typeParameters = new Array<string>();
+            const argumentTypes = new Array<string>();
+            for (let i = 1; i <= arity; i++) {
+                typeParameters.push(`A${i} any`);
+                argumentTypes.push(`A${i}`);
+            }
+            typeParameters.push("R any");
+
+            const helperName = `${recognizerName}PredicateFunction${arity}`;
+            const argumentTypesText = argumentTypes.join(", ");
+            result.push(
+                `func ${helperName}[${typeParameters.join(", ")}](value func(${argumentTypesText}) R, name string) ` +
+                `func(${argumentTypesText}) R {`,
+                `\tif value == nil {`,
+                `\t\tpanic(${this.renderPredicateMissingFunctionMessage("name")})`,
+                `\t}`,
+                `\treturn value`,
+                `}`,
+                ``,
+            );
+        }
+
+        return result;
     }
 
     private renderParser(parser: OutputModelObjects.Parser, namedActions: NamedActions): Lines {
@@ -2166,7 +2270,7 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
         );
 
         if (parser.predicateContext) {
-            this.append(result, this.renderPredicateSupport(parserName));
+            this.append(result, this.renderPredicateSupport(parserName, parser.predicateContext));
         }
 
         const members = namedActions.get("members");
@@ -2356,7 +2460,7 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
         );
 
         if (lexer.predicateContext) {
-            this.append(result, this.renderPredicateSupport(lexerName));
+            this.append(result, this.renderPredicateSupport(lexerName, lexer.predicateContext));
         }
 
         result.push(...this.renderConstants(`${lexerName} tokens`, `${lexerName} token`, lexerName,
