@@ -1,0 +1,10 @@
+.github
+.vscode
+tests/
+coverage/
+dist/*.map
+src/
+eslint.config.mjs
+tsconfig.json
+vitest.config.ts
+*.tgz

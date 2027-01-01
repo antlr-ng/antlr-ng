@@ -1,0 +1,33 @@
+{
+    "compilerOptions": {
+        "declaration": false,
+        "module": "Node16",
+        "target": "ES2022",
+        "lib": [
+            "ESNext",
+        ],
+        "moduleResolution": "Node16",
+        "resolveJsonModule": true,
+        "noEmit": true,
+        "removeComments": false,
+        "noImplicitAny": true,
+        "noImplicitOverride": false,
+        "sourceMap": true,
+        "inlineSources": true,
+        "isolatedModules": false,
+        "allowSyntheticDefaultImports": true,
+        "strictNullChecks": true,
+        "strict": true,
+        "types": [
+            "node",
+        ],
+        "skipLibCheck": true,
+    },
+    "include": [
+        "**/*.ts",
+        "../src/**/*.ts",
+    ],
+    "exclude": [
+        "node_modules",
+    ],
+}
