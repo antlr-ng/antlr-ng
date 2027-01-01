@@ -199,7 +199,118 @@ export const parserTestCases: ITargetTestCase[] = [
     }),
 ];
 
-export const targetTestCases: ITargetTestCase[] = [...lexerTestCases, ...parserTestCases];
+/** A grammar with optional, star and plus loops, whose decisions get FIRST set guards (TestPredictionGuard). */
+export const guardGrammar = `grammar T;
+start: optionalRule suffix starRule suffix plusRule suffix EOF;
+optionalRule: ID argument?;
+starRule: ID argument*;
+plusRule: ID argument+;
+argument: (LP | LB | LC) A (RP | RB | RC);
+suffix: LP B RP | SEMI;
+ID: 'i'; A: 'a'; B: 'b'; LP: '('; LB: '['; LC: '{'; RP: ')'; RB: ']'; RC: '}'; SEMI: ';';
+WS: [ \\t\\r\\n]+ -> skip;
+`;
+
+/** A guarded star loop, whose error recovery must not change (TestPredictionGuard). */
+export const guardRecoveryGrammar = `grammar T;
+start: A item* A EOF;
+item: A B C;
+A: 'a'; B: 'b'; C: 'c'; D: 'd'; WS: [ \\t\\r\\n]+ -> skip;
+`;
+
+const guardCase = (name: string, grammar: string, input: string, errors: string): ITargetTestCase => {
+    return {
+        name,
+        grammars: [{ name: "T.g4", content: grammar }],
+        lexerName: "TLexer",
+        parserName: "TParser",
+        startRule: "start",
+        input,
+        output: "",
+        errors,
+    };
+};
+
+/** Parser tests for the prediction guards, taken from TestPredictionGuard. */
+export const predictionGuardTestCases: ITargetTestCase[] = [
+    guardCase("PredictionGuard-1", guardGrammar, "i;i;i(a);", ""),
+    guardCase("PredictionGuard-2", guardGrammar, "i(a);i(a);i(a)(a);", ""),
+    guardCase("PredictionGuard-3", guardGrammar, "i;i(a)(a);i(a);", ""),
+    guardCase("PredictionGuard-4", guardGrammar, "i[a}(b)i{a](b)i(a)[a]{a};", ""),
+    guardCase("PredictionGuard-5", guardGrammar, "i;i;i;", "line 1:5 mismatched input ';' expecting {'(', '[', '{'}\n"),
+    guardCase("PredictionGuard-6", guardGrammar, "i(a;i;i(a);", "line 1:3 missing {')', ']', '}'} at ';'\n"),
+    ...[
+        ["aa", ""],
+        ["aabca", ""],
+        ["aaca", "line 1:2 no viable alternative at input 'ac'\n"],
+        ["aabcaabc", "line 1:5 no viable alternative at input 'aa'\n"],
+        ["ad", "line 1:1 mismatched input 'd' expecting 'a'\n"],
+    ].map(([input, errors]) => {
+        return guardCase(`PredictionGuardRecovery-${input}`, guardRecoveryGrammar, input, errors);
+    }),
+];
+
+/** Parser tests with imported grammars, taken from TestCompositeGrammarExecution. */
+export const compositeTestCases: ITargetTestCase[] = [
+    {
+        name: "ImportLeftRecursiveGrammar",
+        grammars: [
+            {
+                name: "Java.g4",
+                content: "grammar Java;\n" +
+                    "e : '(' e ')'\n" +
+                    "  | e '=' e\n" +
+                    "  | ID\n" +
+                    "  ;\n" +
+                    "ID : [a-z]+ ;\n",
+                library: true,
+            },
+            {
+                name: "T.g4",
+                content: "grammar T;\n" +
+                    "import Java;\n" +
+                    "s : e ;\n",
+            },
+        ],
+        lexerName: "TLexer",
+        parserName: "TParser",
+        startRule: "s",
+        input: "a=b",
+        output: "",
+        errors: "",
+    },
+    {
+        name: "CircularGrammarInclusion",
+        grammars: [
+            {
+                name: "G1.g4",
+                content: "grammar G1;\n" +
+                    "import  G2;\n" +
+                    "r : 'R1';",
+                library: true,
+            },
+            {
+                name: "G2.g4",
+                content: "grammar G2;\n" +
+                    "import  G1;\n" +
+                    "r : 'R2';",
+            },
+        ],
+        lexerName: "G2Lexer",
+        parserName: "G2Parser",
+        startRule: "r",
+        input: "R2",
+        output: "",
+        errors: "",
+    },
+];
+
+export const targetTestCases: ITargetTestCase[] = [
+    ...lexerTestCases,
+    ...parserTestCases,
+    ...predictionGuardTestCases,
+    ...compositeTestCases,
+];
 
 /**
  * Renders the test driver of a target for the given test case.

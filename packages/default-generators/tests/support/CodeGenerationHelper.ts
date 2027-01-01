@@ -29,6 +29,9 @@ export interface IGenerationResult {
 export interface IGrammarSource {
     name: string;
     content: string;
+
+    /** An imported grammar, which is only made available to the tool, but not processed itself. */
+    library?: boolean;
 }
 
 export const tsGenerator = new TypeScriptTargetGenerator(false);
@@ -69,7 +72,9 @@ export const generate = (grammars: IGrammarSource[] | string, options?: Partial<
         for (const source of sources) {
             const path = join(workDir, source.name);
             fileSystem.writeFileSync(path, source.content);
-            grammarFiles.push(path);
+            if (!source.library) {
+                grammarFiles.push(path);
+            }
         }
 
         const config = defineConfig({

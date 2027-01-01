@@ -13,8 +13,10 @@ import { join } from "node:path";
 
 import { fileSystem } from "../support/TestHelper.js";
 import { ToolTestUtils } from "../support/ToolTestUtils.js";
+import { compositeTestCases } from "../targets/TargetTestCases.js";
 
-describe("Composite grammar execution", () => {
+// The tests capture the console, so they must not run concurrently.
+describe("Composite grammar execution", { concurrent: false }, () => {
     it("testImportLargeGrammar", async () => {
         const tempDir = mkdtempSync(join(tmpdir(), "AntlrComposite-"));
         mkdirSync(tempDir, { recursive: true });
@@ -51,69 +53,17 @@ describe("Composite grammar execution", () => {
         }
     });
 
-    it("testImportLeftRecursiveGrammar", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrComposite-"));
-        mkdirSync(tempDir, { recursive: true });
-
-        try {
-            const slave =
-                "grammar Java;\n" +
-                "e : '(' e ')'\n" +
-                "  | e '=' e\n" +
-                "  | ID\n" +
-                "  ;\n" +
-                "ID : [a-z]+ ;\n";
-            const master =
-                "grammar T;\n" +
-                "import Java;\n" +
-                "s : e ;\n";
-
-            fileSystem.mkdirSync(tempDir, { recursive: true });
-            fileSystem.writeFileSync(join(tempDir, "Java.g4"), slave);
-
-            const originalLog = console.log;
+    // These tests run with all targets (see tests/targets).
+    for (const testCase of compositeTestCases) {
+        it(testCase.name, async () => {
+            const tempDir = mkdtempSync(join(tmpdir(), "AntlrComposite-"));
             try {
-                let output = "";
-                console.log = (str) => {
-                    output += str;
-                };
-
-                const queue = await ToolTestUtils.execParser("T.g4", master, "TParser", "TLexer", "s", "a=b", false,
-                    false, tempDir);
-                expect(output).toBe("");
-                expect(queue.errors).toHaveLength(0);
+                const output = await ToolTestUtils.execTestCase(testCase, tempDir);
+                expect(output.output).toBe(testCase.output);
+                expect(output.error).toBe(testCase.errors);
             } finally {
-                console.log = originalLog;
+                rmSync(tempDir, { recursive: true });
             }
-        } finally {
-            rmSync(tempDir, { recursive: true });
-            fileSystem.rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testCircularGrammarInclusion", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrComposite-"));
-        mkdirSync(tempDir, { recursive: true });
-
-        try {
-            const g1 =
-                "grammar G1;\n" +
-                "import  G2;\n" +
-                "r : 'R1';";
-
-            const g2 =
-                "grammar G2;\n" +
-                "import  G1;\n" +
-                "r : 'R2';";
-
-            fileSystem.mkdirSync(tempDir, { recursive: true });
-            fileSystem.writeFileSync(join(tempDir, "G1.g4"), g1);
-            const queue = await ToolTestUtils.execParser("G2.g4", g2, "G2Parser", "G2Lexer", "r", "R2", false, false,
-                tempDir);
-            expect(queue.errors).toHaveLength(0);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-            fileSystem.rmSync(tempDir, { recursive: true });
-        }
-    });
+        });
+    }
 });

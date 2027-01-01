@@ -24,17 +24,7 @@ import { SwiftTargetGenerator } from "../../src/SwiftTargetGenerator.js";
 import { TypeScriptTargetGenerator } from "../../src/TypeScriptTargetGenerator.js";
 import { ToolTestUtils } from "../support/ToolTestUtils.js";
 import { generateParserCode } from "../support/TestHelper.js";
-
-const guardGrammar = `grammar T;
-start: optionalRule suffix starRule suffix plusRule suffix EOF;
-optionalRule: ID argument?;
-starRule: ID argument*;
-plusRule: ID argument+;
-argument: (LP | LB | LC) A (RP | RB | RC);
-suffix: LP B RP | SEMI;
-ID: 'i'; A: 'a'; B: 'b'; LP: '('; LB: '['; LC: '{'; RP: ')'; RB: ']'; RC: '}'; SEMI: ';';
-WS: [ \\t\\r\\n]+ -> skip;
-`;
+import { guardGrammar, guardRecoveryGrammar, predictionGuardTestCases } from "../targets/TargetTestCases.js";
 
 /**
  * Generates a parser for the given target without writing any files.
@@ -308,13 +298,7 @@ describe("TestPredictionGuard", () => {
     });
 
     it("keeps diagnostics and recovered parse trees unchanged", async () => {
-        const grammar = `grammar T;
-            start: A item* A EOF;
-            item: A B C;
-            A: 'a'; B: 'b'; C: 'c'; D: 'd'; WS: [ \\t\\r\\n]+ -> skip;
-        `;
-
-        const code = generateParser(new TypeScriptTargetGenerator(false), grammar);
+        const code = generateParser(new TypeScriptTargetGenerator(false), guardRecoveryGrammar);
         expect(code).toContain("numberOfSyntaxErrors");
         expect(code).toContain("adaptivePredict");
 
@@ -328,8 +312,8 @@ describe("TestPredictionGuard", () => {
 
         const tempDir = mkdtempSync(join(tmpdir(), "AntlrPredictionGuardInvalid-"));
         try {
-            const guardedOptions = ToolTestUtils.createOptionsForToolTests("T.g4", grammar, "TParser", "TLexer",
-                false, false, "start", "", false, false);
+            const guardedOptions = ToolTestUtils.createOptionsForToolTests("T.g4", guardRecoveryGrammar, "TParser",
+                "TLexer", false, false, "start", "", false, false);
             const forcedOptions = { ...guardedOptions, forceAtn: true };
             const [guardedLexer, guardedParser] = await ToolTestUtils.setupRecognizers(guardedOptions,
                 join(tempDir, "guarded"));
@@ -355,6 +339,23 @@ describe("TestPredictionGuard", () => {
             }
         } finally {
             rmSync(tempDir, { recursive: true });
+        }
+    });
+
+    // These tests run with all targets (see tests/targets). They capture the console, so they must not run
+    // concurrently.
+    describe("target test cases", { concurrent: false }, () => {
+        for (const testCase of predictionGuardTestCases) {
+            it(testCase.name, async () => {
+                const tempDir = mkdtempSync(join(tmpdir(), "AntlrPredictionGuardExec-"));
+                try {
+                    const output = await ToolTestUtils.execTestCase(testCase, tempDir);
+                    expect(output.output).toBe(testCase.output);
+                    expect(output.error).toBe(testCase.errors);
+                } finally {
+                    rmSync(tempDir, { recursive: true });
+                }
+            });
         }
     });
 });
