@@ -23,9 +23,10 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      # The dev dependency points to a sibling antlr-ng checkout.
+      # The dev dependency points to a sibling antlr-ng checkout. The dev branch contains the predicate expression
+      # API required by generator 2.0.
       - name: Check out antlr-ng
-        run: git clone --depth 1 https://github.com/antlr-ng/antlr-ng.git ../antlr-ng
+        run: git clone --branch dev --depth 1 https://github.com/antlr-ng/antlr-ng.git ../antlr-ng
 
       - name: Build antlr-ng
         working-directory: ../antlr-ng
@@ -50,9 +51,10 @@ jobs:
         with:
           node-version: 22.x
 
-      # The dev dependency points to a sibling antlr-ng checkout.
+      # The dev dependency points to a sibling antlr-ng checkout. The dev branch contains the predicate expression
+      # API required by generator 2.0.
       - name: Check out antlr-ng
-        run: git clone --depth 1 https://github.com/antlr-ng/antlr-ng.git ../antlr-ng
+        run: git clone --branch dev --depth 1 https://github.com/antlr-ng/antlr-ng.git ../antlr-ng
 
       - name: Build antlr-ng
         working-directory: ../antlr-ng
