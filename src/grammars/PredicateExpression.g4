@@ -57,10 +57,15 @@ unary
 
 primary
     : NUMBER
-    | IDENT
+    | TEXT
+    | IDENT ( LPAREN arguments? RPAREN )?
     | TRUE
     | FALSE
     | LPAREN expression RPAREN
+    ;
+
+arguments
+    : expression ( COMMA expression )*
     ;
 
 AND                     : 'and' | '∧' ;
@@ -82,8 +87,10 @@ STAR                    : '*' ;
 SLASH                   : '/' ;
 LPAREN                  : '(' ;
 RPAREN                  : ')' ;
+COMMA                   : ',' ;
 
 NUMBER                  : [0-9]+ ;
+TEXT                    : '"' ( '\\' [btnfr"\\] | ~["\\\r\n] )* '"' ;
 IDENT                   : [\p{ID_Start}_] [\p{ID_Continue}]* ;
 
 WS                      : [ \t\r\n]+ -> skip ;

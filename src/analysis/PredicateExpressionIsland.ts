@@ -20,7 +20,9 @@ import type { PredicateExpressionNode } from "./PredicateExpressionNode.js";
 import { PredicateBooleanLiteral } from "./PredicateBooleanLiteral.js";
 import { PredicateExpressionErrorListener } from "./PredicateExpressionErrorListener.js";
 import { PredicateExpressionSourceLocation } from "./PredicateExpressionSourceLocation.js";
+import { PredicateFunctionCall } from "./PredicateFunctionCall.js";
 import { PredicateNumberLiteral } from "./PredicateNumberLiteral.js";
+import { PredicateTextLiteral } from "./PredicateTextLiteral.js";
 import { PredicateUnaryExpression } from "./PredicateUnaryExpression.js";
 import { PredicateVariableRef } from "./PredicateVariableRef.js";
 
@@ -282,10 +284,25 @@ export class PredicateExpressionIsland {
                 PredicateExpressionIsland.getPosition(start, number.symbol));
         }
 
+        const text = context.TEXT();
+        if (text !== null) {
+            return new PredicateTextLiteral(PredicateExpressionIsland.decodeTextLiteral(text.symbol),
+                PredicateExpressionIsland.getPosition(start, text.symbol));
+        }
+
         const ident = context.IDENT();
         if (ident !== null) {
-            return new PredicateVariableRef(ident.getText(),
-                PredicateExpressionIsland.getPosition(start, ident.symbol));
+            const position = PredicateExpressionIsland.getPosition(start, ident.symbol);
+            if (context.LPAREN() !== null) {
+                const argumentsContext = context.arguments();
+                const argumentsList = argumentsContext?.expression().map((expression) => {
+                    return PredicateExpressionIsland.convertExpression(expression, start);
+                }) ?? [];
+
+                return new PredicateFunctionCall(ident.getText(), argumentsList, position);
+            }
+
+            return new PredicateVariableRef(ident.getText(), position);
         }
 
         const trueToken = context.TRUE();
@@ -305,6 +322,58 @@ export class PredicateExpressionIsland {
         }
 
         throw new Error("Unexpected predicate expression primary");
+    }
+
+    private static decodeTextLiteral(token: Token): string {
+        const text = token.text ?? "";
+
+        let result = "";
+        for (let i = 1; i < text.length - 1; i++) {
+            const codePoint = text.codePointAt(i)!;
+            if (codePoint !== 0x5C) {
+                result += String.fromCodePoint(codePoint);
+                if (codePoint > 0xFFFF) {
+                    i++;
+                }
+
+                continue;
+            }
+
+            i++;
+            switch (text.charAt(i)) {
+                case "b": {
+                    result += "\b";
+                    break;
+                }
+
+                case "f": {
+                    result += "\f";
+                    break;
+                }
+
+                case "n": {
+                    result += "\n";
+                    break;
+                }
+
+                case "r": {
+                    result += "\r";
+                    break;
+                }
+
+                case "t": {
+                    result += "\t";
+                    break;
+                }
+
+                default: {
+                    result += text.charAt(i);
+                    break;
+                }
+            }
+        }
+
+        return result;
     }
 
     private static getPosition(start: IPredicateSourcePosition, token: Token): IPredicateExpressionPosition {
