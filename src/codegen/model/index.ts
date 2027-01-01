@@ -102,7 +102,10 @@ export { PredicateContext, type IPredicateContextParameters } from "./PredicateC
 export {
     PredicateExpressionNode, type PredicateBinaryOperator, type PredicateType, type PredicateUnaryOperator,
 } from "./PredicateExpression.js";
+export { PredicateFunction, type IPredicateFunctionParameters } from "./PredicateFunction.js";
+export { PredicateFunctionCall } from "./PredicateFunctionCall.js";
 export { PredicateNumberLiteral } from "./PredicateNumberLiteral.js";
+export { PredicateTextLiteral } from "./PredicateTextLiteral.js";
 export { PredicateUnaryExpression } from "./PredicateUnaryExpression.js";
 export { PredicateVariable, type IPredicateVariableParameters } from "./PredicateVariable.js";
 export { PredicateVariableRef } from "./PredicateVariableRef.js";

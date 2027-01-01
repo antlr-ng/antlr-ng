@@ -14,7 +14,10 @@ import type { ParserFile } from "../../src/codegen/model/ParserFile.js";
 import { PredicateBinaryExpression } from "../../src/codegen/model/PredicateBinaryExpression.js";
 import { PredicateBooleanLiteral } from "../../src/codegen/model/PredicateBooleanLiteral.js";
 import { PredicateExpressionNode } from "../../src/codegen/model/PredicateExpression.js";
+import { PredicateFunction } from "../../src/codegen/model/PredicateFunction.js";
+import { PredicateFunctionCall } from "../../src/codegen/model/PredicateFunctionCall.js";
 import { PredicateNumberLiteral } from "../../src/codegen/model/PredicateNumberLiteral.js";
+import { PredicateTextLiteral } from "../../src/codegen/model/PredicateTextLiteral.js";
 import { PredicateUnaryExpression } from "../../src/codegen/model/PredicateUnaryExpression.js";
 import { PredicateVariableRef } from "../../src/codegen/model/PredicateVariableRef.js";
 import { PrecedencePredicate } from "../../src/codegen/model/PrecedencePredicate.js";
@@ -247,15 +250,77 @@ describe("Predicate output model", () => {
         })).toBe(true);
     });
 
+    it("builds text literals and text equality operators", () => {
+        const g = processGrammar(
+            "parser grammar P;\n" +
+            "tokens { A, B }\n" +
+            "a : {mode = \"fast\"}? A\n" +
+            "  | {label <> \"slow\"}? B\n" +
+            "  ;\n");
+        const parser = buildParserModel(g).parser;
+        const predicates = getRuleSemPreds(parser, "a");
+        const equal = predicates[0].expression as PredicateBinaryExpression;
+
+        expect(equal).toBeInstanceOf(PredicateBinaryExpression);
+        expect(equal.operator).toBe("textEqual");
+        expect(equal.left).toBeInstanceOf(PredicateVariableRef);
+        expect((equal.left as PredicateVariableRef).type).toBe("text");
+        expect(equal.right).toBeInstanceOf(PredicateTextLiteral);
+        expect((equal.right as PredicateTextLiteral).value).toBe("fast");
+
+        const notEqual = predicates[1].expression as PredicateBinaryExpression;
+        expect(notEqual).toBeInstanceOf(PredicateBinaryExpression);
+        expect(notEqual.operator).toBe("textNotEqual");
+        expect(notEqual.right).toBeInstanceOf(PredicateTextLiteral);
+        expect((notEqual.right as PredicateTextLiteral).value).toBe("slow");
+    });
+
+    it("builds function calls and lists context members in order of first use", () => {
+        const g = processGrammar(
+            "parser grammar P;\n" +
+            "tokens { A, B, C }\n" +
+            "a : {flag}? A\n" +
+            "  | {isReady(\"x\", 2)}? B\n" +
+            "  | {check(flag)}? C\n" +
+            "  ;\n");
+        const parser = buildParserModel(g).parser;
+
+        expect(parser.predicateContext!.variables.map((variable) => {
+            return [variable.name, variable.type];
+        })).toEqual([["flag", "boolean"]]);
+        expect(parser.predicateContext!.functions.map((fn) => {
+            return [fn.name, fn.parameters, fn.returnType];
+        })).toEqual([
+            ["isReady", ["text", "number"], "boolean"],
+            ["check", ["boolean"], "boolean"],
+        ]);
+
+        const predicates = getRuleSemPreds(parser, "a");
+        const call = predicates[1].expression as PredicateFunctionCall;
+        expect(call).toBeInstanceOf(PredicateFunctionCall);
+        expect(call.name).toBe("isReady");
+        expect(call.type).toBe("boolean");
+        expect(call.arguments).toHaveLength(2);
+        expect(call.arguments[0]).toBeInstanceOf(PredicateTextLiteral);
+        expect((call.arguments[0] as PredicateTextLiteral).value).toBe("x");
+        expect(call.arguments[1]).toBeInstanceOf(PredicateNumberLiteral);
+        expect((call.arguments[1] as PredicateNumberLiteral).text).toBe("2");
+    });
+
     it("exports the predicate model through OutputModelObjects", () => {
         const type: OutputModelObjects.PredicateType = "boolean";
+        const operator: OutputModelObjects.PredicateBinaryOperator = "textEqual";
         expect(type).toBe("boolean");
+        expect(operator).toBe("textEqual");
         expect(OutputModelObjects.PredicateContext).toBeDefined();
         expect(OutputModelObjects.PredicateVariable).toBeDefined();
         expect(OutputModelObjects.PredicateExpressionNode).toBe(PredicateExpressionNode);
         expect(OutputModelObjects.PredicateNumberLiteral).toBeDefined();
         expect(OutputModelObjects.PredicateBooleanLiteral).toBeDefined();
+        expect(OutputModelObjects.PredicateTextLiteral).toBe(PredicateTextLiteral);
         expect(OutputModelObjects.PredicateVariableRef).toBeDefined();
+        expect(OutputModelObjects.PredicateFunctionCall).toBe(PredicateFunctionCall);
+        expect(OutputModelObjects.PredicateFunction).toBe(PredicateFunction);
         expect(OutputModelObjects.PredicateUnaryExpression).toBeDefined();
         expect(OutputModelObjects.PredicateBinaryExpression).toBeDefined();
         expect(OutputModelObjects.PrecedencePredicate).toBeDefined();

@@ -17,6 +17,8 @@ export type PredicateBinaryOperator =
     | "divide"
     | "equal"
     | "notEqual"
+    | "textEqual"
+    | "textNotEqual"
     | "less"
     | "lessEqual"
     | "greater"

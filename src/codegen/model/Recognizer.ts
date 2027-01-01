@@ -72,7 +72,7 @@ export abstract class Recognizer extends OutputModelObject {
 
         const semantics = g.predicateSemantics;
         if (semantics && semantics.expressions.size > 0) {
-            this.predicateContext = PredicateModelBuilder.buildContext(semantics.variables);
+            this.predicateContext = PredicateModelBuilder.buildContext(semantics);
         }
 
         if (g.getOptionString("superClass")) {

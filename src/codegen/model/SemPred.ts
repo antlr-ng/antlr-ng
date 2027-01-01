@@ -61,7 +61,7 @@ export class SemPred extends Action {
                 const semantics = factory.grammar.predicateSemantics;
                 const info = semantics?.expressions.get(ast);
                 if (semantics && info) {
-                    this.expression = PredicateModelBuilder.buildExpression(info.expression, semantics.variables);
+                    this.expression = PredicateModelBuilder.buildExpression(info.expression, semantics);
                 }
             }
 

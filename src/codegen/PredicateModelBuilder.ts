@@ -10,14 +10,22 @@ import { PredicateBooleanLiteral as AnalysisPredicateBooleanLiteral } from "../a
 import type {
     PredicateExpressionNode as AnalysisPredicateExpressionNode
 } from "../analysis/PredicateExpressionNode.js";
+import {
+    PredicateFunctionCall as AnalysisPredicateFunctionCall
+} from "../analysis/PredicateFunctionCall.js";
 import { PredicateNumberLiteral as AnalysisPredicateNumberLiteral } from "../analysis/PredicateNumberLiteral.js";
+import { PredicateTextLiteral as AnalysisPredicateTextLiteral } from "../analysis/PredicateTextLiteral.js";
 import { PredicateUnaryExpression as AnalysisPredicateUnaryExpression } from "../analysis/PredicateUnaryExpression.js";
 import { PredicateVariableRef as AnalysisPredicateVariableRef } from "../analysis/PredicateVariableRef.js";
+import type { IPredicateSemanticInfo } from "../semantics/IPredicateSemanticInfo.js";
 import { PredicateBinaryExpression } from "./model/PredicateBinaryExpression.js";
 import { PredicateBooleanLiteral } from "./model/PredicateBooleanLiteral.js";
 import { PredicateContext } from "./model/PredicateContext.js";
-import type { PredicateExpressionNode, PredicateType } from "./model/PredicateExpression.js";
+import type { PredicateExpressionNode } from "./model/PredicateExpression.js";
+import { PredicateFunction } from "./model/PredicateFunction.js";
+import { PredicateFunctionCall } from "./model/PredicateFunctionCall.js";
 import { PredicateNumberLiteral } from "./model/PredicateNumberLiteral.js";
+import { PredicateTextLiteral } from "./model/PredicateTextLiteral.js";
 import { PredicateUnaryExpression } from "./model/PredicateUnaryExpression.js";
 import { PredicateVariable } from "./model/PredicateVariable.js";
 import { PredicateVariableRef } from "./model/PredicateVariableRef.js";
@@ -25,31 +33,38 @@ import { PredicateVariableRef } from "./model/PredicateVariableRef.js";
 /** Converts analyzed predicate expressions into output model objects. */
 export class PredicateModelBuilder {
     /**
-     * Builds the predicate context of a recognizer from its inferred variables.
+     * Builds the predicate context of a recognizer from its inferred variables and functions.
      *
-     * @param variables The inferred variables and their types.
+     * @param semantics The inferred variables and functions of the recognizer.
      *
      * @returns The predicate context model.
      */
-    public static buildContext(variables: Map<string, PredicateType>): PredicateContext {
-        const list = new Array<PredicateVariable>();
-        for (const [name, type] of variables) {
-            list.push(new PredicateVariable({ name, type }));
+    public static buildContext(semantics: IPredicateSemanticInfo): PredicateContext {
+        const variables = new Array<PredicateVariable>();
+        for (const [name, type] of semantics.variables) {
+            variables.push(new PredicateVariable({ name, type }));
         }
 
-        return new PredicateContext({ variables: list });
+        const functions = new Array<PredicateFunction>();
+        for (const [name, info] of semantics.functions) {
+            functions.push(new PredicateFunction({
+                name, parameters: info.parameters, returnType: info.returnType,
+            }));
+        }
+
+        return new PredicateContext({ variables, functions });
     }
 
     /**
      * Converts an analyzed predicate expression into the output model.
      *
      * @param node The analyzed expression node.
-     * @param variables The inferred variables of the recognizer, used to type variable references.
+     * @param semantics The inferred variables and functions of the recognizer.
      *
      * @returns The predicate expression model node.
      */
     public static buildExpression(node: AnalysisPredicateExpressionNode,
-        variables: Map<string, PredicateType>): PredicateExpressionNode {
+        semantics: IPredicateSemanticInfo): PredicateExpressionNode {
         if (node instanceof AnalysisPredicateNumberLiteral) {
             return new PredicateNumberLiteral(node.text);
         }
@@ -58,8 +73,12 @@ export class PredicateModelBuilder {
             return new PredicateBooleanLiteral(node.value);
         }
 
+        if (node instanceof AnalysisPredicateTextLiteral) {
+            return new PredicateTextLiteral(node.value);
+        }
+
         if (node instanceof AnalysisPredicateVariableRef) {
-            const type = variables.get(node.name);
+            const type = semantics.variables.get(node.name);
             if (type === undefined) {
                 throw new Error(`No type found for predicate variable "${node.name}"`);
             }
@@ -67,15 +86,34 @@ export class PredicateModelBuilder {
             return new PredicateVariableRef(node.name, type);
         }
 
+        if (node instanceof AnalysisPredicateFunctionCall) {
+            const info = semantics.functions.get(node.name);
+            if (info === undefined) {
+                throw new Error(`No signature found for predicate function "${node.name}"`);
+            }
+
+            const argumentsList = node.arguments.map((argument) => {
+                return PredicateModelBuilder.buildExpression(argument, semantics);
+            });
+
+            return new PredicateFunctionCall(node.name, argumentsList, info.returnType);
+        }
+
         if (node instanceof AnalysisPredicateUnaryExpression) {
             return new PredicateUnaryExpression(node.operator,
-                PredicateModelBuilder.buildExpression(node.operand, variables));
+                PredicateModelBuilder.buildExpression(node.operand, semantics));
         }
 
         if (node instanceof AnalysisPredicateBinaryExpression) {
-            return new PredicateBinaryExpression(node.operator,
-                PredicateModelBuilder.buildExpression(node.left, variables),
-                PredicateModelBuilder.buildExpression(node.right, variables));
+            const left = PredicateModelBuilder.buildExpression(node.left, semantics);
+            const right = PredicateModelBuilder.buildExpression(node.right, semantics);
+            if ((node.operator === "equal" || node.operator === "notEqual") && node.operandType === "text") {
+                const operator = node.operator === "equal" ? "textEqual" : "textNotEqual";
+
+                return new PredicateBinaryExpression(operator, left, right);
+            }
+
+            return new PredicateBinaryExpression(node.operator, left, right);
         }
 
         throw new Error("Unexpected predicate expression node");
