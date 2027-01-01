@@ -11,7 +11,7 @@ import {
     antlrVersion, type CodePoint, GeneratorBase, type GrammarASTWithOptions,
     type IRenderFileParameters, type IRenderRecRuleAltStartActionParameters,
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
-    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
+    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects, type TestPredicateEntries,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -459,11 +459,9 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
     }
 
     public override renderTestFile({
-        grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
+        lexerName, parserName, parserStartRuleName, showDiagnosticErrors, profile, showDFA, predictionMode,
+        buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
-        this.rejectTestPredicateContext(predicateContext);
-
         const result: Lines = [
             `import Antlr4`,
             `import Foundation`,
@@ -495,9 +493,12 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
             `let lex = ${lexerName}(input)`,
             `let tokens = CommonTokenStream(lex)`,
         );
+        this.append(result, this.renderTestPredicateAssignments("lex", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             result.push(`let parser = try ${parserName}(tokens)`);
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
             if (showDiagnosticErrors) {
                 result.push(`parser.addErrorListener(DiagnosticErrorListener())`);
@@ -516,15 +517,15 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
                 result.push(`parser.setBuildParseTree(false)`);
             }
 
-            result.push(`let tree = try parser.${parserStartRuleName ?? ""}()`);
+            run.push(`let tree = try parser.${this.escapeIfNeeded(parserStartRuleName ?? "")}()`);
 
             if (profile) {
-                result.push(`print(profiler.getDecisionInfo().description)`);
+                run.push(`print(profiler.getDecisionInfo().description)`);
             }
 
-            result.push(`try ParseTreeWalker.DEFAULT.walk(TreeShapeListener(), tree)`);
+            run.push(`try ParseTreeWalker.DEFAULT.walk(TreeShapeListener(), tree)`);
         } else {
-            result.push(
+            run.push(
                 `try tokens.fill()`,
                 `for t in tokens.getTokens() {`,
                 `    print(t)`,
@@ -532,8 +533,22 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
             );
 
             if (showDFA) {
-                result.push(`print(lex.getInterpreter().getDFA(Lexer.DEFAULT_MODE).toLexerString(), terminator: "")`);
+                run.push(`print(lex.getInterpreter().getDFA(Lexer.DEFAULT_MODE).toLexerString(), terminator: "")`);
             }
+        }
+
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`do {`);
+            this.append(result, run.map((line) => {
+                return `    ${line}`;
+            }));
+            result.push(
+                `} catch {`,
+                `    FileHandle.standardError.write(Data(("\\(error)" + "\\n").utf8))`,
+                `}`,
+            );
         }
 
         return this.finish(result);
@@ -1743,6 +1758,53 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
         return this.accessLevel ?? "public";
     }
 
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderValue = (value: boolean | number | string): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return String(value);
+                }
+
+                case "number": {
+                    return String(value);
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = entry.parameters.map((_, index) => {
+                    return `p${index}`;
+                });
+                const argumentsList = entry.parameters.map((_, index) => {
+                    return `String(describing: p${index})`;
+                }).join(` + ", " + `);
+                const print = entry.parameters.length === 0
+                    ? `print(${this.getTargetStringLiteralFromString(name + "()")})`
+                    : `print(${this.getTargetStringLiteralFromString(name + "(")} + ${argumentsList} + ")")`;
+
+                result.push(
+                    parameters.length > 0
+                        ? `${target} = { ${parameters.join(", ")} in`
+                        : `${target} = {`,
+                    `    ${print}`,
+                    `    return ${renderValue(entry.result)}`,
+                    `}`,
+                );
+            } else {
+                result.push(`${target} = ${renderValue(entry)}`);
+            }
+        }
+
+        return result;
+    }
+
     private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
         switch (type) {
             case "boolean": {
@@ -1777,8 +1839,10 @@ export class SwiftTargetGenerator extends PredicateGeneratorBase implements ITar
 
     private renderPredicateSupport(): Lines {
         return [
-            `\tprivate struct PredicateError: Error {`,
+            `\tprivate struct PredicateError: Error, CustomStringConvertible {`,
             `\t\tlet message: String`,
+            ``,
+            `\t\tvar description: String { return message }`,
             `\t}`,
             ``,
             `\tprivate func predicateValue<T>(_ value: T?, _ name: String) throws -> T {`,

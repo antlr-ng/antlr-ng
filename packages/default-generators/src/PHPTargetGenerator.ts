@@ -12,7 +12,7 @@ import {
     type IGetTargetStringLiteralFromANTLRStringLiteralParameters, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
-    OutputModelObjects,
+    OutputModelObjects, type TestPredicateEntries, type TestPredicateType,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -467,8 +467,6 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
         useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
-        this.rejectTestPredicateContext(predicateContext);
-
         const result: Lines = [
             `<?php`,
             ``,
@@ -523,18 +521,35 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
             );
         }
 
+        if (predicateContext !== undefined) {
+            result.push(
+                ``,
+                `$predicateArgument = static function (mixed $value): string {`,
+                `    if (\\is_bool($value)) {`,
+                `        return $value ? 'true' : 'false';`,
+                `    }`,
+                ``,
+                `    return (string)$value;`,
+                `};`,
+                ``,
+            );
+        }
+
         result.push(
             `$input = InputStream::fromPath($argv[1]);`,
             `$lexer = new ${lexerName}($input);`,
             `$lexer->addErrorListener(new ConsoleErrorListener());`,
             `$tokens = new CommonTokenStream($lexer);`,
         );
+        this.append(result, this.renderTestPredicateAssignments("$lexer", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             result.push(
                 `$parser = new ${parserName}($tokens);`,
                 `$parser->getInterpreter()->setPredictionMode(PredictionMode::${predictionMode});`,
             );
+            this.append(result, this.renderTestPredicateAssignments("$parser", predicateContext?.parser));
 
             if (!buildParseTree) {
                 result.push(`$parser->setBuildParseTree(false);`);
@@ -550,13 +565,13 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
                 result.push(`ParserATNSimulator::$traceAtnSimulation = true;`);
             }
 
-            result.push(
+            run.push(
                 `$tree = $parser->${parserStartRuleName ?? ""}();`,
                 ``,
                 `ParseTreeWalker::default()->walk(new TreeShapeListener(), $tree);`,
             );
         } else {
-            result.push(
+            run.push(
                 `$tokens->fill();`,
                 ``,
                 `foreach ($tokens->getAllTokens() as $token) {`,
@@ -565,8 +580,22 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
             );
 
             if (showDFA) {
-                result.push(`echo $lexer->getInterpreter()->getDFA(Lexer::DEFAULT_MODE)->toLexerString();`);
+                run.push(`echo $lexer->getInterpreter()->getDFA(Lexer::DEFAULT_MODE)->toLexerString();`);
             }
+        }
+
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`try {`);
+            this.append(result, run.map((line) => {
+                return `    ${line}`;
+            }));
+            result.push(
+                `} catch (\\Throwable $e) {`,
+                `    \\fwrite(\\STDERR, $e->getMessage() . \\PHP_EOL);`,
+                `}`,
+            );
         }
 
         return this.finish(result);
@@ -574,6 +603,11 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
 
     public override get charValueEscapeMap(): Map<CodePoint, string> {
         return this.escapeMap;
+    }
+
+    public override escapeIfNeeded(identifier: string): string {
+        // PHP identifiers are case-insensitive and `class` cannot be used as a constant name in any case either.
+        return this.reservedWords.has(identifier.toLowerCase()) ? this.escapeWord(identifier) : identifier;
     }
 
     public override getTargetStringLiteralFromANTLRStringLiteral(
@@ -1782,6 +1816,72 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
 
     protected override escapeCodePoint(codePoint: number): string {
         return `\\u{${codePoint.toString(16).toUpperCase()}}`;
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderType = (type: TestPredicateType): string => {
+            switch (type) {
+                case "boolean": {
+                    return "bool";
+                }
+
+                case "text": {
+                    return "string";
+                }
+
+                default: {
+                    return "int";
+                }
+            }
+        };
+
+        const renderValue = (value: boolean | number | string): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return value ? "true" : "false";
+                }
+
+                case "number": {
+                    return String(value);
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}->predicateContext->${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = entry.parameters.map((type, index) => {
+                    return `${renderType(type)} $p${index}`;
+                });
+                const argumentsList = entry.parameters.map((_, index) => {
+                    return `$predicateArgument($p${index})`;
+                }).join(` . ", " . `);
+                const print = entry.parameters.length === 0
+                    ? `echo ${this.getTargetStringLiteralFromString(name + "()")} . \\PHP_EOL;`
+                    : `echo ${this.getTargetStringLiteralFromString(name + "(")} . ${argumentsList} . ")" . ` +
+                    `\\PHP_EOL;`;
+                const resultType = typeof entry.result === "boolean"
+                    ? "bool"
+                    : (typeof entry.result === "number" ? "int" : "string");
+
+                result.push(
+                    `${target} = static function (${parameters.join(", ")}) use ($predicateArgument): ` +
+                    `${resultType} {`,
+                    `    ${print}`,
+                    `    return ${renderValue(entry.result)};`,
+                    `};`,
+                );
+            } else {
+                result.push(`${target} = ${renderValue(entry)};`);
+            }
+        }
+
+        return result;
     }
 
     private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {

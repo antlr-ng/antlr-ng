@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { ITargetGenerator } from "@antlr-ng/antlr-ng";
+import type { IGenerationOptions, ITargetGenerator } from "@antlr-ng/antlr-ng";
 
 import { generate } from "../support/CodeGenerationHelper.js";
 import type { ICompileTestCase } from "./CompileTestCases.js";
@@ -27,6 +27,9 @@ export interface ITargetDescriptor {
 
     /** The file name of the rendered test driver. */
     driverFileName: string;
+
+    /** Generation options, which this target needs in addition to the defaults. */
+    generationOptions?: Partial<IGenerationOptions>;
 }
 
 /** The outcome of a single test case in the container. */
@@ -127,7 +130,12 @@ export class TargetRunner {
     private static writeTestCase(target: ITargetDescriptor, testCase: ITargetTestCase | ICompileTestCase,
         caseDir: string): void {
         const predicateSyntax = "predicateSyntax" in testCase ? testCase.predicateSyntax : undefined;
-        const result = generate(testCase.grammars, { predicateSyntax }, (config) => {
+        const options: Partial<IGenerationOptions> = {
+            generateDeclarationFile: target.generator.needsDeclarationFile ?? false,
+            ...target.generationOptions,
+            predicateSyntax,
+        };
+        const result = generate(testCase.grammars, options, (config) => {
             config.generators = [target.generator];
         });
 

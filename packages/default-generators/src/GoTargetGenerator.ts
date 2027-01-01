@@ -9,7 +9,8 @@ import {
     antlrVersion, Character, type GrammarASTWithOptions, type IGenerationOptions,
     type IGetRecognizerFileNameParameters, type IRenderFileParameters, type IRenderRecRuleAltStartActionParameters,
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
-    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
+    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects, type TestPredicateEntries,
+    type TestPredicateType, type TestPredicateValue,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -454,49 +455,47 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
     }
 
     public override renderTestFile({
-        grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
+        lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA, predictionMode,
+        buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
-        this.rejectTestPredicateContext(predicateContext);
+        const imports: Lines = [`\t"fmt"`, `\t"os"`];
+        if (parserName !== undefined) {
+            imports.push(`\t"reflect"`);
+        }
 
-        const result: Lines = [];
-
-        result.push(
+        const result: Lines = [
             `package main`,
             ``,
             `import (`,
-            `\t"fmt"`,
-            `\t"os"`,
+            ...imports,
             ``,
             `\t"github.com/antlr4-go/antlr/v4"`,
-            `\t"test/parser"`,
             `)`,
-        );
+        ];
 
         if (parserName !== undefined) {
             result.push(
                 ``,
-                `import "reflect"`,
-                ``,
                 `type TreeShapeListener struct {`,
-                `\t*parser.Base${grammarName}Listener`,
+                `\t*antlr.BaseParseTreeListener`,
                 `}`,
                 ``,
                 `func NewTreeShapeListener() *TreeShapeListener {`,
                 `\treturn new(TreeShapeListener)`,
                 `}`,
                 ``,
-                `func (this *TreeShapeListener) EnterEveryRule(ctx antlr.ParserRuleContext) {`,
+                `func (l *TreeShapeListener) EnterEveryRule(ctx antlr.ParserRuleContext) {`,
                 `\tfor i := 0; i < ctx.GetChildCount(); i++ {`,
-                `\t\tchild := ctx.GetChild(i)`,
-                `\t\tparentR, ok := child.GetParent().(antlr.ParserRuleContext)`,
+                `\t\tparent, ok := ctx.GetChild(i).GetParent().(antlr.ParserRuleContext)`,
+                `\t\tif !ok {`,
+                `\t\t\tpanic("Invalid parse tree shape detected.")`,
+                `\t\t}`,
                 ``,
-                `\t\t// Have to use reflect here - we need to compare the underlying pointers, but we`,
-                `\t\t// do not know the types of the underlying structs, just that they will be the same`,
-                `\t\t// type.`,
-                `\t\tparPointer := reflect.ValueOf(parentR).Elem().Addr().Pointer()`,
+                `\t\t// The parent of a token node is the embedded base context, so compare the addresses of the`,
+                `\t\t// underlying structs instead of the interface values.`,
+                `\t\tparentPointer := reflect.ValueOf(parent).Elem().Addr().Pointer()`,
                 `\t\tctxPointer := reflect.ValueOf(ctx).Elem().Addr().Pointer()`,
-                `\t\tif !ok || parPointer != ctxPointer {`,
+                `\t\tif parentPointer != ctxPointer {`,
                 `\t\t\tpanic("Invalid parse tree shape detected.")`,
                 `\t\t}`,
                 `\t}`,
@@ -509,6 +508,17 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
             `func main() {`,
         );
 
+        if (predicateContext !== undefined) {
+            result.push(
+                `\tdefer func() {`,
+                `\t\tif r := recover(); r != nil {`,
+                `\t\t\tfmt.Fprintln(os.Stderr, r)`,
+                `\t\t}`,
+                `\t}()`,
+                ``,
+            );
+        }
+
         if (traceATN) {
             result.push(`\tantlr.ParserATNSimulatorTraceATNSim = true`);
         }
@@ -519,26 +529,28 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
             `\t\tfmt.Printf("Failed to find file: %v", err)`,
             `\t\treturn`,
             `\t}`,
-            `\tlexer := parser.New${lexerName}(input)`,
+            `\tlexer := New${lexerName}(input)`,
             `\tstream := antlr.NewCommonTokenStream(lexer, 0)`,
         );
+        this.append(result, this.renderTestPredicateAssignments("lexer", predicateContext?.lexer));
 
         if (parserName !== undefined) {
             result.push(
-                `\tp := parser.New${parserName}(stream)`,
-                `\tp.Interpreter.SetPredictionMode(antlr.PredictionMode${predictionMode})`,
+                `\tparser := New${parserName}(stream)`,
+                `\tparser.Interpreter.SetPredictionMode(antlr.PredictionMode${predictionMode})`,
             );
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
             if (!buildParseTree) {
-                result.push(`\tp.BuildParseTrees = false`);
+                result.push(`\tparser.BuildParseTrees = false`);
             }
 
             if (showDiagnosticErrors) {
-                result.push(`\tp.AddErrorListener(antlr.NewDiagnosticErrorListener(true))`);
+                result.push(`\tparser.AddErrorListener(antlr.NewDiagnosticErrorListener(true))`);
             }
 
             result.push(
-                `\ttree := p.${this.toTitleCase(this.escapeIfNeeded(parserStartRuleName ?? ""))}()`,
+                `\ttree := parser.${this.toTitleCase(this.escapeIfNeeded(parserStartRuleName ?? ""))}()`,
                 `\tantlr.ParseTreeWalkerDefault.Walk(NewTreeShapeListener(), tree)`,
             );
         } else {
@@ -2076,6 +2088,75 @@ export class GoTargetGenerator extends PredicateGeneratorBase implements ITarget
         }
 
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderType = (type: TestPredicateType): string => {
+            switch (type) {
+                case "boolean": {
+                    return "bool";
+                }
+
+                case "text": {
+                    return "string";
+                }
+
+                default: {
+                    return "int64";
+                }
+            }
+        };
+
+        const renderValue = (value: TestPredicateValue): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return String(value);
+                }
+
+                case "number": {
+                    return `int64(${value})`;
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        let counter = 0;
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.PredicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = entry.parameters.map((type, index) => {
+                    return `p${index} ${renderType(type)}`;
+                });
+                const argumentsList = entry.parameters.map((_, index) => {
+                    return `fmt.Sprint(p${index})`;
+                }).join(` + ", " + `);
+                const print = entry.parameters.length === 0
+                    ? `fmt.Println(${this.getTargetStringLiteralFromString(name + "()")})`
+                    : `fmt.Println(${this.getTargetStringLiteralFromString(name + "(")} + ${argumentsList} + ")")`;
+                const resultType: TestPredicateType = typeof entry.result === "boolean"
+                    ? "boolean"
+                    : (typeof entry.result === "number" ? "number" : "text");
+
+                result.push(
+                    `\t${target} = func(${parameters.join(", ")}) ${renderType(resultType)} {`,
+                    `\t\t${print}`,
+                    `\t\treturn ${renderValue(entry.result)}`,
+                    `\t}`,
+                );
+            } else {
+                const variable = `v${counter++}`;
+                result.push(
+                    `\t${variable} := ${renderValue(entry)}`,
+                    `\t${target} = &${variable}`,
+                );
+            }
+        }
+
+        return result;
     }
 
     private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {

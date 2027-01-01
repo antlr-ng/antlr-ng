@@ -1668,7 +1668,7 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
         for (const [name, entry] of Object.entries(entries ?? {})) {
             const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
             if (typeof entry === "object") {
-                const parameters = Array.from({ length: entry.parameterCount }, (_, index) => {
+                const parameters = Array.from({ length: entry.parameters.length }, (_, index) => {
                     return `p${index}`;
                 });
                 const values = parameters.map((parameter) => {

@@ -151,7 +151,7 @@ npm test
 
 The root scripts `build`, `test`, `coverage`, `lint`, `lint:fix` and `check` run the corresponding scripts of both packages. To run a script for one package only, add `-w packages/antlr-ng` or `-w packages/default-generators`. See [Building antlr-ng](./packages/antlr-ng/docs/building-antlr-ng.md) for details.
 
-`npm run test:targets` compiles and runs the generated code of the target languages in Docker containers (currently Java and Python). The grammars of the code generation specs are only compiled. Without a running Docker daemon these tests are skipped, except in CI. To run only some targets, set `ANTLR_NG_TEST_TARGETS` to a comma separated list of the folder names in [tests/targets](./packages/default-generators/tests/targets), e.g. `ANTLR_NG_TEST_TARGETS=java npm run test:targets`.
+`npm run test:targets` compiles and runs the generated code of the target languages in Docker containers: Java, Python 3, Go, PHP, C#, Dart, C++ and Swift. TypeScript runs in-process, as part of the regular test suite. The grammars of the code generation specs are only compiled. Without a running Docker daemon these tests are skipped, except in CI. To run only some targets, set `ANTLR_NG_TEST_TARGETS` to a comma separated list of the folder names in [tests/targets](./packages/default-generators/tests/targets), e.g. `ANTLR_NG_TEST_TARGETS=java npm run test:targets`.
 
 ## Documentation
 

@@ -536,7 +536,7 @@ describe("Code generation triggers coverage", () => {
             predictionMode: "LL",
             buildParseTree: true,
         });
-        expect(cppTest).toContain("int main(int argc, const char* argv[]) {");
+        expect(cppTest).toContain("int main(int argc, const char *argv[]) {");
         expect(cppTest).toContain("LRLexer lexer(&input);");
         expect(cppTest).toContain("LRParser parser(&tokens);");
         expect(cppTest).toContain("tree::ParseTree *tree = parser.e();");

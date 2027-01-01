@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [java, python3]
+        target: [java, python3, go, php, csharp, dart, cpp, swift]
 
     steps:
       - uses: actions/checkout@v7

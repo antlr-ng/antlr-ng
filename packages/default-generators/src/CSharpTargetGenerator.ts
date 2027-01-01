@@ -9,7 +9,7 @@ import {
     antlrVersion, Character, type CodePoint, GeneratorBase, type GrammarASTWithOptions,
     type IRenderFileParameters, type IRenderRecRuleAltStartActionParameters,
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
-    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects, type Rule,
+    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects, type Rule, type TestPredicateEntries,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -605,8 +605,6 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
         useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
-        this.rejectTestPredicateContext(predicateContext);
-
         const result: Lines = [];
 
         result.push(
@@ -617,78 +615,99 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
             `using System.Text;`,
             ``,
             `public class Test {`,
+        );
+
+        if (predicateContext !== undefined) {
+            result.push(
+                `    private static string PredicateArgument(object value) {`,
+                `        return value is bool flag ? (flag ? "true" : "false") : value.ToString();`,
+                `    }`,
+                ``,
+            );
+        }
+
+        result.push(
             `    public static void Main(string[] args) {`,
             `        Console.OutputEncoding = Encoding.UTF8;`,
             `        Console.InputEncoding = Encoding.UTF8;`,
             `        var input = CharStreams.fromPath(args[0]);`,
             `        var lex = new ${lexerName}(input);`,
-            `        var tokens = new CommonTokenStream(lex);`
+            `        var tokens = new CommonTokenStream(lex);`,
         );
+        this.append(result, this.renderTestPredicateAssignments("lex", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             result.push(
-                `        var parser = new <parserName>(tokens);`,
-                `        parser.Interpreter.PredictionMode = PredictionMode.<predictionMode>;`
+                `        var parser = new ${parserName}(tokens);`,
+                `        parser.Interpreter.PredictionMode = PredictionMode.${predictionMode};`,
             );
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
-            if (buildParseTree) {
-                result.push(
-                    `        parser.BuildParseTree = false;`
-                );
+            if (!buildParseTree) {
+                result.push(`        parser.BuildParseTree = false;`);
             }
 
             if (showDiagnosticErrors) {
-                result.push(
-                    `        parser.AddErrorListener(new DiagnosticErrorListener());`
-                );
+                result.push(`        parser.AddErrorListener(new DiagnosticErrorListener());`);
             }
 
             if (traceATN) {
-                result.push(
-                    `        ParserATNSimulator.trace_atn_sim = true;`
-                );
+                result.push(`        ParserATNSimulator.trace_atn_sim = true;`);
             }
 
-            result.push(
-                `        var tree = parser.<parserStartRuleName>();`,
-                `        ParseTreeWalker.Default.Walk(new TreeShapeListener(), tree);`
+            run.push(
+                `        var tree = parser.${this.escapeIfNeeded(parserStartRuleName ?? "")}();`,
+                `        ParseTreeWalker.Default.Walk(new TreeShapeListener(), tree);`,
             );
         } else {
-            result.push(
+            run.push(
                 `        tokens.Fill();`,
                 `        foreach (object t in tokens.GetTokens())`,
-                `            Console.Out.WriteLine(t);`
+                `            Console.Out.WriteLine(t);`,
             );
 
             if (showDFA) {
-                result.push(
-                    `        Console.Out.Write(lex.Interpreter.GetDFA(Lexer.DEFAULT_MODE).ToLexerString());`
-                );
+                run.push(`        Console.Out.Write(lex.Interpreter.GetDFA(Lexer.DEFAULT_MODE).ToLexerString());`);
             }
         }
 
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`        try {`);
+            this.append(result, run.map((line) => {
+                return `    ${line}`;
+            }));
+            result.push(
+                `        } catch (Exception e) {`,
+                `            Console.Error.WriteLine(e.Message);`,
+                `        }`,
+            );
+        }
+
         result.push(
-            `	}`,
+            `    }`,
             `}`,
-            ``
+            ``,
         );
 
         if (parserName !== undefined) {
             result.push(
                 `class TreeShapeListener : IParseTreeListener {`,
-                `	public void VisitTerminal(ITerminalNode node) { }`,
-                `	public void VisitErrorNode(IErrorNode node) { }`,
-                `	public void ExitEveryRule(ParserRuleContext ctx) { }`,
+                `    public void VisitTerminal(ITerminalNode node) { }`,
+                `    public void VisitErrorNode(IErrorNode node) { }`,
+                `    public void ExitEveryRule(ParserRuleContext ctx) { }`,
                 ``,
-                `	public void EnterEveryRule(ParserRuleContext ctx) {`,
-                `		for (int i = 0; i < ctx.ChildCount; i++) {`,
-                `			IParseTree parent = ctx.GetChild(i).Parent;`,
-                `			if (!(parent is IRuleNode) || ((IRuleNode)parent).RuleContext != ctx) {`,
-                `				throw new Exception("Invalid parse tree shape detected.");`,
-                `			}`,
-                `		}`,
-                `	}`,
-                `}`
+                `    public void EnterEveryRule(ParserRuleContext ctx) {`,
+                `        for (int i = 0; i < ctx.ChildCount; i++) {`,
+                `            IParseTree parent = ctx.GetChild(i).Parent;`,
+                `            if (!(parent is IRuleNode) || ((IRuleNode)parent).RuleContext != ctx) {`,
+                `                throw new Exception("Invalid parse tree shape detected.");`,
+                `            }`,
+                `        }`,
+                `    }`,
+                `}`,
             );
         }
 
@@ -1409,11 +1428,11 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
     }
 
     protected override renderRuleContextDecl(srcOp: OutputModelObjects.RuleContextDecl): Lines {
-        return [];
+        return [`${srcOp.ctxName} ${srcOp.escapedName};`];
     }
 
     protected override renderRuleContextListDecl(ruleDecl: OutputModelObjects.RuleContextListDecl): Lines {
-        return [];
+        return [`IList<${ruleDecl.ctxName}> ${ruleDecl.escapedName} = new List<${ruleDecl.ctxName}>();`];
     }
 
     protected override renderStructDecl(struct: OutputModelObjects.StructDecl): Lines {
@@ -1623,7 +1642,7 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
 
     protected override renderTokenListDecl(t: OutputModelObjects.TokenListDecl): Lines {
         return [
-            `IList<IToken> ${this.renderTokenTypeName(t.escapedName)} = new List<IToken>()`
+            `IList<IToken> ${this.renderTokenTypeName(t.escapedName)} = new List<IToken>();`
         ];
     }
 
@@ -2383,6 +2402,52 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
     }
 
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderValue = (value: boolean | number | string): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return String(value);
+                }
+
+                case "number": {
+                    return `${value}L`;
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.PredicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = entry.parameters.map((_, index) => {
+                    return `p${index}`;
+                });
+                const argumentsList = entry.parameters.map((_, index) => {
+                    return `PredicateArgument(p${index})`;
+                }).join(` + ", " + `);
+                const print = entry.parameters.length === 0
+                    ? `Console.Out.WriteLine(${this.getTargetStringLiteralFromString(name + "()")});`
+                    : `Console.Out.WriteLine(${this.getTargetStringLiteralFromString(name + "(")} + ` +
+                    `${argumentsList} + ")");`;
+
+                result.push(
+                    `        ${target} = (${parameters.join(", ")}) => {`,
+                    `            ${print}`,
+                    `            return ${renderValue(entry.result)};`,
+                    `        };`,
+                );
+            } else {
+                result.push(`        ${target} = ${renderValue(entry)};`);
+            }
+        }
+
+        return result;
+    }
+
     private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {
         switch (type) {
             case "boolean": {
@@ -2631,17 +2696,10 @@ export class CSharpTargetGenerator extends PredicateGeneratorBase implements ITa
 
         if (lexer.escapedModeNames.length > 1) {
             result.push(
-                `    public const int`
-            );
-
-            const listedModes: string[] = [];
-            lexer.escapedModeNames.forEach((m, i) => {
-                listedModes.push(
-                    `${m} = ${i},`
-                );
-            });
-            result.push(
-                ...this.renderList(listedModes, { wrap: 69, indent: 8, separator: "\n" })
+                `    public const int`,
+                ...this.renderList(lexer.escapedModeNames.slice(1).map((m, i) => {
+                    return `${m} = ${i + 1}`;
+                }), { wrap: 69, indent: 8, separator: ", ", finalSeparator: ";" }),
             );
         }
 

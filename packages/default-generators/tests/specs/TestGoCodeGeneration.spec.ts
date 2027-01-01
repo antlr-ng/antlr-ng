@@ -254,7 +254,7 @@ describe("TestGoCodeGeneration", () => {
             buildParseTree: true,
         });
 
-        expect(code).toContain("tree := p.Type_()");
+        expect(code).toContain("tree := parser.Type_()");
     });
 
     it("Lexer with modes and channels", () => {

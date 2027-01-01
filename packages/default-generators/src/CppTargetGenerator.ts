@@ -14,7 +14,7 @@ import {
     antlrVersion, Character, type CodePoint, GeneratorBase, type GrammarASTWithOptions, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
-    OutputModelObjects, type Rule,
+    OutputModelObjects, type Rule, type TestPredicateEntries,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -131,10 +131,10 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
         result.push(`#include "${parserFile.parser.name}.h"`, "");
         result.push(...this.renderAction(parserFile.namedActions.get("postinclude")), "");
         result.push(`using namespace antlrcpp;`);
+        result.push(`using namespace antlr4;`, "");
 
         if (options.package) {
             result.push(`using namespace ${options.package};`, "");
-            result.push("");
         }
 
         this.append(result, this.renderParser(parserFile, parserFile.namedActions));
@@ -592,23 +592,37 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
         return this.endRendering("RecRuleAltStartAction", result);
     }
     public override renderTestFile({
-        grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
+        lexerName, parserName, parserStartRuleName, showDiagnosticErrors, showDFA, predictionMode, buildParseTree,
+        predicateContext,
     }: IRenderTestFileParameters): string {
-        this.rejectTestPredicateContext(predicateContext);
-
         const result: Lines = [];
 
-        result.push(`#include <iostream>`, ``);
+        result.push(`#include <iostream>`, `#include <string>`, ``);
         result.push(`#include "antlr4-runtime.h"`);
-        result.push(`#include "<lexerName>.h"`);
-
-        result.push(`<if(parserName)>`);
-        result.push(`#include "<parserName>.h"`);
-        result.push(`<endif>`);
+        result.push(`#include "${lexerName}.h"`);
+        if (parserName !== undefined) {
+            result.push(`#include "${parserName}.h"`);
+        }
 
         result.push(``);
         result.push(`using namespace antlr4;`, ``);
+
+        if (predicateContext !== undefined) {
+            result.push(
+                `static std::string predicateArgument(bool value) {`,
+                `  return value ? "true" : "false";`,
+                `}`,
+                ``,
+                `static std::string predicateArgument(const std::string &value) {`,
+                `  return value;`,
+                `}`,
+                ``,
+                `static std::string predicateArgument(int64_t value) {`,
+                `  return std::to_string(value);`,
+                `}`,
+                ``,
+            );
+        }
 
         if (parserName !== undefined) {
             result.push(`class TreeShapeListener : public tree::ParseTreeListener {`);
@@ -621,24 +635,28 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
             result.push(`      tree::ParseTree *parent = child->parent;`);
             result.push(`      ParserRuleContext *rule = dynamic_cast<ParserRuleContext *>(parent);`);
             result.push(`      if (rule != ctx) {`);
-            result.push(`        throw "Invalid parse tree shape detected.";`);
+            result.push(`        throw std::runtime_error("Invalid parse tree shape detected.");`);
             result.push(`      }`);
             result.push(`    }`);
             result.push(`  }`);
             result.push(`};`);
+            result.push(``);
         }
 
-        result.push(``);
-        result.push(`int main(int argc, const char* argv[]) {`);
+        result.push(`int main(int argc, const char *argv[]) {`);
         result.push(`  ANTLRFileStream input;`);
         result.push(`  input.loadFromFile(argv[1]);`);
         result.push(`  ${lexerName} lexer(&input);`);
         result.push(`  CommonTokenStream tokens(&lexer);`);
+        this.append(result, this.renderTestPredicateAssignments("lexer", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             result.push(`  ${parserName} parser(&tokens);`);
-            result.push(`  parser.getInterpreter<atn::ParserATNSimulator>()->setPredictionMode(antlr4::atn::` +
-                `PredictionMode::${predictionMode});`);
+            result.push(`  parser.getInterpreter<atn::ParserATNSimulator>()->setPredictionMode(` +
+                `antlr4::atn::PredictionMode::${predictionMode});`);
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
+
             if (!buildParseTree) {
                 result.push(`  parser.setBuildParseTree(false);`);
             }
@@ -648,18 +666,32 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
                 result.push(`  parser.addErrorListener(&errorListener);`);
             }
 
-            result.push(`  tree::ParseTree *tree = parser.${parserStartRuleName}();`);
-            result.push(`  TreeShapeListener listener;`);
-            result.push(`  tree::ParseTreeWalker::DEFAULT.walk(&listener, tree);`);
+            run.push(`  tree::ParseTree *tree = parser.${this.escapeIfNeeded(parserStartRuleName ?? "")}();`);
+            run.push(`  TreeShapeListener listener;`);
+            run.push(`  tree::ParseTreeWalker::DEFAULT.walk(&listener, tree);`);
         } else {
-            result.push(`  tokens.fill();`);
-            result.push(`  for (auto token : tokens.getTokens())`);
-            result.push(`    std::cout << token->toString() << std::endl;`);
+            run.push(`  tokens.fill();`);
+            run.push(`  for (auto token : tokens.getTokens())`);
+            run.push(`    std::cout << token->toString() << std::endl;`);
 
             if (showDFA) {
-                result.push(`  std::cout << lexer.getInterpreter<atn::LexerATNSimulator>()->getDFA(` +
+                run.push(`  std::cout << lexer.getInterpreter<atn::LexerATNSimulator>()->getDFA(` +
                     `Lexer::DEFAULT_MODE).toLexerString();`);
             }
+        }
+
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`  try {`);
+            this.append(result, run.map((line) => {
+                return `  ${line}`;
+            }));
+            result.push(
+                `  } catch (const std::exception &e) {`,
+                `    std::cerr << e.what() << std::endl;`,
+                `  }`,
+            );
         }
 
         result.push(`  return 0;`);
@@ -936,7 +968,8 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
             return [];
         }
 
-        return [`${srcOp.label}.push_back(${srcOp.listName});`];
+        return [`${this.renderContext(srcOp.label)}->${srcOp.listName}.push_back(` +
+            `${this.renderLabelref(srcOp.label)});`];
     }
 
     protected override renderVisitorDispatchMethod(struct: OutputModelObjects.StructDecl): Lines {
@@ -1029,7 +1062,7 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
         const result = this.startRendering("ContextRuleGetterDecl");
 
         if (this.invariants.declaration) {
-            result.push(`${r.ctxName} *${r.escapedName}();`);
+            result.push(`${this.invariants.recognizerName}::${r.ctxName} *${r.escapedName}();`);
 
             return this.endRendering("ContextRuleGetterDecl", result);
         }
@@ -1046,7 +1079,7 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
         const result = this.startRendering("ContextRuleListGetterDecl");
 
         if (this.invariants.declaration) {
-            result.push(`std::vector<${r.ctxName} *> ${r.escapedName}();`);
+            result.push(`std::vector<${this.invariants.recognizerName}::${r.ctxName} *> ${r.escapedName}();`);
 
             return this.endRendering("ContextRuleListGetterDecl", result);
         }
@@ -1115,7 +1148,7 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
         const result = this.startRendering("ContextRuleListIndexedGetterDecl");
 
         if (this.invariants.declaration) {
-            result.push(`${r.ctxName}* ${r.escapedName}(size_t i);`);
+            result.push(`${this.invariants.recognizerName}::${r.ctxName}* ${r.escapedName}(size_t i);`);
 
             return this.endRendering("ContextRuleListIndexedGetterDecl", result);
         }
@@ -1334,7 +1367,7 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
 
     protected override renderRuleContextListDecl(ruleDecl: OutputModelObjects.RuleContextListDecl): Lines {
         if (this.invariants.declaration) {
-            return [`std::vector<${ruleDecl.ctxName} *> ${ruleDecl.escapedName}`];
+            return [`std::vector<${ruleDecl.ctxName} *> ${ruleDecl.escapedName};`];
         }
 
         return [];
@@ -1845,9 +1878,11 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
                 : this.renderAction(action).join("").trimStart();
             const validation = action.expression ? this.renderPredicateVariableAssignments(action.expression) : [];
             if (validation.length > 0) {
-                result.push(`    case ${index}:`);
+                // Declarations in a switch case need their own block, so a jump to another case doesn't skip them.
+                result.push(`    case ${index}: {`);
                 result.push(...this.formatLines(validation, 6));
                 result.push(`      return ${actionText};`);
+                result.push(`    }`);
             } else {
                 result.push(`    case ${index}: return ${actionText};`);
             }
@@ -2369,6 +2404,71 @@ export class CppTargetGenerator extends PredicateGeneratorBase implements ITarge
             `ParserInitialize);`);
         result.push(`#endif`);
         result.push(`}`);
+
+        return result;
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderType = (type: string): string => {
+            switch (type) {
+                case "boolean": {
+                    return "bool";
+                }
+
+                case "text": {
+                    return "std::string";
+                }
+
+                default: {
+                    return "int64_t";
+                }
+            }
+        };
+
+        const renderValue = (value: boolean | number | string): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return String(value);
+                }
+
+                case "number": {
+                    return `int64_t(${value})`;
+                }
+
+                default: {
+                    return `std::string(${this.getTargetStringLiteralFromString(value)})`;
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = entry.parameters.map((type, index) => {
+                    return `${renderType(type)} p${index}`;
+                });
+                const argumentsList = entry.parameters.map((_, index) => {
+                    return `predicateArgument(p${index})`;
+                }).join(` << ", " << `);
+                const print = entry.parameters.length === 0
+                    ? `std::cout << ${this.getTargetStringLiteralFromString(name + "()")} << std::endl;`
+                    : `std::cout << ${this.getTargetStringLiteralFromString(name + "(")} << ${argumentsList} << ` +
+                    `")" << std::endl;`;
+                const resultType = typeof entry.result === "boolean"
+                    ? "bool"
+                    : (typeof entry.result === "number" ? "int64_t" : "std::string");
+
+                result.push(
+                    `  ${target} = [](${parameters.join(", ")}) -> ${resultType} {`,
+                    `    ${print}`,
+                    `    return ${renderValue(entry.result)};`,
+                    `  };`,
+                );
+            } else {
+                result.push(`  ${target} = ${renderValue(entry)};`);
+            }
+        }
 
         return result;
     }

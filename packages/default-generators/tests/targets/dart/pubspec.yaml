@@ -1,0 +1,7 @@
+name: targettest
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  antlr4: 4.13.2

@@ -12,7 +12,7 @@ import {
     type IGetTargetStringLiteralFromANTLRStringLiteralParameters, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
-    OutputModelObjects,
+    OutputModelObjects, type TestPredicateEntries,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -43,6 +43,9 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
         "const", "finally", "on", "typedef", "continue", "for", "operator", "var", "covariant", "Function", "part",
         "void", "default", "get", "rethrow", "while", "deferred", "hide", "return", "with", "do", "if", "set", "yield",
         "rule", "parserRule",
+
+        // Built-in type names: a rule function of the same name would hide the type in the class scope.
+        "bool", "double", "int", "num",
     ]);
 
     /**
@@ -429,11 +432,9 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
     }
 
     public override renderTestFile({
-        grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
+        lexerName, parserName, parserStartRuleName, showDiagnosticErrors, profile, showDFA, predictionMode,
+        buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
-        this.rejectTestPredicateContext(predicateContext);
-
         const result: Lines = [
             `import 'dart:io';`,
             `import 'package:antlr4/antlr4.dart';`,
@@ -452,9 +453,12 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
             `  final lex = ${lexerName}(input);`,
             `  final tokens = CommonTokenStream(lex);`,
         );
+        this.append(result, this.renderTestPredicateAssignments("lex", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             result.push(`  final parser = ${parserName}(tokens);`);
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
             if (showDiagnosticErrors) {
                 result.push(`  parser.addErrorListener(DiagnosticErrorListener());`);
@@ -473,23 +477,37 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
                 result.push(`  parser.buildParseTree = false;`);
             }
 
-            result.push(`  ParserRuleContext tree = parser.${this.escapeIfNeeded(parserStartRuleName ?? "")}();`);
+            run.push(`  ParserRuleContext tree = parser.${this.escapeIfNeeded(parserStartRuleName ?? "")}();`);
 
             if (profile) {
-                result.push(`  print('[\${profiler.getDecisionInfo().join(', ')}]');`);
+                run.push(`  print('[\${profiler.getDecisionInfo().join(', ')}]');`);
             }
 
-            result.push(`  ParseTreeWalker.DEFAULT.walk(TreeShapeListener(), tree);`);
+            run.push(`  ParseTreeWalker.DEFAULT.walk(TreeShapeListener(), tree);`);
         } else {
-            result.push(
+            run.push(
                 `  tokens.fill();`,
                 `  for (Object t in tokens.getTokens()!)`,
                 `    print(t);`,
             );
 
             if (showDFA) {
-                result.push(`  stdout.write(lex.interpreter!.getDFA(Lexer.DEFAULT_MODE).toLexerString());`);
+                run.push(`  stdout.write(lex.interpreter!.getDFA(Lexer.DEFAULT_MODE).toLexerString());`);
             }
+        }
+
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`  try {`);
+            this.append(result, run.map((line) => {
+                return `  ${line}`;
+            }));
+            result.push(
+                `  } catch (e) {`,
+                `    stderr.writeln(e is StateError ? e.message : e);`,
+                `  }`,
+            );
         }
 
         result.push(`}`);
@@ -1112,9 +1130,10 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
         );
 
         choice.alts.forEach((alt, index) => {
-            // Alt numbers are 1-based, so we add 1 to the index.
+            // Alt numbers are 1-based, so we add 1 to the index. A case expression must be a constant, which is why
+            // the non-greedy offset is part of the number.
             result.push(
-                `  case ${index + 1}${!blockAST.greedy ? " + 1" : ""}:`,
+                `  case ${index + 1 + (blockAST.greedy ? 0 : 1)}:`,
                 ...this.formatLines(this.renderAlt(alt), 4),
                 `    break;`,
             );
@@ -1150,9 +1169,10 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
         result.push(`${guard ? "  " : ""}switch (${this.renderAdaptivePredict(choice.decision)}) {`);
 
         choice.alts.forEach((alt, index) => {
-            // Alt numbers are 1-based, so we add 1 to the index.
+            // Alt numbers are 1-based, so we add 1 to the index. A case expression must be a constant, which is why
+            // the non-greedy offset is part of the number.
             result.push(
-                `${guard ? "  " : ""}case ${index + 1}${!blockAST.greedy ? "+1" : ""}:`,
+                `${guard ? "  " : ""}case ${index + 1 + (blockAST.greedy ? 0 : 1)}:`,
                 ...this.formatLines(this.renderAlt(alt), guard ? 4 : 2),
                 `${guard ? "    " : "  "}break;`,
             );
@@ -1636,6 +1656,51 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
         return [
             `${this.renderContext(t)}.${t.escapedName}`,
         ];
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderValue = (value: boolean | number | string): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return String(value);
+                }
+
+                case "number": {
+                    return String(value);
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = entry.parameters.map((type, index) => {
+                    return `${this.getPredicateTypeName(type)} p${index}`;
+                });
+                const argumentsList = entry.parameters.map((_, index) => {
+                    return `p${index}.toString()`;
+                }).join(` + ", " + `);
+                const print = entry.parameters.length === 0
+                    ? `print(${this.getTargetStringLiteralFromString(name + "()")});`
+                    : `print(${this.getTargetStringLiteralFromString(name + "(")} + ${argumentsList} + ")");`;
+
+                result.push(
+                    `  ${target} = (${parameters.join(", ")}) {`,
+                    `    ${print}`,
+                    `    return ${renderValue(entry.result)};`,
+                    `  };`,
+                );
+            } else {
+                result.push(`  ${target} = ${renderValue(entry)};`);
+            }
+        }
+
+        return result;
     }
 
     private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {

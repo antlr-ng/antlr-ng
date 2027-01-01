@@ -59,13 +59,16 @@ export interface IRenderFileParameters<TFile> {
 /** A value in a predicate context of a test driver. */
 export type TestPredicateValue = boolean | number | string;
 
+/** The type of a predicate value. */
+export type TestPredicateType = "boolean" | "number" | "text";
+
 /**
  * A function in a predicate context of a test driver. When called, it prints its name and its arguments to the
  * standard output (e.g. `isReady(x, 2)`) and returns a fixed value.
  */
 export interface ITestPredicateFunction {
-    /** The number of parameters of the function. */
-    parameterCount: number;
+    /** The types of the parameters of the function, in the order the grammar passes them. */
+    parameters: TestPredicateType[];
 
     /** The value the function returns. */
     result: TestPredicateValue;
