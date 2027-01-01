@@ -2,23 +2,24 @@
 
 - **Status:** Accepted
 - **Date:** 2027-01-01
-- **Issues:** #66, #129, #167, #168, #169, #170
+- **Issues:** #66, #129, #167, #169, #170, #171, #177, #178, #179, #180, #181
 
 ## Context
 
 Semantic predicates (`{...}?`) currently require code written in the target language. The content of a predicate
 is opaque to the tool: it is neither parsed nor type-checked, it binds grammars strongly to one application and
-language, and it prevents grammars from being shared across targets. Issue #66 ("Remove support for target specific
-code in grammars") collects the tasks that replace target code with target-independent constructs; predicates are
-one of them.
+language, and it prevents grammars from being shared across targets. Issue #66 ("Remove target-specific code from
+grammars") collects the tasks that replace target code with target-independent constructs; predicates are one of
+them, collected in #167.
 
 Most real-world predicates fall into one of a few categories: version checks such as
 `{this.serverVersion >= 80024}?`, flag/state checks such as `{supportMle}?`, helper function calls that inspect
 recognizer state, partly with arguments, such as `{this.notLineTerminator()}?` (JavaScript),
 `{noTerminatorAfterParams(2)}?` (V) or `{this.isOperator(_input, "&&")}?` (Swift 5), and left-edge predicate
 overrides for parsing decisions. Several other use cases are better served by other parts of the grammar redesign
-(#129): keyword vs. identifier conflicts by the `keywords` field, Unicode character classes by Unicode property sets,
-and length/count limits by repetition quantifiers. What remains is a small expression language over simple values.
+(#129): keyword vs. identifier conflicts by the `keywords` field (#181), Unicode character classes by Unicode
+property sets, and length/count limits by repetition quantifiers (#179). What remains is a small expression language
+over simple values.
 
 This ADR records the decisions for the expression language as a whole, covering the first implementation in #169
 (numbers, booleans, context variables) and the extension in #170 (text values, function calls).
@@ -178,8 +179,8 @@ Types are inferred from usage; there are no declarations.
 - This is a major-release change: the final release accepts only expression predicates.
 - During development both forms coexist behind `IGenerationOptions.predicateSyntax: "legacy" | "expression"`.
   The default is `"expression"`; legacy mode is opt-in. The switch and legacy path are not part of the final
-  release syntax and will be removed in a separate cleanup task.
-- Migration of real grammars (grammars-v4 / grammars-ng) happens incrementally; features of the expression
+  release syntax and will be removed in #171.
+- Migration of real grammars (grammars-v4 / grammars-ng, #180) happens incrementally; features of the expression
   language are added only when a grammar needs them and no alternative grammar solution is at least as good.
 
 ## Alternatives considered
@@ -214,11 +215,16 @@ Types are inferred from usage; there are no declarations.
 
 ## References
 
-- Issue #66 — Remove support for target specific code in grammars (umbrella)
+- Issue #66 — Remove target-specific code from grammars (umbrella)
 - Issue #129 — Grammar redesign (recognizer scopes)
-- Issue #167 — Runtime analysis of predicate evaluation
-- Issue #168 — Parser target-code removal
+- Issue #167 — Target-independent semantic predicates (predicate umbrella, runtime analysis of predicate evaluation)
 - Issue #169 — Replace target-code predicates with target-independent math expressions
 - Issue #170 — Extend predicate expressions with text values and function calls
+- Issue #171 — Remove deprecated APIs and compatibility code (including the legacy predicate path)
+- Issue #177 — Removal of the predicate option `fail`
+- Issue #178 — Left-edge lexer predicates and start-state caching
+- Issue #179 — Repetition quantifiers in lexer rules
+- Issue #180 — Documentation and grammar migration
+- Issue #181 — `keywords` declaration
 - `src/grammars/PredicateExpression.g4` — accepted predicate syntax
 - `docs/generators.md` in `@antlr-ng/antlr-ng-default-generators` — target mappings and generated runtime behavior
