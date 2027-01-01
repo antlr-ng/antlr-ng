@@ -18,6 +18,7 @@
             "request": "launch",
             "name": "Launch antlr-ng",
             "runtimeExecutable": "npx",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "runtimeArgs": [
                 "tsx",
                 "cli/runner.ts",
@@ -38,6 +39,7 @@
             "request": "launch",
             "name": "Launch antlr-ng with config",
             "runtimeExecutable": "npx",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "runtimeArgs": [
                 "tsx",
                 "cli/runner.ts",
@@ -56,16 +58,17 @@
             "request": "launch",
             "name": "Launch TestRig",
             "runtimeExecutable": "npx",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "runtimeArgs": [
                 "tsx",
-                "${workspaceFolder}/cli/TestRig.ts",
-                "${workspaceFolder}/tests/generated/expr",
+                "${workspaceFolder}/packages/antlr-ng/cli/TestRig.ts",
+                "${workspaceFolder}/packages/antlr-ng/tests/generated/expr",
                 "start",
                 "--tokens",
                 "--trace",
                 "--diagnostics",
                 "--tree",
-                "${workspaceFolder}/tests/grammars/expr-input.txt"
+                "${workspaceFolder}/packages/antlr-ng/tests/grammars/expr-input.txt"
             ],
             "sourceMaps": true,
             "stopOnEntry": false,
@@ -78,6 +81,7 @@
             "request": "launch",
             "name": "Launch Interpreter",
             "runtimeExecutable": "npx",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "runtimeArgs": [
                 "tsx",
                 "cli/Interpreter.ts",
@@ -98,6 +102,7 @@
             "request": "launch",
             "name": "Launch antlr-ng grammar-v4",
             "runtimeExecutable": "npx",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "runtimeArgs": [
                 "tsx",
                 "cli/runner.ts",
@@ -120,6 +125,7 @@
             "request": "launch",
             "name": "Launch Unicode extraction",
             "runtimeExecutable": "npx",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "args": [],
             "runtimeArgs": [
                 "tsx",
@@ -134,11 +140,32 @@
         {
             "type": "node",
             "request": "launch",
-            "name": "Debug Current Test File",
+            "name": "Debug Current Test File (antlr-ng)",
             "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+            "cwd": "${workspaceFolder}/packages/antlr-ng",
             "args": [
                 "run",
-                "${relativeFile}",
+                "${file}",
+                "--test-timeout",
+                "0"
+            ],
+            "autoAttachChildProcesses": true,
+            "skipFiles": [
+                "<node_internals>/**",
+                "**/node_modules/**"
+            ],
+            "console": "integratedTerminal",
+            "smartStep": true,
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Current Test File (default-generators)",
+            "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+            "cwd": "${workspaceFolder}/packages/default-generators",
+            "args": [
+                "run",
+                "${file}",
                 "--test-timeout",
                 "0"
             ],
@@ -155,6 +182,7 @@
             "request": "launch",
             "name": "Debug Built-in Test File",
             "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+            "cwd": "${workspaceFolder}/packages/default-generators",
             "args": [
                 "run",
                 "tests/specs/generators/built-in.spec.ts",

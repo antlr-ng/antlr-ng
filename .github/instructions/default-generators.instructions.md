@@ -1,4 +1,12 @@
+---
+applyTo: "packages/default-generators/**"
+---
+
 # GitHub Copilot Instructions for @antlr-ng/antlr-ng-default-generators
+
+These instructions add to [copilot-instructions.md](../copilot-instructions.md), whose code style and ESLint rules apply
+to this package as well. All paths below are relative to `packages/default-generators/`, and all npm commands run
+in that folder (or from the repository root with `-w packages/default-generators`).
 
 ## Project Overview
 
@@ -22,56 +30,8 @@ The codebase is organized into several key directories:
 
 ## Code Style and Standards
 
-### TypeScript Configuration
-
-- **Target**: ES2022 with Node16 module resolution
-- **Module system**: ESM (ES Modules) - always use `.js` extensions in imports
-- **Strict mode**: Enabled with strict null checks, no implicit any, no implicit this
-- **Declaration files**: Generated during build (`tsc -p tsconfig.json`)
-
-### ESLint Rules (Key Requirements)
-
-1. **Line length**: Maximum 120 characters
-2. **Quotes**: Use double quotes, allow template literals and escaped quotes
-3. **Indentation**: 4 spaces
-4. **Semicolons**: Always required
-5. **Brace style**: 1tbs (one true brace style), no single-line blocks
-6. **Curly braces**: Required for all control statements
-7. **Arrow functions**: Always use block body with explicit return
-8. **Naming conventions**:
-   - Classes, enums, type aliases, interfaces: PascalCase
-   - Variables, functions, methods: camelCase
-   - Enum members: PascalCase
-   - Properties: camelCase or UPPER_CASE for constants
-9. **Empty lines**: Always add blank line before return statements
-10. **Member ordering**: Static fields → instance fields → constructor → public methods → private methods
-11. **Explicit accessibility**: Always specify public/protected/private modifiers
-
-### Code Patterns to Follow
-
-```typescript
-// ✅ Correct: Arrow function with block body
-const transform = (value: string): string => {
-    return value.toUpperCase();
-};
-
-// ❌ Wrong: Arrow function without block body
-const transform = (value: string): string => value.toUpperCase();
-
-// ✅ Correct: Proper spacing and blank line before return
-public renderParserFile(parserFile: ParserFile, declaration: boolean): void {
-    const blocks = this.collectBlocks(parserFile);
-    this.validateBlocks(blocks);
-
-    return;
-}
-
-// ✅ Correct: Import with .js extension
-import { TypeScriptTargetGenerator } from "./TypeScriptTargetGenerator.js";
-
-// ❌ Wrong: Import without .js extension
-import { TypeScriptTargetGenerator } from "./TypeScriptTargetGenerator";
-```
+The TypeScript configuration, ESLint rules and code patterns are the same as for antlr-ng (see
+[copilot-instructions.md](../copilot-instructions.md)). The sources are compiled with `tsc -p tsconfig.json`.
 
 ## Testing Guidelines
 
@@ -132,8 +92,9 @@ npm run tsc:native -- -p tests/tsconfig.json  # Type check the tests
 
 - Import generator support types from the public package entry:
   `import { GeneratorBase, defineConfig, ... } from "@antlr-ng/antlr-ng";`
-- Never import from relative paths into the antlr-ng repository. During development the
-  `@antlr-ng/antlr-ng` dependency is linked to `../antlr-ng`, so the classes come from the tool source/build.
+- Never import from relative paths into `packages/antlr-ng`. The npm workspace links `@antlr-ng/antlr-ng` to
+  that package, so the classes come from the tool build (`packages/antlr-ng/dist`). Build antlr-ng before building
+  or testing this package.
 - The tool calls `setUp()` on each configured generator before the first use. Tests must call it explicitly.
 
 ## Common Tasks and Patterns
@@ -212,6 +173,5 @@ Currently supported target languages:
 ## Additional Resources
 
 - Main documentation: https://www.antlr-ng.org
-- Tool repository: https://github.com/antlr-ng/antlr-ng
 - Grammars repository: https://github.com/antlr/grammars-v4
 - Original ANTLR4: https://github.com/antlr/antlr4

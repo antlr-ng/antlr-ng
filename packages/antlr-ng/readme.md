@@ -4,7 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/@antlr-ng/antlr-ng?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/@antlr-ng/antlr-ng)
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200" /><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/packages/antlr-ng/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200" /><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 
@@ -128,13 +128,13 @@ Target generators are TypeScript classes that extend `GeneratorBase` and impleme
 - Swift (`SwiftTargetGenerator`)
 - PHP (`PHPTargetGenerator`)
 
-See the [default generators repository](https://github.com/antlr-ng/antlr-ng-default-generators) for details about these generators and how to write your own.
+See the [default generators package](https://github.com/antlr-ng/antlr-ng/tree/main/packages/default-generators) for details about these generators and how to write your own.
 
 ## Documentation
 
 - [antlr-ng website](https://www.antlr-ng.org) – documentation, getting started and guides.
 - [Release notes](./release-notes.md)
-- [README for antlr-ng 1.x](https://github.com/antlr-ng/antlr-ng/blob/main/legacy-readme.md) – the previous version, including its project background and supported targets.
+- [README for antlr-ng 1.x](https://github.com/antlr-ng/antlr-ng/blob/main/packages/antlr-ng/legacy-readme.md) – the previous version, including its project background and supported targets.
 
 ## About the ANTLR Next Generation Project
 

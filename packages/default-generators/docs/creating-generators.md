@@ -72,5 +72,5 @@ Generator tests live in `tests/specs/Test<Language>CodeGeneration.spec.ts`. The 
 `tests/support/TestHelper.ts` generate parser and lexer code in the in-memory file system without writing files.
 `tests/support/CodeGenerationHelper.ts` runs the complete tool pipeline, and `tests/support/ToolTestUtils.ts` writes
 generated TypeScript files to a temporary directory and executes them with the `antlr4ng` runtime, which is a
-development dependency of this package. Execution tests use test grammars from the sibling antlr-ng checkout, such
-as `Java.g4` and `Psl.g4`.
+development dependency of this package. Execution tests use test grammars from the antlr-ng package in the same
+repository (`packages/antlr-ng/tests/grammars`), such as `Java.g4` and `Psl.g4`.

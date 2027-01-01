@@ -7,12 +7,12 @@
 > antlr-ng 1.x (published as `antlr-ng` on npm) is deprecated and no longer maintained. Use
 > `@antlr-ng/antlr-ng` 2.0 or later together with a target generator package such as
 > `@antlr-ng/antlr-ng-default-generators` instead. See the
-> [current README](https://github.com/antlr-ng/antlr-ng/blob/main/readme.md) for the new setup.
+> [current README](https://github.com/antlr-ng/antlr-ng/blob/main/packages/antlr-ng/readme.md) for the new setup.
 >
 > This is the README of antlr-ng 1.x.
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/packages/antlr-ng/docs/antlr-ng-logo3.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" style="height: 200px" /><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 

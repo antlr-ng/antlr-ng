@@ -1,10 +1,10 @@
-[![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/antlr-ng/antlr-ng-default-generators/nodejs.yml?branch=main&style=for-the-badge&color=green&logo=github)](https://github.com/antlr-ng/antlr-ng-default-generators/actions/workflows/nodejs.yml)
-![License](https://img.shields.io/github/license/antlr-ng/antlr-ng-default-generators?style=for-the-badge&color=lightgreen)
+[![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/antlr-ng/antlr-ng/nodejs.yml?branch=main&style=for-the-badge&color=green&logo=github)](https://github.com/antlr-ng/antlr-ng/actions/workflows/nodejs.yml)
+![License](https://img.shields.io/github/license/antlr-ng/antlr-ng?style=for-the-badge&color=lightgreen)
 [![Weekly Downloads](https://img.shields.io/npm/dw/@antlr-ng/antlr-ng-default-generators?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@antlr-ng/antlr-ng-default-generators)
 [![npm version](https://img.shields.io/npm/v/@antlr-ng/antlr-ng-default-generators?style=for-the-badge&color=yellow)](https://www.npmjs.com/package/@antlr-ng/antlr-ng-default-generators)
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/docs/antlr-ng-logo4.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
+<img src="https://raw.githubusercontent.com/antlr-ng/antlr-ng/main/packages/antlr-ng/docs/antlr-ng-logo4.svg" title="ANTLR Next Generation" alt="antlr-ng the parser generator" height="200"/><br/>
 <label style="font-size: 90%">Part of the Next Generation ANTLR Project</label>
 </p>
 <hr />

@@ -3,7 +3,7 @@
     "tasks": [
         {
             "type": "typescript",
-            "tsconfig": "tsconfig.json",
+            "tsconfig": "packages/antlr-ng/tsconfig.json",
             "option": "watch",
             "problemMatcher": [
                 "$tsc-watch"

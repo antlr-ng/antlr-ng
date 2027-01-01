@@ -135,4 +135,4 @@ testInterp(lg, g, "s", "", "s");
 testInterp(lg, g, "s", "a", "(s a)");
 ```
 
-This example is based on the <a href="https://github.com/antlr-ng/antlr-ng/blob/main/tests/specs/TestParserInterpreter.spec.ts" target="_blank">TestParserInterpreter.spec.ts</a> file which is part of the unit test suite. See [Interpreters](/interpreters) for more about the interpreters.
+This example is based on the <a href="https://github.com/antlr-ng/antlr-ng/blob/main/packages/antlr-ng/tests/specs/TestParserInterpreter.spec.ts" target="_blank">TestParserInterpreter.spec.ts</a> file which is part of the unit test suite. See [Interpreters](/interpreters) for more about the interpreters.

@@ -10,9 +10,23 @@ antlr-ng (ANTLR Next Generation) is a TypeScript-based parser generator that tra
 - Runs in Node.js environment with plans for browser support
 - Generates parsers, lexers, listeners, and visitors for multiple programming languages
 
+## Repository Layout
+
+The repository is an npm workspace with two packages, which are versioned and published separately:
+
+- **packages/antlr-ng/**: The tool (`@antlr-ng/antlr-ng`). All paths and npm scripts in these instructions refer to
+  this package unless stated otherwise. Run the scripts in `packages/antlr-ng` or from the root with
+  `-w packages/antlr-ng`.
+- **packages/default-generators/**: The default target generators (`@antlr-ng/antlr-ng-default-generators`). See
+  [default-generators.instructions.md](instructions/default-generators.instructions.md) for package-specific rules.
+
+The root `package.json` is private. It holds the shared dev dependencies, and its `build`, `test`, `lint`, `lint:fix`,
+`check` and `coverage` scripts run the scripts of both packages (antlr-ng first, because the generators compile
+against its build). Install dependencies only in the root folder, which has the single `package-lock.json`.
+
 ## Architecture
 
-The codebase is organized into several key directories:
+The codebase of the tool is organized into several key directories:
 
 - **src/tool/**: Core tool functionality, grammar processing, error handling
 - **src/parse/**: Grammar parsing and AST building
@@ -26,7 +40,7 @@ The codebase is organized into several key directories:
 - **src/support/**: Support functions and interfaces
 - **src/tree/**: Parse tree representations and walkers
 - **tests/**: Test suite using Vitest
-- **@antlr-ng/antlr-ng-default-generators** (separate package): The TypeScript based code generators for the default target languages
+- **packages/default-generators/** (`@antlr-ng/antlr-ng-default-generators`, separate package): The TypeScript based code generators for the default target languages
 
 ## Code Style and Standards
 
@@ -168,7 +182,9 @@ When working with grammars:
 
 - Target generators implement `ITargetGenerator` and extend `GeneratorBase`; the generator API is exported by this
   package (`src/codegen/ITargetGenerator.ts`, `src/codegen/GeneratorBase.ts`, `src/index.ts`)
-- The default generators live in the separate `@antlr-ng/antlr-ng-default-generators` package
+- The default generators live in the separate `@antlr-ng/antlr-ng-default-generators` package in
+  `packages/default-generators`. The antlr-ng build loads them from their sources (tsconfig `paths`), so both share
+  one copy of the tool classes
 - Generators are configured through the `generators` field of the tool configuration
 - Follow existing patterns in `JavaTargetGenerator`, `TypeScriptTargetGenerator`, etc.
 
@@ -217,7 +233,7 @@ Currently supported target languages:
 - TypeScript
 
 When adding or modifying target language support:
-- Add or update the generator class in the `@antlr-ng/antlr-ng-default-generators` package
+- Add or update the generator class in `packages/default-generators` (`@antlr-ng/antlr-ng-default-generators`)
 - Export it from the package entry and give it static `language`/`languageSpecifiers` metadata
 - Test with representative grammars from grammars-v4 repository
 

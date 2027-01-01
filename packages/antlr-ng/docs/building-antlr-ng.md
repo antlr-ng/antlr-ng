@@ -4,8 +4,8 @@ Most programmers do not need the information on this page because they will simp
 
 For all others here's the (short) step list to create a new production build or even a complete Node.js package. Remember, you need Node.js installed on your machine.
 
-1. Get the code from Github (https://github.com/antlr-ng/antlr-ng)
-2. Open a terminal in the folder where you stored the <span class="antrlng">antlr-ng</span> repo clone and install all dependencies:
+1. Get the code from Github (https://github.com/antlr-ng/antlr-ng). The repository is an npm workspace with two packages: `packages/antlr-ng` (the tool) and `packages/default-generators` (`@antlr-ng/antlr-ng-default-generators`).
+2. Open a terminal in the root folder of the repo clone and install all dependencies of both packages:
 
 ```bash
 > npm i
@@ -17,17 +17,14 @@ For all others here's the (short) step list to create a new production build or 
 npm run build
 ```
 
-which will start vite and generate the `dist` folder with the transformed code.
+which builds antlr-ng first (generated parsers, bundle and declarations in `packages/antlr-ng/dist`) and then the default generators, which compile against the antlr-ng build. The antlr-ng build itself loads the default generators from their sources, so no separate checkout or build step is needed.
 
-The tests use the default target generators package from a sibling checkout, because it is a local dev dependency. Clone
-https://github.com/antlr-ng/antlr-ng-default-generators next to the antlr-ng folder (for example
-`git clone --branch v1.0.0 https://github.com/antlr-ng/antlr-ng-default-generators.git ../antlr-ng-default-generators`)
-and build it (`npm i && npm run build`) after building antlr-ng.
+`npm test`, `npm run lint` and `npm run check` in the root folder run the corresponding scripts of both packages. Use `-w packages/antlr-ng` or `-w packages/default-generators` to run a script for one package only.
 
 If you want to build the full package run:
 
 ```bash
-npm package
+npm pack -w packages/antlr-ng
 ```
 
 There's nothing more here - can't be any simpler.
