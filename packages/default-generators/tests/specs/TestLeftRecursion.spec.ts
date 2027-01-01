@@ -15,6 +15,7 @@ import { Python3TargetGenerator } from "../../src/Python3TargetGenerator.js";
 import { SwiftTargetGenerator } from "../../src/SwiftTargetGenerator.js";
 import { TypeScriptTargetGenerator } from "../../src/TypeScriptTargetGenerator.js";
 import { generate, parserOf } from "../support/CodeGenerationHelper.js";
+import { leftRecursionGrammars, leftRecursionTypedGrammars } from "../targets/CompileTestCases.js";
 
 /**
  * Grammar driven tests for the left-recursion elimination (LeftRecursiveRuleWalker + LeftRecursiveRuleAnalyzer).
@@ -83,12 +84,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("list labels on the recursive rule reference and the right operand", () => {
-        const grammar =
-            "grammar LR5;\n" +
-            "e : l+=e '+' r+=e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR5);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR5");
@@ -99,12 +95,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("alternative level assoc option controls the precedence of the right operand", () => {
-        const grammar =
-            "grammar LR6;\n" +
-            "e : e '+' e | <assoc=right> e '^' e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR6);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR6");
@@ -117,12 +108,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("token level assoc option is reported as unrecognized and ignored", () => {
-        const grammar =
-            "grammar LR7;\n" +
-            "e : e '+' e | e '^'<assoc=right> e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR7);
         expect(result.queue.errors).toHaveLength(0);
         expect(result.queue.warnings.map((w) => { return w.code; })).toContain(IssueCode.UnrecognizedAssocOption);
 
@@ -133,12 +119,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("invalid assoc option value is reported and left associativity is used", () => {
-        const grammar =
-            "grammar LR8;\n" +
-            "e : <assoc=middle> e '^' e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR8);
         expect(result.queue.errors).toHaveLength(0);
         expect(result.queue.warnings.map((w) => { return w.code; })).toContain(IssueCode.IllegalOptionValue);
 
@@ -197,17 +178,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("EBNF sub rules and blocks inside left-recursive alternatives", () => {
-        const grammar =
-            "grammar LR11;\n" +
-            "e : e '[' (e (',' e)*)? ']'\n" +
-            "  | e ('.' ID)+\n" +
-            "  | ('-'|'+') e\n" +
-            "  | '(' e ')' e\n" +
-            "  | ID ('(' ')')*\n" +
-            "  ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR11);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR11");
@@ -226,13 +197,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("rule options, locals, an epsilon primary alternative and rule references with arguments", () => {
-        const grammar =
-            "grammar LR12;\n" +
-            "e locals [int n] options { k=1; } : e '+' e | f[1] | ;\n" +
-            "f[int k] : ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionTypedGrammars.LR12);
         expect(result.queue.errors).toHaveLength(0);
         expect(result.queue.warnings.map((w) => { return w.code; })).toContain(IssueCode.IllegalOption);
 
@@ -258,12 +223,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("rule modifiers on a left-recursive rule", () => {
-        const grammar =
-            "grammar LR14;\n" +
-            "public e : e '+' e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR14);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR14");
@@ -271,12 +231,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("left recursion through a labeled recursive reference in a prefix position is not binary", () => {
-        const grammar =
-            "grammar LR15;\n" +
-            "e : x=e '!' | '-' y=e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR15);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR15");
@@ -286,16 +241,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("sets, not-sets and wildcards in operator alternatives", () => {
-        const grammar =
-            "grammar LR16;\n" +
-            "e : e ('*'|'/') e\n" +
-            "  | e ~('*'|'/') e\n" +
-            "  | e . e\n" +
-            "  | ID\n" +
-            "  ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR16);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR16");
@@ -311,12 +257,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("element options with values on operator tokens", () => {
-        const grammar =
-            "grammar LR19;\n" +
-            "e : e '/'<x='s'> e | e '%'<tokenIndex=7> e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR19);
         expect(result.queue.errors).toHaveLength(0);
         expect(result.queue.warnings.map((w) => { return w.code; })).toContain(IssueCode.IllegalOption);
 
@@ -328,12 +269,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("set elements with options in operator alternatives", () => {
-        const grammar =
-            "grammar LR20;\n" +
-            "e : e ('+'<tokenIndex=1> | '-'<assoc=left>) e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR20);
         expect(result.queue.errors).toHaveLength(0);
         expect(result.queue.warnings.map((w) => { return w.code; })).toContain(IssueCode.UnrecognizedAssocOption);
 
@@ -344,13 +280,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("plain sub block between the operands", () => {
-        const grammar =
-            "grammar LR21;\n" +
-            "e : e (ID ID | INT) e | ID ;\n" +
-            "ID : [a-z]+ ;\n" +
-            "INT : [0-9]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR21);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR21");
@@ -360,13 +290,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("labeled non-recursive rule reference and wildcards in suffix alternatives", () => {
-        const grammar =
-            "grammar LR22;\n" +
-            "e : e '.' x=f | e '!' .<tokenIndex=2> | e '?' . | ID ;\n" +
-            "f : ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR22);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR22");
@@ -394,12 +318,7 @@ describe("Left recursion coverage", () => {
     });
 
     it("non left-recursive rule referencing itself in a non-leading position is left alone", () => {
-        const grammar =
-            "grammar LR17;\n" +
-            "e : ID e | ID ;\n" +
-            "ID : [a-z]+ ;\n";
-
-        const result = generate(grammar);
+        const result = generate(leftRecursionGrammars.LR17);
         expect(result.queue.errors).toHaveLength(0);
 
         const parser = parserOf(result, "LR17");
@@ -428,13 +347,7 @@ describe("Left recursion coverage", () => {
         ["Swift", new SwiftTargetGenerator(false)],
     ])("return values of a left-recursive rule (%s)", (_name: string, generator: ITargetGenerator) => {
         generator.setUp();
-        const grammar =
-            "grammar LRRet;\n" +
-            "s : e ;\n" +
-            "e returns [int v] : a=e '*' b=e {$v = 1;} | INT {$v = 2;} ;\n" +
-            "INT : [0-9]+ ;\n";
-
-        const result = generate(grammar, undefined, (config) => {
+        const result = generate(leftRecursionTypedGrammars.LRRet, undefined, (config) => {
             config.generators = [generator];
         });
         expect(result.queue.errors).toHaveLength(0);

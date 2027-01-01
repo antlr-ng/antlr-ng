@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import type { ITargetGenerator } from "@antlr-ng/antlr-ng";
 
 import { generate } from "../support/CodeGenerationHelper.js";
+import type { ICompileTestCase } from "./CompileTestCases.js";
 import { renderTestDriver, type ITargetTestCase } from "./TargetTestCases.js";
 
 /** Describes a target, whose generated code runs in a container. */
@@ -49,6 +50,7 @@ const workRoot = fileURLToPath(new URL("../../../../temp/target-tests/", import.
  * Generates the code for test cases with a target and runs it in a container. All test cases of a target are written
  * to one folder, which is mounted into the container. The container (see `run.sh` of the target) compiles and runs
  * each case and writes the files `exit-code`, `compile.txt`, `output.txt` and `errors.txt` into its folder.
+ * Compile test cases get a `compile-only` marker file instead of a driver and are not run.
  */
 export class TargetRunner {
     /**
@@ -66,7 +68,8 @@ export class TargetRunner {
      *
      * @returns The results of the test cases, keyed by the test case name.
      */
-    public static run(target: ITargetDescriptor, testCases: ITargetTestCase[]): Map<string, ITargetTestResult> {
+    public static run(target: ITargetDescriptor,
+        testCases: Array<ITargetTestCase | ICompileTestCase>): Map<string, ITargetTestResult> {
         const image = this.ensureImage(target);
 
         const workDir = join(workRoot, target.folder);
@@ -121,7 +124,8 @@ export class TargetRunner {
         return image;
     }
 
-    private static writeTestCase(target: ITargetDescriptor, testCase: ITargetTestCase, caseDir: string): void {
+    private static writeTestCase(target: ITargetDescriptor, testCase: ITargetTestCase | ICompileTestCase,
+        caseDir: string): void {
         const result = generate(testCase.grammars, undefined, (config) => {
             config.generators = [target.generator];
         });
@@ -136,6 +140,12 @@ export class TargetRunner {
             if (!name.endsWith(".g4")) {
                 writeFileSync(join(caseDir, name), content);
             }
+        }
+
+        if (!("input" in testCase)) {
+            writeFileSync(join(caseDir, "compile-only"), "");
+
+            return;
         }
 
         writeFileSync(join(caseDir, target.driverFileName), renderTestDriver(target.generator, testCase));

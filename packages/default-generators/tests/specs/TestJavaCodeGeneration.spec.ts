@@ -9,6 +9,7 @@ import { defineConfig, Grammar } from "@antlr-ng/antlr-ng";
 
 import { JavaTargetGenerator } from "../../src/JavaTargetGenerator.js";
 import { fileSystem, generateLexerCode, generateParserCode } from "../support/TestHelper.js";
+import { javaGrammars, labeledLeftRecursionGrammar } from "../targets/CompileTestCases.js";
 
 const javaGenerator = new JavaTargetGenerator(false);
 javaGenerator.setUp();
@@ -114,9 +115,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Serialized ATN as string", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "a : 'a' ;\n");
+        const code = generateParser(javaGrammars.serializedATN);
 
         // The ATN is a string literal of \\uXXXX escapes (plain ASCII chars are kept as they are).
         expect(code).toContain("public static final String _serializedATN =");
@@ -127,13 +126,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Keyword escaping", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "int : class rule ;\n" +
-            "class : CLASS ;\n" +
-            "rule : ID ;\n" +
-            "CLASS : 'class' ;\n" +
-            "ID : [a-z]+ ;\n");
+        const code = generateParser(javaGrammars.keywordEscaping);
 
         expect(code).toContain("RULE_int = 0, RULE_class = 1, RULE_rule = 2;");
         expect(code).toContain("public final IntContext int_() throws RecognitionException {");
@@ -144,13 +137,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Left recursive rule", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "e : e '*' e # mul\n" +
-            "  | e '+' e # add\n" +
-            "  | INT     # int\n" +
-            "  ;\n" +
-            "INT : [0-9]+ ;\n");
+        const code = generateParser(labeledLeftRecursionGrammar);
 
         expect(code).toContain("public final EContext e() throws RecognitionException {");
         expect(code).toContain("return e(0);");
@@ -174,12 +161,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Rule arguments, return values and actions", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "a[int depth] returns [int value] locals [boolean seen]\n" +
-            "  : {$depth < 10}? t=ID { $value = $depth + 1; } { int x = $t.channel + $t.line; }\n" +
-            "  ;\n" +
-            "ID : [a-z]+ ;\n");
+        const code = generateParser(javaGrammars.ruleArguments);
 
         expect(code).toContain("public final AContext a(int depth) throws RecognitionException {");
         expect(code).toContain("AContext _localctx = new AContext(_ctx, getState(), depth);");
@@ -285,14 +267,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Sets, lists and lookahead tests", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "a : (A | B | C | D)* ~(A | B) . ids+=ID (ids+=ID)* ;\n" +
-            "A : 'a' ;\n" +
-            "B : 'b' ;\n" +
-            "C : 'c' ;\n" +
-            "D : 'd' ;\n" +
-            "ID : [e-z]+ ;\n");
+        const code = generateParser(javaGrammars.sets);
 
         // More than two tokens in a set use a bit test.
         expect(code).toContain("if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 30L) != 0)) ) {");
@@ -311,18 +286,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Escaped labels, EOF sets and trailing comments in predicates", () => {
-        const code = generateParser(
-            "grammar K;\n" +
-            "default : e t r p EOF ;\n" +
-            "e : class=e '*' e | INT ;\n" +
-            "t : (EOF | A | B)? X ;\n" +
-            "r returns [int v] : class=b { $v = $class.value; } ;\n" +
-            "b returns [int value] : INT { $value = 42; } ;\n" +
-            "p : {true // trailing comment}? INT ;\n" +
-            "A : 'a' ;\n" +
-            "B : 'b' ;\n" +
-            "X : 'x' ;\n" +
-            "INT : [0-9]+ ;\n");
+        const code = generateParser(javaGrammars.escapedLabels);
 
         // Labels in left recursive rules and rule label references are escaped.
         expect(code).toContain("_localctx.class_ = _prevctx;");
@@ -355,14 +319,7 @@ describe("TestJavaCodeGeneration", () => {
     });
 
     it("Escaped labels in token and rule property references", () => {
-        const code = generateParser(
-            "grammar K;\n" +
-            "s returns [int v, String w] : class=INT try=b {\n" +
-            "    $v = $class.int + $class.channel + $class.line;\n" +
-            "    $w = $class.text + $try.text + $try.start + $try.stop + $try.ctx;\n" +
-            "} ;\n" +
-            "b : INT ;\n" +
-            "INT : [0-9]+ ;\n");
+        const code = generateParser(javaGrammars.escapedPropertyLabels);
 
         expect(code).toContain("((SContext)_localctx).class_!=null?Integer.valueOf(((SContext)_localctx).class_");
         expect(code).toContain("((SContext)_localctx).class_!=null?((SContext)_localctx).class_.getChannel():0");
@@ -373,10 +330,7 @@ describe("TestJavaCodeGeneration", () => {
 
     it("Labels on the wildcard", () => {
         // A list label gets an implicit token label for each match, which is added to the list (bug #98).
-        const code = generateParser(
-            "grammar T;\n" +
-            "s : '(' x=.+? ')' y+=. y+=. EOF ;\n" +
-            "ID : [a-z]+ ;\n");
+        const code = generateParser(javaGrammars.wildcardLabels);
 
         expect(code).toContain("public Token x;");
         expect(code).toContain("public List<Token> y = new ArrayList<Token>();");

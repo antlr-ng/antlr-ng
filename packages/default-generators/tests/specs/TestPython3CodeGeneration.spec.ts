@@ -11,6 +11,7 @@ import { defineConfig, Grammar } from "@antlr-ng/antlr-ng";
 
 import { Python3TargetGenerator } from "../../src/Python3TargetGenerator.js";
 import { fileSystem, generateLexerCode, generateParserCode } from "../support/TestHelper.js";
+import { labeledLeftRecursionGrammar, python3Grammars } from "../targets/CompileTestCases.js";
 
 const pythonGenerator = new Python3TargetGenerator(false);
 pythonGenerator.setUp();
@@ -130,20 +131,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Keywords and builtins are escaped", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "list : print (type | str)* class? None? ;\n" +
-            "print : PRINT ;\n" +
-            "type : TYPE ;\n" +
-            "str : STR ;\n" +
-            "class : CLASS id=ID? ;\n" +
-            "None : NONE ;\n" +
-            "PRINT : 'print' ;\n" +
-            "TYPE : 'type' ;\n" +
-            "STR : 'str' ;\n" +
-            "CLASS : 'class' ;\n" +
-            "NONE : 'None' ;\n" +
-            "ID : [a-z]+ ;\n");
+        const code = generateParser(python3Grammars.keywords);
 
         // Rule names are kept in the rule name list and the rule index constants, but escaped as method names.
         expect(code).toContain("    RULE_list = 0\n");
@@ -175,13 +163,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Left recursive rule", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "e : e '*' e # mul\n" +
-            "  | e '+' e # add\n" +
-            "  | INT     # int\n" +
-            "  ;\n" +
-            "INT : [0-9]+ ;\n");
+        const code = generateParser(labeledLeftRecursionGrammar);
 
         expect(code).toContain("    def e(self, _p:int=0):\n" +
             "        _parentctx = self._ctx\n" +
@@ -233,21 +215,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Rule arguments, return values and actions", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "a[int depth] returns [int value] locals [bool seen]\n" +
-            "@init { self.started = True }\n" +
-            "@after {\n" +
-            "    self.finished = True\n" +
-            "}\n" +
-            "  : {$depth < 10}? t=ID {\n" +
-            "        $value = $depth + 1;\n" +
-            "        x = [$t.channel, $t.int, $start, $text]\n" +
-            "    }\n" +
-            "  ;\n" +
-            "  catch [RecognitionException as e] { self.caught = e }\n" +
-            "  finally { self.cleaned = True }\n" +
-            "ID : [a-z]+ ;\n");
+        const code = generateParser(python3Grammars.ruleArguments);
 
         expect(code).toContain("    def a(self, depth:int):\n\n" +
             "        localctx = TParser.AContext(self, self._ctx, self.state, depth)\n" +
@@ -286,18 +254,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Lexer with modes, channels, actions and predicates", () => {
-        const code = generateLexer(
-            "lexer grammar L;\n" +
-            "channels { COMMENTS, DIRECTIVES }\n" +
-            "OPEN : '<' -> pushMode(TAG) ;\n" +
-            "COMMENT : '//' ~[\\r\\n]* -> channel(COMMENTS) ;\n" +
-            "NUMBER : [0-9]+ { print(\"number\") } ;\n" +
-            "PRED : 'pred' { self.nesting == 0 }? ;\n" +
-            "UNI : '\\u{1F600}' | 'é' ;\n" +
-            "mode TAG;\n" +
-            "CLOSE : '>' -> popMode ;\n" +
-            "mode STR;\n" +
-            "QUOTE : '\"' -> popMode ;\n");
+        const code = generateLexer(python3Grammars.lexer);
 
         expect(code).toContain("class L(Lexer):\n");
         expect(code).toContain("    COMMENTS = 2\n    DIRECTIVES = 3\n");
@@ -336,16 +293,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Sets, lists and lookahead tests", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "a : (A | B | C | D)* ~(A | B) . ids+=ID (ids+=ID)* (E | F)? ;\n" +
-            "A : 'a' ;\n" +
-            "B : 'b' ;\n" +
-            "C : 'c' ;\n" +
-            "D : 'd' ;\n" +
-            "E : 'e' ;\n" +
-            "F : 'f' ;\n" +
-            "ID : [g-z]+ ;\n");
+        const code = generateParser(python3Grammars.sets);
 
         // Local variables for lookahead tests.
         expect(code).toContain("        self._la = 0 # Token type\n");
@@ -379,16 +327,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Empty alternatives and multi-line predicates", () => {
-        const code = generateParser(
-            "grammar T;\n" +
-            "a : (A | )? B (C | {}) ;\n" +
-            "b : A {\n" +
-            "        self.x and\n" +
-            "        self.y\n" +
-            "    }? B ;\n" +
-            "A : 'a' ;\n" +
-            "B : 'b' ;\n" +
-            "C : 'c' ;\n");
+        const code = generateParser(python3Grammars.emptyAlternatives);
 
         // Empty alternatives get a pass statement, so the block is valid Python.
         expect(code).toContain("            la_ = self._interp.adaptivePredict(self._input,0,self._ctx)\n" +
@@ -410,30 +349,7 @@ describe("TestPython3CodeGeneration", () => {
     });
 
     it("Escaped labels, EOF sets and comment-only bodies", () => {
-        const grammarText =
-            "grammar K;\n" +
-            "async : e t r p ;\n" +
-            "e : class=e '*' e | INT ;\n" +
-            "t : (EOF | A | B)? X ;\n" +
-            "r returns [int v] : class=b { $v = $class.value } ;\n" +
-            "b returns [int value] : INT { $value = 42 } ;\n" +
-            "p : { True # trailing comment }? INT ;\n" +
-            "q\n" +
-            "@init {\n" +
-            "# initialization\n" +
-            "    self.started = True\n" +
-            "  # less indented comment\n" +
-            "}\n" +
-            "    : INT ;\n" +
-            "catch [RecognitionException as ex] {\n" +
-            "    # ignored\n" +
-            "}\n" +
-            "A : 'a' ;\n" +
-            "B : 'b' ;\n" +
-            "X : 'x' { # comment only\n" +
-            "} ;\n" +
-            "INT : [0-9]+ ;\n";
-        const code = generateParser(grammarText);
+        const code = generateParser(python3Grammars.escapedLabels);
 
         // async/await are keywords.
         expect(code).toContain("    def async_(self):\n");
@@ -462,10 +378,7 @@ describe("TestPython3CodeGeneration", () => {
             "            # ignored\n" +
             "            pass\n");
 
-        const lexer = generateLexer(
-            "lexer grammar KLexer;\n" +
-            "X : 'x' { # comment only\n" +
-            "} ;\n");
+        const lexer = generateLexer(python3Grammars.commentOnlyLexer);
         expect(lexer).toContain("        if actionIndex == 0:\n" +
             "            # comment only\n" +
             "            pass\n");

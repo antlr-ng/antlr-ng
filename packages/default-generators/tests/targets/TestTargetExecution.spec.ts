@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { JavaTargetGenerator } from "../../src/JavaTargetGenerator.js";
 import { Python3TargetGenerator } from "../../src/Python3TargetGenerator.js";
+import { compileTestCases } from "./CompileTestCases.js";
 import { TargetRunner, type ITargetDescriptor, type ITargetTestResult } from "./TargetRunner.js";
 import { targetTestCases } from "./TargetTestCases.js";
 
@@ -33,9 +34,12 @@ describe.skipIf(!dockerAvailable)("Target execution", { concurrent: false }, () 
     for (const target of targets) {
         describe(target.name, () => {
             let results = new Map<string, ITargetTestResult>();
+            const compileCases = compileTestCases.filter((testCase) => {
+                return testCase.targets === undefined || testCase.targets.includes(target.folder);
+            });
 
             beforeAll(() => {
-                results = TargetRunner.run(target, targetTestCases);
+                results = TargetRunner.run(target, [...targetTestCases, ...compileCases]);
             }, 900_000);
 
             for (const testCase of targetTestCases) {
@@ -45,6 +49,14 @@ describe.skipIf(!dockerAvailable)("Target execution", { concurrent: false }, () 
                     expect(result!.exitCode, result!.compileOutput + result!.errors).toBe("0");
                     expect(result!.output).toBe(testCase.output);
                     expect(result!.errors).toBe(testCase.errors);
+                });
+            }
+
+            for (const testCase of compileCases) {
+                it(`compile ${testCase.name}`, () => {
+                    const result = results.get(testCase.name);
+                    expect(result).toBeDefined();
+                    expect(result!.exitCode, result!.compileOutput).toBe("0");
                 });
             }
         });
