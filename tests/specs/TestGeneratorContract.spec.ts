@@ -22,6 +22,14 @@ class ContractTestGenerator extends TestTargetGenerator {
     public typeMismatchMessage(name: string, expected: "number" | "boolean" | "text"): string {
         return this.predicateTypeMismatchMessage(name, expected);
     }
+
+    public missingFunctionMessage(name: string): string {
+        return this.predicateMissingFunctionMessage(name);
+    }
+
+    public functionReturnTypeMessage(name: string, expected: "number" | "boolean" | "text"): string {
+        return this.predicateFunctionReturnTypeMessage(name, expected);
+    }
 }
 
 const grammar = "grammar Contract;\ns : ID ;\nID : [a-z]+ ;\n";
@@ -29,7 +37,7 @@ const grammar = "grammar Contract;\ns : ID ;\nID : [a-z]+ ;\n";
 describe("Generator contract", () => {
     describe("generator version", () => {
         it("accepts generators with the required major version", () => {
-            const generator = new TestTargetGenerator(false, { version: "2.7.3" });
+            const generator = new TestTargetGenerator(false, { version: "3.7.3" });
             const result = generate(grammar, undefined, (config) => {
                 config.generators = [generator];
             });
@@ -39,7 +47,7 @@ describe("Generator contract", () => {
             expect(result.files.get("ContractParser.txt")).toContain("rule s");
         });
 
-        it.each(["1.9.0", "3.0.0"])("rejects generator version %s and aborts code generation", (version) => {
+        it.each(["2.9.0", "4.0.0"])("rejects generator version %s and aborts code generation", (version) => {
             const generator = new TestTargetGenerator(false, { version });
             const result = generate(grammar, undefined, (config) => {
                 config.generators = [generator];
@@ -50,14 +58,14 @@ describe("Generator contract", () => {
                 .toEqual([IssueCode.IncompatibleGeneratorVersion]);
             expect(result.queue.errors[0].toString()).toContain("generator.test");
             expect(result.queue.errors[0].toString()).toContain(version);
-            expect(result.queue.errors[0].toString()).toContain("2.x");
+            expect(result.queue.errors[0].toString()).toContain("3.x");
             expect(result.files.has("ContractParser.txt")).toBe(false);
         });
     });
 
     describe("file header", () => {
         it("contains the tool and generator versions", () => {
-            const generator = new TestTargetGenerator(false, { version: "2.2.0" });
+            const generator = new TestTargetGenerator(false, { version: "3.2.0" });
             const result = generate(grammar, undefined, (config) => {
                 config.generators = [generator];
             });
@@ -65,7 +73,7 @@ describe("Generator contract", () => {
             const parser = result.files.get("ContractParser.txt")!;
             const header = parser.split("\n")[0];
             expect(header).toMatch(/^\/\/ Generated from .*Contract\.g4 /);
-            expect(header).toContain(`by antlr-ng ${antlrVersion} (generator 2.2.0). Do not edit!`);
+            expect(header).toContain(`by antlr-ng ${antlrVersion} (generator 3.2.0). Do not edit!`);
         });
     });
 
@@ -77,6 +85,9 @@ describe("Generator contract", () => {
             expect(generator.divisionByZeroMessage()).toBe("Division by zero in predicate");
             expect(generator.typeMismatchMessage("count", "number"))
                 .toBe('Predicate value "count" must be of type number');
+            expect(generator.missingFunctionMessage("isReady")).toBe('Predicate function "isReady" is not set');
+            expect(generator.functionReturnTypeMessage("title", "text"))
+                .toBe('Predicate function "title" must return text');
         });
     });
 });

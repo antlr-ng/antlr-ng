@@ -46,7 +46,7 @@ import type { IGrammar, ITool } from "./types.js";
 const initializedGenerators = new WeakSet<ITargetGenerator>();
 
 /** The major version of the generator API required by this antlr-ng version. */
-const requiredGeneratorMajorVersion = 2;
+const requiredGeneratorMajorVersion = 3;
 
 /** Result of an analysis run without target code generation. */
 export interface IAnalysisResult {

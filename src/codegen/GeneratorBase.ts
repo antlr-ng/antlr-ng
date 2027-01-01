@@ -1732,6 +1732,31 @@ export abstract class GeneratorBase implements ITargetGenerator {
     }
 
     /**
+     * Returns the default message for a predicate function which is missing at runtime. Generators can override
+     * this method to use a different message.
+     *
+     * @param name The name of the missing predicate function.
+     *
+     * @returns The error message.
+     */
+    protected predicateMissingFunctionMessage(name: string): string {
+        return `Predicate function "${name}" is not set`;
+    }
+
+    /**
+     * Returns the default message for a predicate function return value with an unexpected runtime type.
+     * Generators can override this method to use a different message.
+     *
+     * @param name The name of the predicate function.
+     * @param expected The expected predicate type.
+     *
+     * @returns The error message.
+     */
+    protected predicateFunctionReturnTypeMessage(name: string, expected: PredicateType): string {
+        return `Predicate function "${name}" must return ${expected}`;
+    }
+
+    /**
      * Returns the default message for a division by zero in a predicate expression. Generators can override this
      * method to use a different message.
      *

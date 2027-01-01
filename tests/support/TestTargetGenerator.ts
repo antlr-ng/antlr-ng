@@ -78,7 +78,7 @@ export class TestTargetGenerator extends GeneratorBase implements ITargetGenerat
         super(logRendering);
 
         this.id = options.id ?? "generator.test";
-        this.version = options.version ?? "2.0.0";
+        this.version = options.version ?? "3.0.0";
         this.language = options.language ?? "Test";
         this.languageSpecifiers = options.languageSpecifiers ?? ["test"];
         this.codeFileExtension = options.codeFileExtension ?? ".txt";
