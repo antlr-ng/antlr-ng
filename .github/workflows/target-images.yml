@@ -1,0 +1,68 @@
+name: Target images
+
+# Builds the container images of the target tests (see packages/default-generators/tests/targets) and publishes them,
+# so the test jobs of the Build & Test workflow only need to pull them.
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "packages/default-generators/tests/targets/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [java, python3, go, php, csharp, dart, cpp, swift]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - run: npm ci
+
+      - name: Compute the image name
+        id: image
+        run: |
+          image="$(npx tsx packages/default-generators/tests/targets/printImageName.ts ${{ matrix.target }})"
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to the container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Check if the image already exists
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.image.outputs.name }}" > /dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and publish the image
+        if: steps.exists.outputs.skip != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: packages/default-generators/tests/targets/${{ matrix.target }}
+          tags: ${{ steps.image.outputs.name }}
+          push: true

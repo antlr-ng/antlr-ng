@@ -4,8 +4,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,6 +12,7 @@ import type { IGenerationOptions, ITargetGenerator } from "@antlr-ng/antlr-ng";
 
 import { generate } from "../support/CodeGenerationHelper.js";
 import type { ICompileTestCase } from "./CompileTestCases.js";
+import { getTargetImageName } from "./TargetImage.js";
 import { renderTestDriver, type ITargetTestCase } from "./TargetTestCases.js";
 
 /** Describes a target, whose generated code runs in a container. */
@@ -104,23 +104,22 @@ export class TargetRunner {
     }
 
     /**
-     * Builds the container image of a target, if it doesn't exist yet. The image tag is a hash of the container
-     * definition, so a changed definition results in a new image.
+     * Returns the container image of a target. If the image isn't available locally, it is pulled from the registry.
+     * When the pull fails (e.g. for a changed container definition, without network access or without credentials for
+     * the registry), the image is built locally instead.
      *
-     * @param target The target to build the image for.
+     * @param target The target to get the image for.
      *
      * @returns The name of the image.
      */
     private static ensureImage(target: ITargetDescriptor): string {
         const folder = join(targetsFolder, target.folder);
-        const hash = createHash("sha256");
-        for (const file of readdirSync(folder).sort()) {
-            hash.update(file);
-            hash.update(readFileSync(join(folder, file)));
+        const image = getTargetImageName(target.folder, folder);
+        if (spawnSync("docker", ["image", "inspect", image], { stdio: "ignore" }).status === 0) {
+            return image;
         }
 
-        const image = `antlr-ng-target-${target.folder}:${hash.digest("hex").substring(0, 12)}`;
-        if (spawnSync("docker", ["image", "inspect", image], { stdio: "ignore" }).status !== 0) {
+        if (spawnSync("docker", ["pull", image], { stdio: "ignore" }).status !== 0) {
             this.docker(["build", "--tag", image, folder]);
         }
 
