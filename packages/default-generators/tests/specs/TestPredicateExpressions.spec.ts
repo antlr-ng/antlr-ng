@@ -3,6 +3,10 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
@@ -19,6 +23,8 @@ import { Python3TargetGenerator } from "../../src/Python3TargetGenerator.js";
 import { SwiftTargetGenerator } from "../../src/SwiftTargetGenerator.js";
 import { TypeScriptTargetGenerator } from "../../src/TypeScriptTargetGenerator.js";
 import { generate } from "../support/CodeGenerationHelper.js";
+import { ToolTestUtils } from "../support/ToolTestUtils.js";
+import { predicateTestCases } from "../targets/TargetTestCases.js";
 
 interface ITargetExpectation {
     name: string;
@@ -765,80 +771,10 @@ describe("Predicate expressions in the default generators", () => {
         expect(functionSource).toContain('"Custom predicate function "');
     });
 
-    it("evaluates expression predicates at runtime", async () => {
-        const generator = new TypeScriptTargetGenerator(false);
-        generator.setUp();
-        const grammar = "grammar Pred;\n" +
-            "ok : {10 / count > 1 and flag}? ID ;\n" +
-            "missing : {flag}? ID ;\n" +
-            "divide : {10 / count > 1}? ID ;\n" +
-            "short : {flag or count > 0}? ID ;\n" +
-            "ID : [a-z]+ ;\n";
-        const files = renderedFiles(generator, grammar);
-        const lexerFile = generator.getRecognizerFileName({
-            forDeclarationFile: false, recognizerName: "PredLexer", isLexer: true,
-        });
-        const parserFile = generator.getRecognizerFileName({
-            forDeclarationFile: false, recognizerName: "PredParser", isLexer: false,
-        });
-        const lexerSource = files.get(lexerFile);
-        const parserSource = files.get(parserFile);
-        expect(lexerSource, lexerFile).toBeDefined();
-        expect(parserSource, parserFile).toBeDefined();
-
-        const lexerModule = await importTranspiled<{
-            PredLexer: new (input: CharStream) => Lexer;
-        }>(lexerSource!);
-        const parserModule = await importTranspiled<{
-            PredParser: new (tokens: CommonTokenStream) => Parser;
-        }>(parserSource!);
-
-        const lexer = new lexerModule.PredLexer(CharStream.fromString("abc"));
-        const parser = new parserModule.PredParser(new CommonTokenStream(lexer));
-        parser.removeErrorListeners();
-        const predicateParser = parser as Parser & {
-            predicateContext: { flag?: boolean; count?: number; };
-            ok(): unknown;
-            missing(): unknown;
-            divide(): unknown;
-            short(): unknown;
-        };
-        const context = predicateParser.predicateContext;
-
-        context.flag = true;
-        context.count = 5;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.ok(); }).not.toThrow();
-
-        context.flag = undefined;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.missing(); })
-            .toThrow('Predicate value "flag" is not set');
-
-        context.flag = true;
-        context.count = 0;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.divide(); }).toThrow("Division by zero in predicate");
-
-        context.flag = true;
-        context.count = undefined;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.short(); }).toThrow('Predicate value "count" is not set');
-
-        context.count = 1;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.short(); }).not.toThrow();
-    });
-
-    it("evaluates text and function predicates at runtime", async () => {
+    it("propagates errors of predicate functions", async () => {
         const generator = new TypeScriptTargetGenerator(false);
         generator.setUp();
         const grammar = "grammar PredFns;\n" +
-            "ok : {mode = \"fast\" and isReady(\"x\", 2)}? ID ;\n" +
-            "text : {title() = \"fast\"}? ID ;\n" +
-            "wrong : {mode = \"slow\"}? ID ;\n" +
-            "missing : {isReady(\"x\", 2)}? ID ;\n" +
-            "missingTitle : {title() = \"fast\"}? ID ;\n" +
             "failure : {isReady(\"x\", 2)}? ID ;\n" +
             "ID : [a-z]+ ;\n";
         const files = renderedFiles(generator, grammar);
@@ -861,92 +797,32 @@ describe("Predicate expressions in the default generators", () => {
         }>(parserSource!);
         const lexer = new lexerModule.PredFnsLexer(CharStream.fromString("abc"));
         const parser = new parserModule.PredFnsParser(new CommonTokenStream(lexer));
-        const syntaxErrors = new Array<string>();
         parser.removeErrorListeners();
-        parser.addErrorListener({
-            syntaxError: (_recognizer, _offendingSymbol, _line, _column, message) => {
-                syntaxErrors.push(message);
-            },
-        });
         const predicateParser = parser as Parser & {
-            predicateContext: {
-                mode?: string;
-                isReady?: (arg0: string, arg1: number) => boolean;
-                title?: () => string;
-            };
-            ok(): unknown;
-            text(): unknown;
-            wrong(): unknown;
-            missing(): unknown;
-            missingTitle(): unknown;
+            predicateContext: { isReady?: (arg0: string, arg1: number) => boolean; };
             failure(): unknown;
         };
-        const context = predicateParser.predicateContext;
 
-        context.mode = "fast";
-        context.isReady = (text, count) => {
-            return text === "x" && count === 2;
-        };
-        let titleCalls = 0;
-        context.title = () => {
-            titleCalls++;
-
-            return "fast";
-        };
-        predicateParser.reset(true);
-        expect(() => { predicateParser.ok(); }).not.toThrow();
-
-        predicateParser.reset(true);
-        expect(() => { predicateParser.text(); }).not.toThrow();
-        expect(titleCalls).toBeGreaterThan(0);
-
-        syntaxErrors.length = 0;
-        predicateParser.reset(true);
-        predicateParser.wrong();
-        expect(syntaxErrors.length).toBeGreaterThan(0);
-
-        context.isReady = undefined;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.missing(); }).toThrow('Predicate function "isReady" is not set');
-
-        context.title = undefined;
-        predicateParser.reset(true);
-        expect(() => { predicateParser.missingTitle(); }).toThrow('Predicate function "title" is not set');
-
-        context.isReady = () => {
+        predicateParser.predicateContext.isReady = () => {
             throw new Error("host failure");
         };
-        predicateParser.reset(true);
         expect(() => { predicateParser.failure(); }).toThrow("host failure");
     });
 
-    it("evaluates lexer predicate expressions at runtime", async () => {
-        const generator = new TypeScriptTargetGenerator(false);
-        generator.setUp();
-        const grammar = "lexer grammar L;\nID : [a-z]+ {count > 0}? ;\n";
-        const files = renderedFiles(generator, grammar);
-        const lexerFile = generator.getRecognizerFileName({
-            forDeclarationFile: false, recognizerName: "L", isLexer: true,
-        });
-        const lexerSource = files.get(lexerFile);
-        expect(lexerSource, lexerFile).toBeDefined();
-
-        const lexerModule = await importTranspiled<{
-            L: new (input: CharStream) => Lexer;
-        }>(lexerSource!);
-
-        const missing = new lexerModule.L(CharStream.fromString("abc"));
-        const missingContext = (missing as Lexer & {
-            predicateContext: { count?: number; };
-        }).predicateContext;
-        missingContext.count = undefined;
-        expect(() => { missing.nextToken(); }).toThrow('Predicate value "count" is not set');
-
-        const lexer = new lexerModule.L(CharStream.fromString("abc"));
-        const context = (lexer as Lexer & {
-            predicateContext: { count?: number; };
-        }).predicateContext;
-        context.count = 1;
-        expect(lexer.nextToken().text).toBe("abc");
+    // These tests run with all targets (see tests/targets). They capture the console, so they must not run
+    // concurrently.
+    describe("target test cases", { concurrent: false }, () => {
+        for (const testCase of predicateTestCases) {
+            it(testCase.name, async () => {
+                const tempDir = mkdtempSync(join(tmpdir(), "AntlrPredicateExpressionExec-"));
+                try {
+                    const output = await ToolTestUtils.execTestCase(testCase, tempDir);
+                    expect(output.output).toBe(testCase.output);
+                    expect(output.error).toBe(testCase.errors);
+                } finally {
+                    rmSync(tempDir, { recursive: true });
+                }
+            });
+        }
     });
 });

@@ -3,7 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import type { ITargetGenerator } from "@antlr-ng/antlr-ng";
+import type { IRenderTestFileParameters, ITargetGenerator, TestPredicateEntries } from "@antlr-ng/antlr-ng";
 
 import type { IGrammarSource } from "../support/CodeGenerationHelper.js";
 
@@ -33,6 +33,12 @@ export interface ITargetTestCase {
 
     /** The expected error output. */
     errors: string;
+
+    /** The syntax of the predicates in the grammars. Default is "legacy". */
+    predicateSyntax?: "legacy" | "expression";
+
+    /** Entries for the predicate contexts of the generated recognizers (see `renderTestFile`). */
+    predicateContext?: IRenderTestFileParameters["predicateContext"];
 }
 
 const lexerCommandsGrammar = (hashRule: string): IGrammarSource[] => {
@@ -305,11 +311,71 @@ export const compositeTestCases: ITargetTestCase[] = [
     },
 ];
 
+const predicateCase = (name: string, predicates: string, predicateContext: TestPredicateEntries,
+    output: string, errors: string): ITargetTestCase => {
+    return {
+        name,
+        grammars: [{ name: "P.g4", content: `grammar P;\ns : ${predicates} ;\nID : [a-z]+ ;\n` }],
+        lexerName: "PLexer",
+        parserName: "PParser",
+        startRule: "s",
+        input: "abc",
+        output,
+        errors,
+        predicateSyntax: "expression",
+        predicateContext: { parser: predicateContext },
+    };
+};
+
+const lexerPredicateCase = (name: string, predicateContext: TestPredicateEntries, output: string,
+    errors: string): ITargetTestCase => {
+    return {
+        name,
+        grammars: [{ name: "L.g4", content: "lexer grammar L;\nID : [a-z]+ {count > 0}? ;\n" }],
+        lexerName: "L",
+        input: "abc",
+        output,
+        errors,
+        predicateSyntax: "expression",
+        predicateContext: { lexer: predicateContext },
+    };
+};
+
+/** Tests for expression predicates, taken from TestPredicateExpressions. */
+export const predicateTestCases: ITargetTestCase[] = [
+    predicateCase("Predicate-Values", "{10 / count > 1 and flag}? ID", { flag: true, count: 5 }, "", ""),
+    predicateCase("Predicate-ValuesFail", "{10 / count > 1 and flag}? ID", { flag: false, count: 5 }, "",
+        "line 1:0 rule s failed predicate: {10 / count > 1 and flag}?\n"),
+    predicateCase("Predicate-MissingValue", "{flag}? ID", {}, "", "Predicate value \"flag\" is not set\n"),
+    predicateCase("Predicate-DivisionByZero", "{10 / count > 1}? ID", { count: 0 }, "",
+        "Division by zero in predicate\n"),
+    predicateCase("Predicate-AllValuesRequired", "{flag or count > 0}? ID", { flag: true }, "",
+        "Predicate value \"count\" is not set\n"),
+    predicateCase("Predicate-Or", "{flag or count > 0}? ID", { flag: false, count: 1 }, "", ""),
+    predicateCase("Predicate-Text", "{mode = \"fast\"}? ID", { mode: "fast" }, "", ""),
+    predicateCase("Predicate-TextMismatch", "{mode = \"slow\"}? ID", { mode: "fast" }, "",
+        "line 1:0 rule s failed predicate: {mode = \"slow\"}?\n"),
+    predicateCase("Predicate-Function", "{mode = \"fast\" and isReady(\"x\", 2)}? ID",
+        { mode: "fast", isReady: { parameterCount: 2, result: true } }, "isReady(x, 2)\n", ""),
+    predicateCase("Predicate-FunctionWithoutArguments", "{title() = \"fast\"}? ID",
+        { title: { parameterCount: 0, result: "fast" } }, "title()\n", ""),
+    predicateCase("Predicate-MissingFunction", "{isReady(\"x\", 2)}? ID", {}, "",
+        "Predicate function \"isReady\" is not set\n"),
+    predicateCase("Predicate-Prediction", "{first()}? ID | {second()}? ID",
+        { first: { parameterCount: 0, result: false }, second: { parameterCount: 0, result: true } },
+        "first()\nsecond()\nsecond()\n", ""),
+    lexerPredicateCase("LexerPredicate", { count: 1 }, "[@0,0:2='abc',<1>,1:0]\n[@1,3:2='<EOF>',<-1>,1:3]\n", ""),
+    lexerPredicateCase("LexerPredicate-False", { count: 0 }, "[@0,3:2='<EOF>',<-1>,1:3]\n",
+        "line 1:0 token recognition error at: 'abc'\n"),
+    lexerPredicateCase("LexerPredicate-MissingValue", {}, "", "Predicate value \"count\" is not set\n"),
+];
+
 export const targetTestCases: ITargetTestCase[] = [
     ...lexerTestCases,
     ...parserTestCases,
     ...predictionGuardTestCases,
     ...compositeTestCases,
+    ...predicateTestCases,
 ];
 
 /**
@@ -334,5 +400,6 @@ export const renderTestDriver = (generator: ITargetGenerator, testCase: ITargetT
         useVisitor: false,
         predictionMode: "LL",
         buildParseTree: true,
+        predicateContext: testCase.predicateContext,
     });
 };

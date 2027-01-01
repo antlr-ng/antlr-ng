@@ -67,7 +67,7 @@ A generator for a new language extends `GeneratorBase` from the `@antlr-ng/antlr
 - **Files:** `renderParserFile`, `renderLexerFile`, `renderListenerFile`, `renderBaseListenerFile`, `renderVisitorFile` and `renderBaseVisitorFile`. They take a parameter object with the model object, a flag whether the declaration file (e.g. a C++ header) is requested, and the generation options from the configuration.
 - **Model objects:** one render function per kind of model object, e.g. `renderInvokeRule`, `renderLL1AltBlock` or `renderTokenDecl`.
 - **Left recursion:** the `renderRecRule...` functions, which return the code that <span className="antlrng">antlr-ng</span> inserts when it rewrites left-recursive rules.
-- **Tests:** `renderTestFile`, which renders a small program that parses an input with the generated parser. The <span className="antlrng">antlr-ng</span> test suite uses it to run grammars with a target.
+- **Tests:** `renderTestFile`, which renders a small program that parses an input with the generated parser. The <span className="antlrng">antlr-ng</span> test suite uses it to run grammars with a target. Its `predicateContext` parameter lists values and functions for the predicate contexts of expression predicates, which the program assigns before parsing.
 
 Properties with default values describe the capabilities of the target language and can be overridden: `wantsBaseListener` and `wantsBaseVisitor`, `needsDeclarationFile` and `declarationFileExtension`, `supportsOverloadedMethods`, `isATNSerializedAsInts`, `inlineTestSetWordSize`, `lexerRuleContext` and `ruleContextNameSuffix`. Their descriptions are in the `ITargetGenerator` interface.
 

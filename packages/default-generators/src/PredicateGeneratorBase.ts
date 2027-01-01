@@ -3,7 +3,7 @@
  * Licensed under the BSD 3-clause License. See License.txt in the project root for license information.
  */
 
-import { GeneratorBase, OutputModelObjects } from "@antlr-ng/antlr-ng";
+import { GeneratorBase, type IRenderTestFileParameters, OutputModelObjects } from "@antlr-ng/antlr-ng";
 
 type PredicateAssignment =
     | { kind: "variable"; variable: OutputModelObjects.PredicateVariableRef; }
@@ -26,6 +26,17 @@ export abstract class PredicateGeneratorBase extends GeneratorBase {
 
     protected getPredicateLocalName(name: string): string {
         return this.escapeIfNeeded(`predicate_${name}`);
+    }
+
+    /**
+     * Throws an error for targets whose test driver cannot fill predicate contexts yet.
+     *
+     * @param predicateContext The predicate context entries given for the test driver.
+     */
+    protected rejectTestPredicateContext(predicateContext: IRenderTestFileParameters["predicateContext"]): void {
+        if (predicateContext !== undefined) {
+            throw new Error(`The ${this.language} test driver does not support predicate contexts yet.`);
+        }
     }
 
     protected getPredicateExpressionType(expression: OutputModelObjects.PredicateExpressionNode):

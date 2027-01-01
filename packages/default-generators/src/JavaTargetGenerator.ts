@@ -9,7 +9,7 @@ import {
     Character, type GrammarASTWithOptions, type IGenerationOptions, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type ITargetGenerator, type Lines, type NamedActions, type OptionalBlockAST,
-    OutputModelObjects,
+    OutputModelObjects, type TestPredicateEntries, type TestPredicateValue,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -408,7 +408,7 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
 
     public override renderTestFile({
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree,
+        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
         const result: Lines = [
             `import org.antlr.v4.runtime.*;`,
@@ -423,7 +423,9 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
             `		${lexerName} lex = new ${lexerName}(input);`,
             `		CommonTokenStream tokens = new CommonTokenStream(lex);`,
         ];
+        this.append(result, this.renderTestPredicateAssignments("lex", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             if (parserStartRuleName === undefined) {
                 throw new Error("A parser start rule name is required to render the Java test file.");
@@ -433,6 +435,7 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
                 `		${parserName} parser = new ${parserName}(tokens);`,
                 `		parser.getInterpreter().setPredictionMode(PredictionMode.${predictionMode});`,
             );
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
             if (!buildParseTree) {
                 result.push(`		parser.setBuildParseTree(false);`);
@@ -450,24 +453,38 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
                 result.push(`		parser.setProfile(true);`);
             }
 
-            result.push(`		ParserRuleContext tree = parser.${this.escapeIfNeeded(parserStartRuleName)}();`);
+            run.push(`		ParserRuleContext tree = parser.${this.escapeIfNeeded(parserStartRuleName)}();`);
 
             if (profile) {
-                result.push(`		System.out.println(Arrays.toString(parser.getParseInfo().getDecisionInfo()));`);
+                run.push(`		System.out.println(Arrays.toString(parser.getParseInfo().getDecisionInfo()));`);
             }
 
-            result.push(`		ParseTreeWalker.DEFAULT.walk(new TreeShapeListener(), tree);`);
+            run.push(`		ParseTreeWalker.DEFAULT.walk(new TreeShapeListener(), tree);`);
         } else {
-            result.push(
+            run.push(
                 `		tokens.fill();`,
                 `		for (Object t : tokens.getTokens()) System.out.println(t);`,
             );
 
             if (showDFA) {
-                result.push(
+                run.push(
                     `		System.out.print(lex.getInterpreter().getDFA(Lexer.DEFAULT_MODE).toLexerString());`,
                 );
             }
+        }
+
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`		try {`);
+            this.append(result, run.map((line) => {
+                return `\t${line}`;
+            }));
+            result.push(
+                `		} catch (RuntimeException e) {`,
+                `			System.err.println(e.getMessage());`,
+                `		}`,
+            );
         }
 
         result.push(`	}`);
@@ -1628,6 +1645,48 @@ export class JavaTargetGenerator extends PredicateGeneratorBase implements ITarg
 
     protected override renderTokenRef(t: OutputModelObjects.TokenRef): Lines {
         return [`${this.renderContext(t)}.${t.escapedName}`];
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderValue = (value: TestPredicateValue): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return String(value);
+                }
+
+                case "number": {
+                    return `${value}L`;
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const parameters = Array.from({ length: entry.parameterCount }, (_, index) => {
+                    return `p${index}`;
+                });
+                const values = parameters.map((parameter) => {
+                    return `, String.valueOf(${parameter})`;
+                }).join("");
+                result.push(
+                    `		${target} = (${parameters.join(", ")}) -> {`,
+                    `			System.out.println(${this.getTargetStringLiteralFromString(name + "(")} + ` +
+                    `String.join(", "${values}) + ")");`,
+                    `			return ${renderValue(entry.result)};`,
+                    `		};`,
+                );
+            } else {
+                result.push(`		${target} = ${renderValue(entry)};`);
+            }
+        }
+
+        return result;
     }
 
     private getPredicateBoxedTypeName(type: OutputModelObjects.PredicateType): string {

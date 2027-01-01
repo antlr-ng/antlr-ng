@@ -56,6 +56,24 @@ export interface IRenderFileParameters<TFile> {
     options: IGenerationOptions;
 }
 
+/** A value in a predicate context of a test driver. */
+export type TestPredicateValue = boolean | number | string;
+
+/**
+ * A function in a predicate context of a test driver. When called, it prints its name and its arguments to the
+ * standard output (e.g. `isReady(x, 2)`) and returns a fixed value.
+ */
+export interface ITestPredicateFunction {
+    /** The number of parameters of the function. */
+    parameterCount: number;
+
+    /** The value the function returns. */
+    result: TestPredicateValue;
+}
+
+/** The entries of a predicate context of a test driver, keyed by the name used in the predicate expressions. */
+export type TestPredicateEntries = Record<string, TestPredicateValue | ITestPredicateFunction>;
+
 /** The parameters of {@link ITargetGeneratorCallables.renderTestFile}. */
 export interface IRenderTestFileParameters {
     /** The name of the grammar to be tested. */
@@ -96,6 +114,16 @@ export interface IRenderTestFileParameters {
 
     /** If true, the test will build a parse tree from the input string and print it. */
     buildParseTree: boolean;
+
+    /**
+     * Entries for the predicate contexts of the lexer and the parser, which are generated for expression predicates.
+     * Entries not listed here stay unset. If given, the test catches an exception thrown during recognition and
+     * prints its message as a line to the error output.
+     */
+    predicateContext?: {
+        lexer?: TestPredicateEntries;
+        parser?: TestPredicateEntries;
+    };
 }
 
 /** The parameters of {@link ITargetGenerator.renderRecRuleLabeledAltStartAction}. */

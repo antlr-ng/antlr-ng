@@ -7,6 +7,7 @@ import {
     type GrammarASTWithOptions, type IRenderFileParameters,
     type IRenderRecRuleAltStartActionParameters, type IRenderRecRuleLabeledAltStartActionParameters,
     type IRenderTestFileParameters, type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
+    type TestPredicateEntries, type TestPredicateValue,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -348,7 +349,7 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
     }
     public override renderTestFile({
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree,
+        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
         const lines: Lines = [
             `import fs from "node:fs";`,
@@ -397,9 +398,12 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
             `    const lexer = new ${lexerName}(input);`,
             `    const stream = new CommonTokenStream(lexer);`,
         );
+        lines.push(...this.renderTestPredicateAssignments("lexer", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName) {
             lines.push(`    const parser = new ${parserName}(stream);`);
+            lines.push(...this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
             if (showDiagnosticErrors) {
                 lines.push(`parser.addErrorListener(new DiagnosticErrorListener());`);
@@ -421,18 +425,18 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
             lines.push(`    ParserATNSimulator.traceATNSimulator = ${traceATN};`);
             lines.push(`    PredictionContext.traceATNSimulator = ${traceATN};`);
 
-            lines.push(`    const tree = parser.${parserStartRuleName}();`);
+            run.push(`    const tree = parser.${parserStartRuleName}();`);
 
             if (profile) {
-                lines.push(
+                run.push(
                     `    const decisionInfo = parser.getParseInfo()!.getDecisionInfo();`,
                     `    console.log(\`[\${ decisionInfo.join(', ') }]\`);`,
                 );
             }
 
-            lines.push(`    ParseTreeWalker.DEFAULT.walk(new TreeShapeListener(), tree);`);
+            run.push(`    ParseTreeWalker.DEFAULT.walk(new TreeShapeListener(), tree);`);
         } else {
-            lines.push(
+            run.push(
                 `    stream.fill();`,
                 `    for(let i = 0; i < stream.tokens.length; ++i) {`,
                 `        console.log(stream.tokens[i].toString());`,
@@ -440,10 +444,24 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
             );
 
             if (showDFA) {
-                lines.push(`    process.stdout.write(lexer.interpreter.decisionToDFA[antlr4.Lexer.DEFAULT_MODE].` +
+                run.push(`    process.stdout.write(lexer.interpreter.decisionToDFA[antlr4.Lexer.DEFAULT_MODE].` +
                     `toLexerString());`,
                 );
             }
+        }
+
+        if (predicateContext === undefined) {
+            lines.push(...run);
+        } else {
+            lines.push(`    try {`);
+            lines.push(...run.map((line) => {
+                return `    ${line}`;
+            }));
+            lines.push(
+                `    } catch (e) {`,
+                `        console.error(e instanceof Error ? e.message : String(e));`,
+                `    }`,
+            );
         }
 
         lines.push("}");
@@ -1621,6 +1639,31 @@ export class TypeScriptTargetGenerator extends PredicateGeneratorBase {
         result.push(`}`);
 
         return this.endRendering("leftRecursiveRuleFunction", result);
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): string[] {
+        const renderValue = (value: TestPredicateValue): string => {
+            return typeof value === "string" ? this.getTargetStringLiteralFromString(value) : String(value);
+        };
+
+        const result: string[] = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                const call = `${this.getTargetStringLiteralFromString(name + "(")} + args.join(", ") + ")"`;
+                result.push(
+                    `    ${target} = (...args: unknown[]) => {`,
+                    `        console.log(${call});`,
+                    ``,
+                    `        return ${renderValue(entry.result)};`,
+                    `    };`,
+                );
+            } else {
+                result.push(`    ${target} = ${renderValue(entry)};`);
+            }
+        }
+
+        return result;
     }
 
     private getPredicateTypeName(type: OutputModelObjects.PredicateType): string {

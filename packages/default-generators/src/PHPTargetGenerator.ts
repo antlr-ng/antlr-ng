@@ -465,8 +465,10 @@ export class PHPTargetGenerator extends PredicateGeneratorBase implements ITarge
 
     public override renderTestFile({
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree,
+        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
+        this.rejectTestPredicateContext(predicateContext);
+
         const result: Lines = [
             `<?php`,
             ``,

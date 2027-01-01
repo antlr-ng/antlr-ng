@@ -126,7 +126,8 @@ export class TargetRunner {
 
     private static writeTestCase(target: ITargetDescriptor, testCase: ITargetTestCase | ICompileTestCase,
         caseDir: string): void {
-        const result = generate(testCase.grammars, undefined, (config) => {
+        const predicateSyntax = "predicateSyntax" in testCase ? testCase.predicateSyntax : undefined;
+        const result = generate(testCase.grammars, { predicateSyntax }, (config) => {
             config.generators = [target.generator];
         });
 

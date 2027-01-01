@@ -430,8 +430,10 @@ export class DartTargetGenerator extends PredicateGeneratorBase implements ITarg
 
     public override renderTestFile({
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree,
+        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
+        this.rejectTestPredicateContext(predicateContext);
+
         const result: Lines = [
             `import 'dart:io';`,
             `import 'package:antlr4/antlr4.dart';`,

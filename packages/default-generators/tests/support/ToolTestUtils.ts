@@ -197,7 +197,7 @@ export class ToolTestUtils {
     public static async execTestCase(testCase: ITargetTestCase, workDir: string): Promise<ICapturedOutput> {
         await this.setupRuntime(workDir);
 
-        const result = generate(testCase.grammars);
+        const result = generate(testCase.grammars, { predicateSyntax: testCase.predicateSyntax });
         expect(result.errorCount, result.queue.toString(true)).toBe(0);
 
         for (const [name, content] of result.files) {

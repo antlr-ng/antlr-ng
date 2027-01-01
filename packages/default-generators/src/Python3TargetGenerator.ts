@@ -12,7 +12,8 @@ import {
     antlrVersion, Character, type CodePoint, GeneratorBase, type GrammarASTWithOptions,
     type IRenderFileParameters, type IRenderRecRuleAltStartActionParameters,
     type IRenderRecRuleLabeledAltStartActionParameters, type IRenderTestFileParameters, type ITargetGenerator,
-    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects,
+    type Lines, type NamedActions, type OptionalBlockAST, OutputModelObjects, type TestPredicateEntries,
+    type TestPredicateValue,
 } from "@antlr-ng/antlr-ng";
 import { PredicateGeneratorBase } from "./PredicateGeneratorBase.js";
 
@@ -311,7 +312,7 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
 
     public override renderTestFile({
         grammarName, lexerName, parserName, parserStartRuleName, showDiagnosticErrors, traceATN, profile, showDFA,
-        useListener, useVisitor, predictionMode, buildParseTree,
+        useListener, useVisitor, predictionMode, buildParseTree, predicateContext,
     }: IRenderTestFileParameters): string {
         const result: Lines = [
             `import sys`,
@@ -352,6 +353,17 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
             );
         }
 
+        if (predicateContext !== undefined) {
+            result.push(
+                ``,
+                `def predicate_function(name, result):`,
+                `    def call(*args):`,
+                `        print(name + "(" + ", ".join(str(arg) for arg in args) + ")")`,
+                `        return result`,
+                `    return call`,
+            );
+        }
+
         result.push(
             ``,
             `def main(argv):`,
@@ -369,12 +381,15 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
             `    lexer = ${lexerName}(input)`,
             `    stream = CommonTokenStream(lexer)`,
         );
+        this.append(result, this.renderTestPredicateAssignments("lexer", predicateContext?.lexer));
 
+        const run: Lines = [];
         if (parserName !== undefined) {
             result.push(
                 `    parser = ${parserName}(stream)`,
                 `    parser._interp.predictionMode = PredictionMode.${predictionMode}`,
             );
+            this.append(result, this.renderTestPredicateAssignments("parser", predicateContext?.parser));
 
             if (!buildParseTree) {
                 result.push(`    parser.buildParseTrees = False`);
@@ -384,19 +399,32 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
                 result.push(`    parser.addErrorListener(DiagnosticErrorListener())`);
             }
 
-            result.push(
+            run.push(
                 `    tree = parser.${this.escapeIfNeeded(parserStartRuleName ?? "")}()`,
                 `    ParseTreeWalker.DEFAULT.walk(TreeShapeListener(), tree)`,
             );
         } else {
-            result.push(
+            run.push(
                 `    stream.fill()`,
                 `    [ print(t) for t in stream.tokens ]`,
             );
 
             if (showDFA) {
-                result.push(`    print(lexer._interp.decisionToDFA[Lexer.DEFAULT_MODE].toLexerString(), end='')`);
+                run.push(`    print(lexer._interp.decisionToDFA[Lexer.DEFAULT_MODE].toLexerString(), end='')`);
             }
+        }
+
+        if (predicateContext === undefined) {
+            this.append(result, run);
+        } else {
+            result.push(`    try:`);
+            this.append(result, run.map((line) => {
+                return `    ${line}`;
+            }));
+            result.push(
+                `    except Exception as e:`,
+                `        print(str(e), file=sys.stderr)`,
+            );
         }
 
         result.push(
@@ -1534,6 +1562,37 @@ export class Python3TargetGenerator extends PredicateGeneratorBase implements IT
         }
 
         return `\\u${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
+    }
+
+    private renderTestPredicateAssignments(recognizer: string, entries: TestPredicateEntries | undefined): Lines {
+        const renderValue = (value: TestPredicateValue): string => {
+            switch (typeof value) {
+                case "boolean": {
+                    return value ? "True" : "False";
+                }
+
+                case "number": {
+                    return String(value);
+                }
+
+                default: {
+                    return this.getTargetStringLiteralFromString(value);
+                }
+            }
+        };
+
+        const result: Lines = [];
+        for (const [name, entry] of Object.entries(entries ?? {})) {
+            const target = `${recognizer}.predicateContext.${this.getPredicateFieldName(name)}`;
+            if (typeof entry === "object") {
+                result.push(`    ${target} = predicate_function(${this.getTargetStringLiteralFromString(name)}, ` +
+                    `${renderValue(entry.result)})`);
+            } else {
+                result.push(`    ${target} = ${renderValue(entry)}`);
+            }
+        }
+
+        return result;
     }
 
     private renderPredicateContextType(recognizerName: string,
