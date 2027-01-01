@@ -19,6 +19,15 @@ export interface IPredicateExpressionInfo {
     operatorStyle?: PredicateOperatorStyle;
 }
 
+/** The inferred signature of a predicate function. */
+export interface IPredicateFunctionInfo {
+    /** The inferred parameter types. */
+    parameters: PredicateType[];
+
+    /** The inferred return type. */
+    returnType: PredicateType;
+}
+
 /** The semantic analysis results of all expression predicates in a grammar. */
 export interface IPredicateSemanticInfo {
     /** The parsed expression and type of each user predicate. */
@@ -26,4 +35,7 @@ export interface IPredicateSemanticInfo {
 
     /** The variables used by predicates in this recognizer scope, with their inferred types. */
     variables: Map<string, PredicateType>;
+
+    /** The functions used by predicates in this recognizer scope, with their inferred signatures. */
+    functions: Map<string, IPredicateFunctionInfo>;
 }

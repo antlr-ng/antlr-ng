@@ -147,6 +147,12 @@ export enum IssueCode {
     PredicateTypeConflict,
     PredicateTypeMismatch,
     IncompatibleGeneratorVersion,
+    PredicateFunctionArityMismatch,
+    PredicateFunctionReturnTypeConflict,
+    PredicateFunctionParameterTypeConflict,
+    PredicateNameConflict,
+    PredicateVariableTypeUnresolved,
+    PredicateFunctionReturnTypeUnresolved,
 }
 
 export interface IssueDetails {
@@ -647,6 +653,30 @@ export const issueTypes = new Map<IssueCode, IssueDetails>([
     }],
     [IssueCode.IncompatibleGeneratorVersion, {
         message: "target generator <arg> has version <arg2>; this antlr-ng version requires generator version <arg3>.x",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateFunctionArityMismatch, {
+        message: "predicate function <arg> is called with <arg2> arguments, but previously with <arg3>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateFunctionReturnTypeConflict, {
+        message: "predicate function <arg> is used as both <arg2> and <arg3>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateFunctionParameterTypeConflict, {
+        message: "predicate function <arg> is used as both <arg2> and <arg3>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateNameConflict, {
+        message: "predicate name <arg> is used as both a variable and a function",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateVariableTypeUnresolved, {
+        message: "cannot infer the type of predicate variable <arg>",
+        severity: IssueSeverity.Error
+    }],
+    [IssueCode.PredicateFunctionReturnTypeUnresolved, {
+        message: "cannot infer the return type of predicate function <arg>",
         severity: IssueSeverity.Error
     }],
 ]);
