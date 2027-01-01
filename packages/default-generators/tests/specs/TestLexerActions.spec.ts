@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { TypeScriptTargetGenerator } from "../../src/TypeScriptTargetGenerator.js";
 import { ToolTestUtils } from "../support/ToolTestUtils.js";
 import { generateParserCode } from "../support/TestHelper.js";
+import { lexerTestCases } from "../targets/TargetTestCases.js";
 
 const tsGenerator = new TypeScriptTargetGenerator();
 tsGenerator.setUp();
@@ -198,177 +199,21 @@ fragment WS: [ \\r\\t\\n]+ ;
         }
     });
 
-    // ----- COMMANDS --------------------------------------------------------
+    // ----- COMMANDS AND MODES ----------------------------------------------
 
-    it("testSkipCommand", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "I : '0'..'9'+ {console.log(\"I\");} ;\n" +
-                "WS : (' '|'\\n') -> skip ;";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "34 34", tempDir);
-            });
-
-            const expecting =
-                "I\n" +
-                "I\n" +
-                "[@0,0:1='34',<1>,1:0]\n" +
-                "[@1,3:4='34',<1>,1:3]\n" +
-                "[@2,5:4='<EOF>',<-1>,1:5]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testMoreCommand", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "I : '0'..'9'+ {console.log(\"I\");} ;\n" +
-                "WS : '#' -> more ;";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "34#10", tempDir);
-            });
-
-            const expecting =
-                "I\n" +
-                "I\n" +
-                "[@0,0:1='34',<1>,1:0]\n" +
-                "[@1,2:4='#10',<1>,1:2]\n" +
-                "[@2,5:4='<EOF>',<-1>,1:5]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testTypeCommand", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "I : '0'..'9'+ {console.log(\"I\");} ;\n" +
-                "HASH : '#' -> type(HASH) ;";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "34#", tempDir);
-            });
-
-            const expecting =
-                "I\n" +
-                "[@0,0:1='34',<1>,1:0]\n" +
-                "[@1,2:2='#',<2>,1:2]\n" +
-                "[@2,3:2='<EOF>',<-1>,1:3]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testCombinedCommand", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "I : '0'..'9'+ {console.log(\"I\");} ;\n" +
-                "HASH : '#' -> type(100), skip, more  ;";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "34#11", tempDir);
-            });
-
-            const expecting =
-                "I\n" +
-                "I\n" +
-                "[@0,0:1='34',<1>,1:0]\n" +
-                "[@1,2:4='#11',<1>,1:2]\n" +
-                "[@2,5:4='<EOF>',<-1>,1:5]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testLexerMode", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "STRING_START : '\"' -> pushMode(STRING_MODE), more;\n" +
-                "WS : (' '|'\\n') -> skip ;\n" +
-                "mode STRING_MODE;\n" +
-                "STRING : '\"' -> popMode;\n" +
-                "ANY : . -> more;\n";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "\"abc\" \"ab\"", tempDir);
-            });
-
-            const expecting =
-                "[@0,0:4='\"abc\"',<2>,1:0]\n" +
-                "[@1,6:9='\"ab\"',<2>,1:6]\n" +
-                "[@2,10:9='<EOF>',<-1>,1:10]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testLexerPushPopModeAction", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "STRING_START : '\"' -> pushMode(STRING_MODE), more ;\n" +
-                "WS : (' '|'\\n') -> skip ;\n" +
-                "mode STRING_MODE;\n" +
-                "STRING : '\"' -> popMode ;\n" + // token type 2
-                "ANY : . -> more ;\n";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "\"abc\" \"ab\"", tempDir);
-            });
-
-            const expecting =
-                "[@0,0:4='\"abc\"',<2>,1:0]\n" +
-                "[@1,6:9='\"ab\"',<2>,1:6]\n" +
-                "[@2,10:9='<EOF>',<-1>,1:10]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testLexerModeAction", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "lexer grammar L;\n" +
-                "STRING_START : '\"' -> mode(STRING_MODE), more ;\n" +
-                "WS : (' '|'\\n') -> skip ;\n" +
-                "mode STRING_MODE;\n" +
-                "STRING : '\"' -> mode(DEFAULT_MODE) ;\n" + // ttype 2 since '"' ambiguity
-                "ANY : . -> more ;\n";
-
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                await ToolTestUtils.execLexer("L.g4", grammar, "L", "\"abc\" \"ab\"", tempDir);
-            });
-
-            const expecting =
-                "[@0,0:4='\"abc\"',<2>,1:0]\n" +
-                "[@1,6:9='\"ab\"',<2>,1:6]\n" +
-                "[@2,10:9='<EOF>',<-1>,1:10]\n";
-            expect(output.output).toBe(expecting);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
+    // These tests run with all targets (see tests/targets).
+    for (const testCase of lexerTestCases) {
+        it(testCase.name, async () => {
+            const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
+            try {
+                const output = await ToolTestUtils.execTestCase(testCase, tempDir);
+                expect(output.output).toBe(testCase.output);
+                expect(output.error).toBe(testCase.errors);
+            } finally {
+                rmSync(tempDir, { recursive: true });
+            }
+        });
+    }
 
     // ----- PREDICATES --------------------------------------------------------
 

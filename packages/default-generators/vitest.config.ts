@@ -1,8 +1,11 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
     test: {
         include: ["tests/**/*.spec.ts"],
+
+        // The target tests need Docker and run with their own configuration (npm run test:targets).
+        exclude: [...configDefaults.exclude, "tests/targets/**"],
         environment: "node",
         pool: "threads",
         isolate: false,

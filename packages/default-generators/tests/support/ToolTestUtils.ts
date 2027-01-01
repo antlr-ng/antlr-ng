@@ -18,6 +18,8 @@ import {
 import { defineConfig, Tool } from "@antlr-ng/antlr-ng";
 import type { IToolConfiguration } from "@antlr-ng/antlr-ng";
 import { TypeScriptTargetGenerator } from "../../src/TypeScriptTargetGenerator.js";
+import { renderTestDriver, type ITargetTestCase } from "../targets/TargetTestCases.js";
+import { generate } from "./CodeGenerationHelper.js";
 import { fileSystem } from "./TestHelper.js";
 import { ErrorQueue } from "./ErrorQueue.js";
 
@@ -182,6 +184,33 @@ export class ToolTestUtils {
         } finally {
             fileSystem.rmSync(workDir, { recursive: true });
         }
+    }
+
+    /**
+     * Runs a target test case with the TypeScript target in this process.
+     *
+     * @param testCase The test case to run.
+     * @param workDir The directory for the generated files.
+     *
+     * @returns The output of the test driver.
+     */
+    public static async execTestCase(testCase: ITargetTestCase, workDir: string): Promise<ICapturedOutput> {
+        await this.setupRuntime(workDir);
+
+        const result = generate(testCase.grammars);
+        expect(result.errorCount, result.queue.toString(true)).toBe(0);
+
+        for (const [name, content] of result.files) {
+            if (name.endsWith(".ts")) {
+                writeFileSync(join(workDir, name), content);
+            }
+        }
+        writeFileSync(join(workDir, "Test.ts"), renderTestDriver(tsGenerator, testCase));
+
+        return this.captureTerminalOutput(async () => {
+            const { main } = await import(join(workDir, "Test.js")) as { main: (input: string) => void; };
+            main(testCase.input);
+        });
     }
 
     public static getFilenameFromFirstLineOfGrammar(line: string): string {

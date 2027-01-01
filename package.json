@@ -33,6 +33,7 @@
     "scripts": {
         "build": "npm run build -w packages/antlr-ng && npm run build -w packages/default-generators",
         "test": "npm test --workspaces",
+        "test:targets": "npm run test:targets -w packages/default-generators",
         "coverage": "npm run coverage --workspaces",
         "lint": "npm run lint --workspaces",
         "lint:fix": "npm run lint:fix --workspaces",

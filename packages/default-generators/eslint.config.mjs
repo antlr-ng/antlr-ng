@@ -31,6 +31,7 @@ export default tslint.config(
                     allowDefaultProject: [
                         "eslint.config.mjs",
                         "vitest.config.ts",
+                        "vitest.targets.config.ts",
                     ],
                     defaultProject: "tsconfig.json",
                 },

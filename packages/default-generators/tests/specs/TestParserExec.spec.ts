@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { TypeScriptTargetGenerator } from "../../src/TypeScriptTargetGenerator.js";
 import { ToolTestUtils } from "../support/ToolTestUtils.js";
 import { generateParserCode } from "../support/TestHelper.js";
+import { parserTestCases } from "../targets/TargetTestCases.js";
 
 const tsGenerator = new TypeScriptTargetGenerator();
 tsGenerator.setUp();
@@ -83,51 +84,19 @@ describe("TestParserExec", { concurrent: false }, () => {
         }
     });
 
-    /**
-     * This is a regression test for antlr/antlr4#563 "Inconsistent token handling in ANTLR4".
-     * https://github.com/antlr/antlr4/issues/563
-     */
-    it("testAlternateQuotes", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const lexerGrammar =
-                "lexer grammar ModeTagsLexer;\n" +
-                "\n" +
-                "// Default mode rules (the SEA)\n" +
-                "OPEN  : '«'     -> mode(ISLAND) ;       // switch to ISLAND mode\n" +
-                "TEXT  : ~'«'+ ;                         // clump all text together\n" +
-                "\n" +
-                "mode ISLAND;\n" +
-                "CLOSE : '»'     -> mode(DEFAULT_MODE) ; // back to SEA mode \n" +
-                "SLASH : '/' ;\n" +
-                "ID    : [a-zA-Z]+ ;                     // match/send ID in tag to parser\n";
-            const parserGrammar =
-                "parser grammar ModeTagsParser;\n" +
-                "\n" +
-                "options { tokenVocab=ModeTagsLexer; } // use tokens from ModeTagsLexer.g4\n" +
-                "\n" +
-                "file: (tag | TEXT)* ;\n" +
-                "\n" +
-                "tag : '«' ID '»'\n" +
-                "    | '«' '/' ID '»'\n" +
-                "    ;";
-
-            let generationErrors = "";
-            await ToolTestUtils.captureTerminalOutput(async () => {
-                let queue = await ToolTestUtils.execLexer("ModeTagsLexer.g4", lexerGrammar, "ModeTagsLexer", "",
-                    tempDir);
-                expect(queue.errors.length).toBe(0);
-
-                queue = await ToolTestUtils.execParser("ModeTagsParser.g4", parserGrammar, "ModeTagsParser",
-                    "ModeTagsLexer", "file", "", false, false, tempDir);
-                generationErrors = queue.toString(true);
-            });
-
-            expect(generationErrors.length).toBe(0);
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
+    // These tests run with all targets (see tests/targets).
+    for (const testCase of parserTestCases) {
+        it(testCase.name, async () => {
+            const tempDir = mkdtempSync(join(tmpdir(), "AntlrParserExec"));
+            try {
+                const output = await ToolTestUtils.execTestCase(testCase, tempDir);
+                expect(output.output).toBe(testCase.output);
+                expect(output.error).toBe(testCase.errors);
+            } finally {
+                rmSync(tempDir, { recursive: true });
+            }
+        });
+    }
 
     /**
      * This is a regression test for antlr/antlr4#672 "Initialization failed in locals".
@@ -218,64 +187,6 @@ describe("TestParserExec", { concurrent: false }, () => {
             expect(generationErrors).toBe("");
             expect(output.output).toBe("24\n");
             expect(output.error).toBe("");
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    it("testCaseInsensitiveInCombinedGrammar", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrLexerActions"));
-        try {
-            const grammar =
-                "grammar CaseInsensitiveGrammar;\n" +
-                "options { caseInsensitive = true; }\n" +
-                "e\n" +
-                "    : ID\n" +
-                "    | 'not' e\n" +
-                "    | e 'and' e\n" +
-                "    | 'new' ID '(' e ')'\n" +
-                "    ;\n" +
-                "ID: [a-z_][a-z_0-9]*;\n" +
-                "WS: [ \\t\\n\\r]+ -> skip;";
-
-            const input = "NEW Abc (Not a AND not B)";
-            let generationErrors = "";
-            const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                const queue = await ToolTestUtils.execParser("CaseInsensitiveGrammar.g4", grammar,
-                    "CaseInsensitiveGrammarParser", "CaseInsensitiveGrammarLexer", "e", input, false, false, tempDir);
-                generationErrors = queue.toString(true);
-            });
-
-            expect(generationErrors).toBe("");
-            expect(output.output).toBe("");
-            expect(output.error).toBe("");
-        } finally {
-            rmSync(tempDir, { recursive: true });
-        }
-    });
-
-    // A set containing EOF (-1) gets a bitset with a negative offset, which must be applied to the token type.
-    it("Set containing EOF", async () => {
-        const tempDir = mkdtempSync(join(tmpdir(), "AntlrParserExec"));
-        try {
-            const grammar = "grammar T;\n" +
-                "s : A (EOF | B | C) ;\n" +
-                "A : 'a' ;\n" +
-                "B : 'b' ;\n" +
-                "C : 'c' ;\n";
-
-            for (const input of ["a", "ab", "ac"]) {
-                let generationErrors = "";
-                const output = await ToolTestUtils.captureTerminalOutput(async () => {
-                    const queue = await ToolTestUtils.execParser("T.g4", grammar, "TParser", "TLexer", "s", input,
-                        false, false, tempDir);
-                    generationErrors = queue.toString(true);
-                });
-
-                expect(generationErrors).toBe("");
-                expect(output.output).toBe("");
-                expect(output.error).toBe("");
-            }
         } finally {
             rmSync(tempDir, { recursive: true });
         }
