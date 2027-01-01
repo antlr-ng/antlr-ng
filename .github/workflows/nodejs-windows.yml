@@ -23,6 +23,12 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      # The dev dependency points to a sibling checkout of the default generators. The generator sources are
+      # loaded directly, so the package needs no build.
+      - name: Check out the default generators
+        run: git clone --branch main --depth 1 https://github.com/antlr-ng/antlr-ng-default-generators.git
+          ../antlr-ng-default-generators
+
       - run: npm ci
       - run: npm run build --if-present
 

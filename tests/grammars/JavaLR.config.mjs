@@ -7,6 +7,8 @@ export default defineConfig({
         outputDirectory: "./tests/generated",
         generateListener: true,
         generateInterpreterData: true,
+        // The grammar uses target-code predicates (recognizer state access), which have no expression form yet.
+        predicateSyntax: "legacy",
     },
     generators: [new TypeScriptTargetGenerator()],
 });

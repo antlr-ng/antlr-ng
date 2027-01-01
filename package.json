@@ -46,7 +46,7 @@
     },
     "devDependencies": {
         "@antlr-ng/antlr-ng": "2.1.0",
-        "@antlr-ng/antlr-ng-default-generators": "2.0.0",
+        "@antlr-ng/antlr-ng-default-generators": "file:../antlr-ng-default-generators",
         "@eslint/js": "10.0.1",
         "@stylistic/eslint-plugin": "6.1.0",
         "@types/node": "26.6.11",
@@ -86,7 +86,7 @@
         "generate-testp3": "npm run generate-parser -- ./tests/grammars/PositionAdjustingLexer.config.mjs",
         "generate-testp4": "npm run generate-parser -- ./tests/grammars/Psl.config.mjs",
         "generate-testp5": "npm run generate-parser -- ./tests/grammars/expr.config.mjs",
-        "generate-parser": "tsx ./node_modules/@antlr-ng/antlr-ng/dist/cli/runner.js -c",
+        "generate-parser": "tsx ./cli/runner.ts -c",
         "generate-unicode-data": "tsx ./build/generate-unicode-data.ts",
         "generate-version-file": "tsx ./build/generate-version-file.ts",
         "generate-docs": "typedoc --options typedoc.json"
