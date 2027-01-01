@@ -10,6 +10,7 @@
  * with that data. The file is then used by the antlr-ng tool to support Unicode properties and categories.
  */
 
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -22,7 +23,8 @@ console.log("\x1b[1m\x1b[34mGenerating Unicode data...\x1b[0m\n");
 const sourcePath = fileURLToPath(dirname(import.meta.url));
 console.log("Source path: " + sourcePath);
 
-const dataPath = join(sourcePath, `../node_modules/${packageName}/`);
+// Resolve the package instead of using a fixed path, because npm workspaces install it in the repository root.
+const dataPath = join(dirname(createRequire(import.meta.url).resolve(`${packageName}/package.json`)), "/");
 console.log("Data path: " + dataPath + "\n");
 const targetPath = pathToFileURL(join(sourcePath, "../src/generated/UnicodeData.ts"));
 

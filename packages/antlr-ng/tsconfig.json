@@ -32,7 +32,7 @@
                 "./src/index.ts",
             ],
             "@antlr-ng/antlr-ng-default-generators": [
-                "../antlr-ng-default-generators/src/index.ts",
+                "../default-generators/src/index.ts",
             ],
         },
     },

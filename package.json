@@ -1,0 +1,46 @@
+{
+    "name": "antlr-ng-monorepo",
+    "private": true,
+    "description": "Monorepo for antlr-ng and its default target generators",
+    "type": "module",
+    "author": "Mike Lischke",
+    "license": "BSD-3-Clause",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/antlr-ng/antlr-ng.git"
+    },
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "workspaces": [
+        "packages/antlr-ng",
+        "packages/default-generators"
+    ],
+    "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "@stylistic/eslint-plugin": "6.1.0",
+        "@types/node": "26.6.11",
+        "@vitest/coverage-v8": "5.1.2",
+        "eslint": "10.16.0",
+        "eslint-plugin-jsdoc": "65.7.5",
+        "eslint-plugin-prefer-arrow": "1.2.3",
+        "tsx": "4.23.15",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.75.0",
+        "typescript-native": "npm:typescript@7.0.2",
+        "vitest": "5.1.2"
+    },
+    "scripts": {
+        "build": "npm run build -w packages/antlr-ng && npm run build -w packages/default-generators",
+        "test": "npm test --workspaces",
+        "coverage": "npm run coverage --workspaces",
+        "lint": "npm run lint --workspaces",
+        "lint:fix": "npm run lint:fix --workspaces",
+        "check": "npm run check --workspaces"
+    },
+    "allowScripts": {
+        "esbuild@0.28.2": true,
+        "esbuild@0.21.5": true,
+        "fsevents@2.3.3": true
+    }
+}

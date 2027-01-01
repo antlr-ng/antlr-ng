@@ -5,8 +5,8 @@
 
 import { expect } from "vitest";
 
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 import { existsSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -347,7 +347,9 @@ export class ToolTestUtils {
         const antlr4ngTarget = join(workDir, "node_modules/antlr4ng");
 
         if (!existsSync(antlr4ngTarget)) {
-            const antlr4ngSource = fileURLToPath(new URL("../../node_modules/antlr4ng/", import.meta.url));
+            // Resolve the package instead of using a fixed path, because npm workspaces install it in the
+            // repository root. The entry point is in the dist folder of the package.
+            const antlr4ngSource = dirname(dirname(createRequire(import.meta.url).resolve("antlr4ng")));
             await mkdir(join(workDir, "node_modules"), { recursive: true });
             symlinkSync(antlr4ngSource, antlr4ngTarget, "dir");
         }

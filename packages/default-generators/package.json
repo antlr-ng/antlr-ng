@@ -6,11 +6,12 @@
     "author": "Mike Lischke",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/antlr-ng/antlr-ng-default-generators.git"
+        "url": "git+https://github.com/antlr-ng/antlr-ng.git",
+        "directory": "packages/default-generators"
     },
     "homepage": "https://www.antlr-ng.org/",
     "bugs": {
-        "url": "https://github.com/antlr-ng/antlr-ng-default-generators/issues"
+        "url": "https://github.com/antlr-ng/antlr-ng/issues"
     },
     "keywords": [
         "antlr-ng",
@@ -47,20 +48,8 @@
         "@antlr-ng/antlr-ng": "^2.1.0"
     },
     "devDependencies": {
-        "@antlr-ng/antlr-ng": "file:../antlr-ng",
-        "@eslint/js": "10.0.1",
-        "antlr4ng": "3.0.16",
-        "@stylistic/eslint-plugin": "6.1.0",
-        "@types/node": "26.6.11",
-        "@vitest/coverage-v8": "5.1.2",
-        "eslint": "10.16.0",
-        "eslint-plugin-jsdoc": "65.7.5",
-        "eslint-plugin-prefer-arrow": "1.2.3",
-        "tsx": "4.23.15",
-        "typescript": "6.0.3",
-        "typescript-eslint": "8.75.0",
-        "typescript-native": "npm:typescript@7.0.2",
-        "vitest": "5.1.2"
+        "@antlr-ng/antlr-ng": "*",
+        "antlr4ng": "3.0.16"
     },
     "scripts": {
         "prepublishOnly": "npm run build && npm test",
@@ -69,7 +58,7 @@
         "coverage": "vitest --no-watch --coverage --testTimeout=120000",
         "lint": "eslint src tests vitest.config.ts eslint.config.mjs",
         "lint:fix": "eslint src tests vitest.config.ts eslint.config.mjs --fix",
-        "tsc:native": "node ./node_modules/typescript-native/bin/tsc",
+        "tsc:native": "node ../../node_modules/typescript-native/bin/tsc",
         "check": "tsc -p tsconfig.json --noEmit"
     }
 }
