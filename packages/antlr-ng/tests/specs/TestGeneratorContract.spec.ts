@@ -64,7 +64,7 @@ describe("Generator contract", () => {
     });
 
     describe("file header", () => {
-        it("contains the tool and generator versions", () => {
+        it("contains the tool and generator versions and only the grammar file name", () => {
             const generator = new TestTargetGenerator(false, { version: "3.2.0" });
             const result = generate(grammar, undefined, (config) => {
                 config.generators = [generator];
@@ -72,7 +72,7 @@ describe("Generator contract", () => {
 
             const parser = result.files.get("ContractParser.txt")!;
             const header = parser.split("\n")[0];
-            expect(header).toMatch(/^\/\/ Generated from .*Contract\.g4 /);
+            expect(header).toMatch(/^\/\/ Generated from Contract\.g4 /);
             expect(header).toContain(`by antlr-ng ${antlrVersion} (generator 3.2.0). Do not edit!`);
         });
     });

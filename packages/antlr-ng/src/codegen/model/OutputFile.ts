@@ -18,7 +18,10 @@ export abstract class OutputFile extends OutputModelObject {
 
         this.fileName = fileName;
 
-        this.grammarFileName = factory.grammar.fileName.replace("\\", "/");
+        // Only the file name, so the generated files do not depend on the location of the grammar.
+        const grammarPath = factory.grammar.fileName;
+        this.grammarFileName = grammarPath.substring(Math.max(grammarPath.lastIndexOf("/"),
+            grammarPath.lastIndexOf("\\")) + 1);
         this.TokenLabelType = factory.grammar.getOptionString("TokenLabelType");
     }
 

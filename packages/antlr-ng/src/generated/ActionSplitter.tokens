@@ -1,0 +1,8 @@
+COMMENT           = 1
+LINE_COMMENT      = 2
+SET_NONLOCAL_ATTR = 3
+NONLOCAL_ATTR     = 4
+QUALIFIED_ATTR    = 5
+SET_ATTR          = 6
+ATTR              = 7
+TEXT              = 8
